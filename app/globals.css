@@ -1,0 +1,31 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: light; }
+
+html { font-size: 20px; }
+body { background: #FFF8EC; color: #2B1A14; }
+
+@layer components {
+  .btn {
+    @apply flex min-h-[64px] w-full items-center justify-center rounded-2xl px-6 py-3 text-center font-heading text-2xl font-semibold shadow-[0_4px_0_rgba(0,0,0,0.25)] transition active:translate-y-[2px] active:shadow-none focus:outline-none focus-visible:ring-4 focus-visible:ring-gold;
+  }
+  .btn-red { @apply bg-berry text-white hover:bg-berry-dark; }
+  .btn-green { @apply bg-pine text-white hover:bg-pine-dark; }
+  .btn-light { @apply border-2 border-pine bg-white text-pine shadow-none hover:bg-cream; }
+  .field {
+    @apply min-h-[64px] w-full rounded-2xl border-2 border-ink/40 bg-white px-4 py-3 text-xl text-ink focus:border-pine focus:outline-none focus:ring-4 focus:ring-gold/60;
+  }
+  .card { @apply rounded-3xl border-2 border-gold bg-paper p-5; }
+}
+
+@keyframes fall {
+  0% { transform: translateY(-10vh) translateX(0); opacity: 0; }
+  10% { opacity: 1; }
+  100% { transform: translateY(105vh) translateX(30px); opacity: 1; }
+}
+.snow { position: fixed; top: 0; color: #9DB8C9; pointer-events: none; animation: fall linear infinite; font-size: 28px; }
+@keyframes bounce-gift { 0%,100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-22px) rotate(4deg); } }
+.gift { animation: bounce-gift 1.2s ease-in-out infinite; display: inline-block; }
+@media (prefers-reduced-motion: reduce) { .snow, .gift { animation: none; } }
