@@ -113,9 +113,9 @@ To add another provider, implement `VideoProvider` (`lib/video/types.ts`) and re
 
 The home page reads `lib/examples.ts` (`{ title, photo, video, poster? }`). Files live in `public/examples/`.
 
-- Photos: replace `example-N-photo.svg` (or point `photo` at a `.jpg`).
-- Videos: drop real vertical `example-1.mp4`, `example-2.mp4`, `example-3.mp4` into `public/examples/` (small H.264 files, under ~3 MB each, play best on phones). Until an mp4 exists, the labeled `example-N-video.svg` placeholder is shown instead.
-- Optionally replace the `*-video.svg` posters with a `.jpg` frame and update `poster`.
+- Photos: `example-N-photo.jpg` (the customer's original photo).
+- Videos: vertical `example-1.mp4`, `example-2.mp4`, `example-3.mp4` (H.264, no audio track, 540x960, under 1 MB each).
+- Posters: `example-N-poster.jpg`, a frame from the matching video.
 
 ## Known limits
 

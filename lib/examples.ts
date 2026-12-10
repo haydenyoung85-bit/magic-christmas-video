@@ -1,5 +1,5 @@
-// Demo examples shown on the home page. Replace the files in /public/examples
-// (see README "Swapping the demo examples"). `poster` is shown until/unless the video plays.
+// Demo examples shown on the home page ("See what you get"). Files live in /public/examples
+// (see README "Swapping the demo examples"). `poster` is the frame shown before the video plays.
 export interface Example {
   title: string;
   photo: string;
@@ -8,7 +8,7 @@ export interface Example {
 }
 
 export const examples: Example[] = [
-  { title: "Grandma waves hello", photo: "/examples/example-1-photo.svg", video: "/examples/example-1.mp4", poster: "/examples/example-1-video.svg" },
-  { title: "The whole family", photo: "/examples/example-2-photo.svg", video: "/examples/example-2.mp4", poster: "/examples/example-2-video.svg" },
-  { title: "A little Christmas wish", photo: "/examples/example-3-photo.svg", video: "/examples/example-3.mp4", poster: "/examples/example-3-video.svg" },
+  { title: "Grandma waves hello", photo: "/examples/example-1-photo.jpg", video: "/examples/example-1.mp4", poster: "/examples/example-1-poster.jpg" },
+  { title: "The whole family", photo: "/examples/example-2-photo.jpg", video: "/examples/example-2.mp4", poster: "/examples/example-2-poster.jpg" },
+  { title: "A little Christmas wish", photo: "/examples/example-3-photo.jpg", video: "/examples/example-3.mp4", poster: "/examples/example-3-poster.jpg" },
 ];

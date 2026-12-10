@@ -8,7 +8,12 @@ export default function ExampleCard({ ex }: { ex: Example }) {
   const [broken, setBroken] = useState(false);
 
   useEffect(() => {
-    if (ref.current?.error) setBroken(true);
+    const v = ref.current;
+    if (!v) return;
+    // Some phone browsers block autoplay; retry once the page is shown.
+    v.muted = true;
+    v.play().catch(() => {});
+    if (v.error) setBroken(true);
   }, []);
 
   return (
@@ -23,7 +28,7 @@ export default function ExampleCard({ ex }: { ex: Example }) {
         <figure>
           {broken ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={ex.poster ?? ex.photo} alt="Example video coming soon" className="aspect-[9/16] w-full rounded-xl object-cover" />
+            <img src={ex.poster ?? ex.photo} alt={"Video: " + ex.title} className="aspect-[9/16] w-full rounded-xl object-cover" />
           ) : (
             <video
               ref={ref}
@@ -33,6 +38,7 @@ export default function ExampleCard({ ex }: { ex: Example }) {
               muted
               loop
               playsInline
+              preload="metadata"
               onError={() => setBroken(true)}
               className="aspect-[9/16] w-full rounded-xl bg-pine object-cover"
             />
