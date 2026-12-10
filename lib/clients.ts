@@ -1,13 +1,7 @@
-import Stripe from "stripe";
 import { Redis } from "@upstash/redis";
 import { Resend } from "resend";
 import { Ratelimit } from "@upstash/ratelimit";
 import { requireEnv } from "./env";
-
-let stripe: Stripe | null = null;
-export function getStripe(): Stripe {
-  return (stripe ??= new Stripe(requireEnv("STRIPE_SECRET_KEY")));
-}
 
 let redis: Redis | null = null;
 export function hasRedisEnv(): boolean {

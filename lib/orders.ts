@@ -16,6 +16,7 @@ export interface Order {
   names: string[];
   message: string;
   email: string;
+  paypalOrderId?: string;
   jobId?: string;
   videoUrl?: string;
   error?: string;
@@ -48,7 +49,7 @@ export async function lockOnce(name: string, ttl = ORDER_TTL): Promise<boolean> 
 }
 export const unlock = (name: string) => getRedis().del(`mcv:lock:${name}`);
 
-/** Called from the Stripe webhook after payment. Safe to call many times. */
+/** Called after a captured PayPal payment (return page or webhook). Safe to call many times. */
 export async function markPaidAndStart(orderId: string): Promise<void> {
   const order = await getOrder(orderId);
   if (!order) return;
@@ -62,7 +63,7 @@ export async function markPaidAndStart(orderId: string): Promise<void> {
     });
     await update(orderId, { status: "processing", jobId, startedAt: Date.now() });
   } catch (e) {
-    await unlock(`started:${orderId}`); // let Stripe's retry try again
+    await unlock(`started:${orderId}`); // let the next attempt try again
     throw e;
   }
 }

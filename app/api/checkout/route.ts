@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { put } from "@vercel/blob";
-import { getLimiter, getStripe } from "@/lib/clients";
+import { getLimiter } from "@/lib/clients";
+import { createPayPalOrder } from "@/lib/paypal";
 import { saveOrder, type Order } from "@/lib/orders";
 import { siteUrl } from "@/lib/env";
 import { cleanText, MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH, MAX_NAMES } from "@/lib/prompt";
@@ -63,26 +64,13 @@ export async function POST(req: Request) {
     await saveOrder(order);
 
     const base = siteUrl(req);
-    const session = await getStripe().checkout.sessions.create({
-      mode: "payment",
-      customer_email: email,
-      client_reference_id: id,
-      metadata: { orderId: id },
-      line_items: [
-        {
-          quantity: 1,
-          price_data: {
-            currency: "usd",
-            unit_amount: 1499,
-            product_data: { name: "Magic Christmas Video" },
-          },
-        },
-      ],
-      success_url: `${base}/processing/${id}?paid=1`,
-      cancel_url: `${base}/cancel`,
+    const { paypalOrderId, approveUrl } = await createPayPalOrder({
+      orderId: id,
+      returnUrl: `${base}/api/paypal/return?orderId=${id}`,
+      cancelUrl: `${base}/cancel`,
     });
-    if (!session.url) throw new Error("No checkout URL");
-    return NextResponse.json({ url: session.url });
+    await saveOrder({ ...order, paypalOrderId });
+    return NextResponse.json({ url: approveUrl });
   } catch (e) {
     console.error("checkout error", e);
     return fail("Something went wrong on our side. Please try again in a moment.", 500);
