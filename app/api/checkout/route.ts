@@ -1,0 +1,90 @@
+import { NextResponse } from "next/server";
+import { put } from "@vercel/blob";
+import { getLimiter, getStripe } from "@/lib/clients";
+import { saveOrder, type Order } from "@/lib/orders";
+import { siteUrl } from "@/lib/env";
+import { cleanText, MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH, MAX_NAMES } from "@/lib/prompt";
+import { isEmail, MAX_PHOTO_BYTES, MIME_FOR, sniffImage } from "@/lib/validate";
+
+export const runtime = "nodejs";
+
+const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
+
+export async function POST(req: Request) {
+  try {
+    const limiter = getLimiter();
+    if (limiter) {
+      const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
+      const { success } = await limiter.limit(ip);
+      if (!success) return fail("You have tried a few times already. Please wait about 10 minutes and try again.", 429);
+    }
+
+    let form: FormData;
+    try {
+      form = await req.formData();
+    } catch {
+      return fail("We could not read your form. Please try again.");
+    }
+
+    const photo = form.get("photo");
+    if (!(photo instanceof File) || photo.size === 0) return fail("Please choose a photo first.");
+    if (photo.size > MAX_PHOTO_BYTES) return fail("That photo is too big. Please choose one smaller than 10 MB.");
+    const bytes = new Uint8Array(await photo.arrayBuffer());
+    const kind = sniffImage(bytes);
+    if (!kind) return fail("That file is not a photo we can use. Please choose a JPG, PNG, HEIC or WebP picture.");
+
+    const names = form
+      .getAll("names")
+      .map((n) => cleanText(String(n)).slice(0, MAX_NAME_LENGTH))
+      .filter(Boolean)
+      .slice(0, MAX_NAMES);
+    if (names.length === 0) return fail("Please type at least one name.");
+    const message = cleanText(String(form.get("message") ?? ""));
+    if (message.length > MAX_MESSAGE_LENGTH) return fail(`Please keep your message under ${MAX_MESSAGE_LENGTH} letters.`);
+    const email = String(form.get("email") ?? "").trim();
+    if (!isEmail(email)) return fail("Please check your email address. It should look like name@example.com.");
+
+    const id = crypto.randomUUID();
+    const blob = await put(`photos/${id}.${kind}`, new Blob([bytes], { type: MIME_FOR[kind] }), {
+      access: "public",
+      contentType: MIME_FOR[kind],
+      addRandomSuffix: true,
+    });
+
+    const order: Order = {
+      id,
+      status: "awaiting_payment",
+      photoUrl: blob.url,
+      names,
+      message,
+      email,
+      createdAt: Date.now(),
+    };
+    await saveOrder(order);
+
+    const base = siteUrl(req);
+    const session = await getStripe().checkout.sessions.create({
+      mode: "payment",
+      customer_email: email,
+      client_reference_id: id,
+      metadata: { orderId: id },
+      line_items: [
+        {
+          quantity: 1,
+          price_data: {
+            currency: "usd",
+            unit_amount: 1499,
+            product_data: { name: "Magic Christmas Video" },
+          },
+        },
+      ],
+      success_url: `${base}/processing/${id}?paid=1`,
+      cancel_url: `${base}/cancel`,
+    });
+    if (!session.url) throw new Error("No checkout URL");
+    return NextResponse.json({ url: session.url });
+  } catch (e) {
+    console.error("checkout error", e);
+    return fail("Something went wrong on our side. Please try again in a moment.", 500);
+  }
+}
