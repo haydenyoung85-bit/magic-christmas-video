@@ -72,10 +72,10 @@ export default function Processing({ params }: { params: { orderId: string } }) 
       <Snow />
       <div className="text-7xl" aria-hidden><span className="gift">🎁</span></div>
       <h1 className="font-heading text-3xl font-semibold text-pine">
-        {status === "awaiting_payment" ? "Waiting for your payment..." : status === "paid" ? "Payment received!" : "Making your video..."}
+        {waiting ? "Confirming your payment..." : "Making your video..."}
       </h1>
       <p className="text-xl">
-        {status === "awaiting_payment" ? "Once you have paid, this page updates by itself. We will also email you the video." : status === "paid" ? "This only takes a moment." : "This usually takes 2 to 5 minutes. Please keep this page open. We will also email you."}
+        {waiting ? "This only takes a moment." : "This usually takes 2 to 5 minutes. Please keep this page open. We will also email you."}
       </p>
     </div>
   );

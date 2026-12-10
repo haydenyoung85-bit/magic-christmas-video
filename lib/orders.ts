@@ -42,32 +42,13 @@ async function update(id: string, patch: Partial<Order>): Promise<Order | null> 
   return next;
 }
 
-const emailKey = (email: string) => `mcv:email:${email.trim().toLowerCase()}`;
-
-export async function indexOrderByEmail(email: string, id: string): Promise<void> {
-  const r = getRedis();
-  await r.lpush(emailKey(email), id);
-  await r.ltrim(emailKey(email), 0, 9);
-  await r.expire(emailKey(email), ORDER_TTL);
-}
-
-/** Fallback when Gumroad did not pass our order id: newest order from that email still waiting for payment. */
-export async function findAwaitingOrderByEmail(email: string): Promise<string | null> {
-  const ids = await getRedis().lrange<string>(emailKey(email), 0, 9);
-  for (const id of ids) {
-    const o = await getOrder(id);
-    if (o && o.status === "awaiting_payment") return id;
-  }
-  return null;
-}
-
 /** Atomic "only once" guard. Returns true for the single caller that wins. */
 export async function lockOnce(name: string, ttl = ORDER_TTL): Promise<boolean> {
   return (await getRedis().set(`mcv:lock:${name}`, "1", { nx: true, ex: ttl })) === "OK";
 }
 export const unlock = (name: string) => getRedis().del(`mcv:lock:${name}`);
 
-/** Called after a verified Gumroad sale. Safe to call many times. */
+/** Called from the Stripe webhook after payment. Safe to call many times. */
 export async function markPaidAndStart(orderId: string): Promise<void> {
   const order = await getOrder(orderId);
   if (!order) return;
@@ -80,9 +61,8 @@ export async function markPaidAndStart(orderId: string): Promise<void> {
       orderId,
     });
     await update(orderId, { status: "processing", jobId, startedAt: Date.now() });
-    await sendPaidEmail(order);
   } catch (e) {
-    await unlock(`started:${orderId}`); // let the next ping retry
+    await unlock(`started:${orderId}`); // let Stripe's retry try again
     throw e;
   }
 }
@@ -147,24 +127,5 @@ async function sendReadyEmail(order: Order): Promise<void> {
     if (error) throw new Error(error.message);
   } catch {
     await unlock(`email:${order.id}`); // allow a later retry; the video itself is already saved
-  }
-}
-
-async function sendPaidEmail(order: Order): Promise<void> {
-  if (!process.env.RESEND_API_KEY || !(await lockOnce(`paidmail:${order.id}`))) return;
-  try {
-    const link = `${siteUrl()}/processing/${order.id}`;
-    await getResend().emails.send({
-      from: requireEnv("EMAIL_FROM"),
-      to: order.email,
-      subject: "We got your order! Your video is being made 🎁",
-      html: `<div style="font-family:Arial,sans-serif;font-size:20px;color:#2B1A14;background:#FFF8EC;padding:24px;max-width:520px">
-<h1 style="color:#B3121F;font-size:28px">Thank you! We are making your video.</h1>
-<p>It usually takes 2 to 5 minutes. We will email you again the moment it is ready. You can also watch its progress here:</p>
-<p><a href="${link}" style="display:block;background:#1F6B3A;color:#fff;text-decoration:none;text-align:center;font-size:24px;font-weight:bold;padding:20px;border-radius:14px">See My Video Page</a></p>
-<p>Merry Christmas!</p></div>`,
-    });
-  } catch {
-    await unlock(`paidmail:${order.id}`);
   }
 }

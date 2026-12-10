@@ -1,8 +1,8 @@
 # Magic Christmas Video
 
-A mobile-first web shop. A customer uploads a photo, types 1–3 names and an optional message, pays $14.99 once on Gumroad, and gets a short vertical Christmas video (made by an image-to-video AI model) by download link and email.
+A mobile-first web shop. A customer uploads a photo, types 1–3 names and an optional message, pays $14.99 once through Stripe, and gets a short vertical Christmas video (made by an image-to-video AI model) by download link and email.
 
-Stack: Next.js 14 (App Router, TypeScript, Tailwind), Gumroad, Vercel Blob, Upstash Redis, Replicate, Resend.
+Stack: Next.js 14 (App Router, TypeScript, Tailwind), Stripe Checkout, Vercel Blob, Upstash Redis, Replicate, Resend.
 
 ## Environment variables
 
@@ -10,10 +10,8 @@ Copy `.env.example` to `.env.local`. `npm run build` works with none of them set
 
 | Variable | Where to get it |
 |---|---|
-| `GUMROAD_ACCESS_TOKEN` | Gumroad → Settings → Advanced → Applications → create an application → Generate access token |
-| `GUMROAD_PRODUCT_URL` | The product's public link, e.g. `https://you.gumroad.com/l/magicvideo` |
-| `GUMROAD_PRODUCT_ID` | The `id` from `GET https://api.gumroad.com/v2/products?access_token=...` |
-| `GUMROAD_PING_SECRET` | A long random string you make up; it goes in the ping URL as `?key=...` |
+| `STRIPE_SECRET_KEY` | Stripe Dashboard → Developers → API keys |
+| `STRIPE_WEBHOOK_SECRET` | Stripe Dashboard → Developers → Webhooks → your endpoint → Signing secret (or printed by `stripe listen`) |
 | `NEXT_PUBLIC_SITE_URL` | Your public URL, e.g. `https://yourdomain.com`. Optional on Vercel (falls back to Vercel's URL variables) |
 | `BLOB_READ_WRITE_TOKEN` | Vercel project → Storage → Create Blob store (added automatically when linked) |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Vercel Marketplace → Upstash Redis, or console.upstash.com (Vercel KV variable names `KV_REST_API_*` also work) |
@@ -33,38 +31,34 @@ Rate limiting (5 requests per 10 minutes per IP on `/api/checkout`) uses Upstash
 1. Push this repo to GitHub and import it in Vercel.
 2. Add a Blob store and an Upstash Redis integration to the project (Storage / Marketplace).
 3. Add the remaining environment variables above, then deploy.
-4. Register the Gumroad ping (below) using your deployed domain. Redeploy.
+4. Create the Stripe webhook (below) using your deployed domain and add its signing secret as `STRIPE_WEBHOOK_SECRET`. Redeploy.
 5. Verify your sending domain in Resend.
 
-## How payment works
+## Stripe webhook
 
-1. `/api/checkout` stores the photo and the order (status `awaiting_payment`), then the buyer is sent to `GUMROAD_PRODUCT_URL?wanted=true&order_id=<orderId>&email=<email>`. Gumroad keeps unknown query params as `url_params` on the sale.
-2. After payment Gumroad calls `POST /api/gumroad/ping?key=GUMROAD_PING_SECRET` (form-encoded, resource `sale`).
-3. The ping body is **not trusted**. We take only `sale_id`, fetch `GET https://api.gumroad.com/v2/sales/{sale_id}` with the access token, and require: the right product (id or permalink), not refunded/disputed, price ≥ 1499 cents. The order id comes from `url_params.order_id` (fallbacks: custom fields, then the newest unpaid order from the same email).
-4. The order is marked paid and the video job starts, guarded by a Redis lock so repeated pings never start two jobs. The buyer gets a "we got your order" email with a link to `/processing/<orderId>`, then the "video is ready" email.
+- Test mode and live mode each need their own endpoint and secret.
+- Dashboard → Developers → Webhooks → Add endpoint.
+- URL: `https://YOUR_DOMAIN/api/stripe/webhook`
+- Event: `checkout.session.completed`
+- Copy the signing secret into `STRIPE_WEBHOOK_SECRET`.
 
-Gumroad's receipt page cannot be pointed at our processing page from the API, so email is the main delivery. You can set the product's redirect/"Content" page in the Gumroad dashboard to `https://YOUR_DOMAIN/create` if you like.
-
-## Gumroad ping
-
-Register it once (replace the placeholders):
+Local development:
 
 ```bash
-curl -X PUT https://api.gumroad.com/v2/resource_subscriptions \
-  -d access_token=$GUMROAD_ACCESS_TOKEN \
-  -d resource_name=sale \
-  -d post_url="https://YOUR_DOMAIN/api/gumroad/ping?key=$GUMROAD_PING_SECRET"
+stripe listen --forward-to localhost:3000/api/stripe/webhook
 ```
 
-Or paste the same URL into Gumroad → Settings → Advanced → Ping.
+Use the `whsec_...` it prints as `STRIPE_WEBHOOK_SECRET`. Replicate cannot reach `localhost`, but that is fine: the processing page polls and drives completion itself.
+
+The webhook is idempotent: each Stripe event id and each order's "started" step are guarded by Redis `SET NX` locks, so retries never start two jobs.
 
 ## End-to-end test
 
-1. Run `npm run dev` with the Gumroad variables set. Gumroad cannot reach localhost, so for the ping use a tunnel, or POST a real `sale_id` to ‵/api/gumroad/ping?key=...‵ yourself.
+1. Use test keys and `npm run dev` (with `stripe listen` running).
 2. Open http://localhost:3000, tap **Create My Video**, choose a photo, type a name and your email, tap **Continue**.
-3. Buy the Gumroad product (use a 100%-off test code only if the price check is relaxed; otherwise pay the real $14.99 and refund it).
-4. Open `/processing/<orderId>`. It shows "Confirming your payment", then "Making your video" (about 2–5 minutes), then a **Download My Video** button, and the email arrives once.
-5. Check `/cancel` by pressing back on the Gumroad page.
+3. Pay with card `4242 4242 4242 4242`, any future expiry, any CVC, any ZIP.
+4. You land on `/processing/<orderId>?paid=1`. It shows "Confirming your payment", then "Making your video" (about 2–5 minutes), then a **Download My Video** button, and the email arrives once.
+5. Check `/cancel` by pressing back on the Stripe page.
 
 ## How completion works
 
@@ -127,4 +121,4 @@ The home page reads `lib/examples.ts` (`{ title, photo, video, poster? }`). File
 
 - HEIC is accepted and stored, but some video models only take JPG/PNG/WebP; if your model rejects HEIC, convert on upload (e.g. with `sharp`).
 - If the ready email fails to send, it is not retried automatically once the order is `ready`; the on-screen download still works.
-- If the Gumroad ping is misconfigured the order stays on "Waiting for your payment".
+- If the Stripe webhook is misconfigured the order stays on "Confirming your payment".
