@@ -1,12 +1,21 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { put } from "@vercel/blob";
 import { getLimiter, getStripe } from "@/lib/clients";
-import { saveOrder, type Order } from "@/lib/orders";
+import { markPaidAndStart, saveOrder, type Order } from "@/lib/orders";
 import { siteUrl } from "@/lib/env";
 import { cleanText, MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH, MAX_NAMES } from "@/lib/prompt";
 import { isEmail, MAX_PHOTO_BYTES, MIME_FOR, sniffImage } from "@/lib/validate";
 
 export const runtime = "nodejs";
+
+/** Free test orders: only when ADMIN_TEST_SECRET is set (16+ chars) and the form value matches. */
+function isAdmin(given: FormDataEntryValue | null): boolean {
+  const secret = process.env.ADMIN_TEST_SECRET;
+  if (!secret || secret.length < 16 || typeof given !== "string") return false;
+  const digest = (v: string) => createHash("sha256").update(v).digest();
+  return timingSafeEqual(digest(given), digest(secret));
+}
 
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
@@ -61,6 +70,11 @@ export async function POST(req: Request) {
       createdAt: Date.now(),
     };
     await saveOrder(order);
+
+    if (isAdmin(form.get("admin"))) {
+      await markPaidAndStart(id);
+      return NextResponse.json({ url: `/processing/${id}?paid=1` });
+    }
 
     const base = siteUrl(req);
     const session = await getStripe().checkout.sessions.create({

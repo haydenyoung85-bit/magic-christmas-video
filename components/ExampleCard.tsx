@@ -3,9 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import type { Example } from "@/lib/examples";
 
+// Only one demo plays with sound at a time: unmuting one tells the others to mute.
+const UNMUTE_EVENT = "example-unmuted";
+
 export default function ExampleCard({ ex }: { ex: Example }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [broken, setBroken] = useState(false);
+  const [sound, setSound] = useState(false);
 
   useEffect(() => {
     const v = ref.current;
@@ -14,7 +18,26 @@ export default function ExampleCard({ ex }: { ex: Example }) {
     v.muted = true;
     v.play().catch(() => {});
     if (v.error) setBroken(true);
+    const onOther = (e: Event) => {
+      if ((e as CustomEvent).detail === v) return;
+      v.muted = true;
+      setSound(false);
+    };
+    window.addEventListener(UNMUTE_EVENT, onOther);
+    return () => window.removeEventListener(UNMUTE_EVENT, onOther);
   }, []);
+
+  function toggleSound() {
+    const v = ref.current;
+    if (!v) return;
+    const next = !sound;
+    v.muted = !next;
+    setSound(next);
+    if (next) {
+      window.dispatchEvent(new CustomEvent(UNMUTE_EVENT, { detail: v }));
+      v.play().catch(() => {});
+    }
+  }
 
   return (
     <div className="card">
@@ -30,18 +53,28 @@ export default function ExampleCard({ ex }: { ex: Example }) {
             // eslint-disable-next-line @next/next/no-img-element
             <img src={ex.poster ?? ex.photo} alt={"Video: " + ex.title} className="aspect-[9/16] w-full rounded-xl object-cover" />
           ) : (
-            <video
-              ref={ref}
-              src={ex.video}
-              poster={ex.poster}
-              autoPlay
-              muted
-              loop
-              playsInline
-              preload="metadata"
-              onError={() => setBroken(true)}
-              className="aspect-[9/16] w-full rounded-xl bg-pine object-cover"
-            />
+            <div className="relative">
+              <video
+                ref={ref}
+                src={ex.video}
+                poster={ex.poster}
+                autoPlay
+                muted
+                loop
+                playsInline
+                preload="metadata"
+                onError={() => setBroken(true)}
+                className="aspect-[9/16] w-full rounded-xl bg-pine object-cover"
+              />
+              <button
+                type="button"
+                onClick={toggleSound}
+                aria-pressed={sound}
+                className="absolute inset-x-2 bottom-2 min-h-[48px] rounded-full bg-black/70 px-3 text-lg font-bold text-white shadow-lg active:bg-black/90"
+              >
+                {sound ? "🔇 Mute" : "🔊 Sound"}
+              </button>
+            </div>
           )}
           <figcaption className="mt-1 text-center text-lg font-bold">Your video</figcaption>
         </figure>

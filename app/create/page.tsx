@@ -17,6 +17,12 @@ export default function CreatePage() {
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [admin, setAdmin] = useState("");
+
+  useEffect(() => {
+    // /create?admin=<secret> skips payment (the server checks the secret).
+    setAdmin(new URLSearchParams(window.location.search).get("admin") ?? "");
+  }, []);
 
   useEffect(() => {
     if (!photo) return setPreview(null);
@@ -55,6 +61,7 @@ export default function CreatePage() {
       cleanNames.forEach((n) => fd.append("names", n));
       fd.append("message", message.trim());
       fd.append("email", email.trim());
+      if (admin) fd.append("admin", admin);
       const res = await fetch("/api/checkout", { method: "POST", body: fd });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.url) {
