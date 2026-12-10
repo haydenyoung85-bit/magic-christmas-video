@@ -80,7 +80,7 @@ If composing fails, the error is logged (`[compose] FAILED ...`) and the raw cli
 
 - the AI clip is fitted inside 9:16 over a blurred, darkened copy of itself (no cropping of faces);
 - the last frame is held for 3.5 s;
-- a greeting ("Merry Christmas, Grandma & Grandpa!") fades in at 0.4 s with a small upward slide and fades out at 3.6 s; the customer's message (default "Merry Christmas! We love you") fades in just before the clip ends and stays to the end. Text is cream with a gold glow and soft shadow; long text wraps and shrinks, and characters the font cannot draw (emoji, hearts) are removed;
+- a greeting ("Merry Christmas, Grandma & Grandpa!") fades in at 0.4 s with a small upward slide and fades out at 3.6 s; the customer's message (default "Merry Christmas! We love you") fades in just before the clip ends and stays to the end. Text is cream with a gold glow and soft shadow; long text wraps and shrinks, and characters the font cannot draw (emoji, hearts) are removed. It is drawn from a generated ASS subtitle file (libass) rather than ffmpeg's `drawtext`, because the `ffmpeg-static` binary is built without `drawtext`; any `FFMPEG_PATH` binary therefore needs libass;
 - `assets/music/jingle-bells.m4a` plays under it (volume 0.8, 2.5 s fade-out). Any audio in the AI clip is ignored.
 
 The ffmpeg binary, `assets/fonts/**` and `assets/music/**` are bundled into the two routes through `experimental.outputFileTracingIncludes` in `next.config.mjs`, and `ffmpeg-static` is listed in `serverComponentsExternalPackages`.

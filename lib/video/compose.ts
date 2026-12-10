@@ -19,7 +19,10 @@ const MESSAGE_LEAD = 0.3;
 const MESSAGE_FADE_IN = 0.6;
 const DEFAULT_MESSAGE = "Merry Christmas! We love you";
 
-const FONT_PATH = path.join(process.cwd(), "assets", "fonts", "MountainsofChristmas-Bold.ttf");
+const FONT_DIR = path.join(process.cwd(), "assets", "fonts");
+const FONT_FAMILY = "Mountains of Christmas";
+// libass sizes text by line cell height (win ascent + descent = 1.385 em for this font), not by em.
+const ASS_SIZE_PER_EM = 1.385;
 const MUSIC_PATH = path.join(process.cwd(), "assets", "music", "jingle-bells.m4a");
 
 export interface ComposeOptions {
@@ -146,18 +149,62 @@ function defaultFfmpeg(): string {
   return p;
 }
 
-/** Builds one drawtext per line, centered, all sharing the same alpha/slide timing expressions. */
-function textBlock(files: string[], size: number, centerY: number, extra: string): string[] {
-  const lineH = Math.round(size * 1.12);
-  const top = centerY - (lineH * files.length) / 2;
-  return files.map((file, i) => {
-    const y = Math.round(top + i * lineH);
-    return (
-      `drawtext=fontfile=${q(FONT_PATH)}:textfile=${q(file)}:expansion=none:fontsize=${size}` +
-      `:fontcolor=0xFFF8E7:borderw=5:bordercolor=0xE0A526@0.55:shadowx=3:shadowy=3:shadowcolor=black@0.6` +
-      `:x=(w-text_w)/2:${extra.replace("{Y}", String(y))}`
-    );
+function assTime(sec: number): string {
+  const cs = Math.round(Math.max(0, sec) * 100);
+  const h = Math.floor(cs / 360000);
+  const m = Math.floor((cs % 360000) / 6000);
+  const s = Math.floor((cs % 6000) / 100);
+  return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(cs % 100).padStart(2, "0")}`;
+}
+
+/** Text is already sanitized to printable Latin; neutralize the few characters ASS treats specially. */
+const assEscape = (t: string) => t.replace(/\\/g, "/").replace(/\{/g, "(").replace(/\}/g, ")");
+
+interface Block {
+  lines: string[];
+  size: number;
+  centerY: number;
+  start: number;
+  end: number;
+  fadeIn: number;
+  fadeOut: number;
+  /** Pixels the text rises while fading in (0 = no slide). */
+  slide: number;
+}
+
+/**
+ * Builds an ASS subtitle file. One event per line, each centered on x = W/2, so the lines stay
+ * centered and the line spacing is ours rather than the font's (very tall) default.
+ * The bundled ffmpeg-static binary has libass but not drawtext, hence ASS instead of drawtext.
+ */
+function buildAss(blocks: Block[]): string {
+  const head = [
+    "[Script Info]",
+    "ScriptType: v4.00+",
+    `PlayResX: ${W}`,
+    `PlayResY: ${H}`,
+    "WrapStyle: 2",
+    "ScaledBorderAndShadow: yes",
+    "",
+    "[V4+ Styles]",
+    "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
+    // Colours are &HAABBGGRR (alpha 00 = opaque): cream text, gold glow at 55%, black shadow at 60%.
+    `Style: Gift,${FONT_FAMILY},80,&H00E7F8FF,&H00E7F8FF,&H7326A5E0,&H66000000,0,0,0,0,100,100,0,0,1,5,3,5,10,10,10,1`,
+    "",
+    "[Events]",
+    "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
+  ];
+  const events = blocks.flatMap((b) => {
+    const lineH = Math.round(b.size * 1.12);
+    const top = b.centerY - (lineH * b.lines.length) / 2 + lineH / 2;
+    return b.lines.map((line, i) => {
+      const y = Math.round(top + i * lineH);
+      const move = b.slide > 0 ? `\\move(${W / 2},${y + b.slide},${W / 2},${y},0,${Math.round(b.fadeIn * 1000)})` : `\\pos(${W / 2},${y})`;
+      const tags = `{\\an5${move}\\fad(${Math.round(b.fadeIn * 1000)},${Math.round(b.fadeOut * 1000)})\\fs${Math.round(b.size * ASS_SIZE_PER_EM)}}`;
+      return `Dialogue: 0,${assTime(b.start)},${assTime(b.end)},Gift,,0,0,0,,${tags}${assEscape(line)}`;
+    });
   });
+  return [...head, ...events, ""].join("\n");
 }
 
 export async function composeGiftVideo(opts: ComposeOptions): Promise<void> {
@@ -170,36 +217,25 @@ export async function composeGiftVideo(opts: ComposeOptions): Promise<void> {
 
   const dir = await mkdtemp(path.join(os.tmpdir(), "mcv-compose-"));
   try {
-    const write = async (prefix: string, lines: string[]) =>
-      Promise.all(
-        lines.map(async (line, i) => {
-          const f = path.join(dir, `${prefix}${i}.txt`);
-          await writeFile(f, line, "utf8");
-          return f;
-        }),
-      );
-    const gFiles = await write("g", greeting.lines);
-    const mFiles = await write("m", message.lines);
-
-    // Greeting: fade in 0.5s with a slight upward slide, hold, fade out 0.4s.
-    const gp = `min(1,max(0,(t-${GREETING_IN})/${GREETING_FADE_IN}))`;
-    const gAlpha = `if(lt(t,${GREETING_OUT_AT}),${gp},max(0,(${GREETING_END}-t)/${GREETING_END - GREETING_OUT_AT}))`;
-    const gExtra = `y='{Y}+44*pow(1-${gp},2)':alpha='${gAlpha}':enable='between(t,${GREETING_IN},${GREETING_END})'`;
-    // Message: fade in over 0.6s starting just before the clip ends, stays to the end.
     const mStart = Math.max(0, clip - MESSAGE_LEAD);
-    const mExtra = `y='{Y}':alpha='min(1,max(0,(t-${n(mStart)})/${MESSAGE_FADE_IN}))':enable='gte(t,${n(mStart)})'`;
-
-    const draws = [
-      ...textBlock(gFiles, greeting.size, Math.round(H * 0.22), gExtra),
-      ...textBlock(mFiles, message.size, Math.round(H * 0.68), mExtra),
-    ];
+    const assPath = path.join(dir, "text.ass");
+    await writeFile(
+      assPath,
+      buildAss([
+        // Greeting: fades in over 0.5s with a slight upward slide, out over 0.4s.
+        { lines: greeting.lines, size: greeting.size, centerY: Math.round(H * 0.22), start: GREETING_IN, end: GREETING_END, fadeIn: GREETING_FADE_IN, fadeOut: GREETING_END - GREETING_OUT_AT, slide: 44 },
+        // Message: fades in over 0.6s just before the clip ends and stays to the end.
+        { lines: message.lines, size: message.size, centerY: Math.round(H * 0.68), start: mStart, end: total + 1, fadeIn: MESSAGE_FADE_IN, fadeOut: 0, slide: 0 },
+      ]),
+      "utf8",
+    );
 
     // Blurred, darkened cover copy as background; the source fits on top uncropped.
     const video = [
       `[0:v]fps=${FPS},split=2[a][b]`,
       `[a]scale=144:256:force_original_aspect_ratio=increase,crop=144:256,gblur=sigma=4,scale=${W}:${H},eq=brightness=-0.12:saturation=0.9[bg]`,
       `[b]scale=${W}:${H}:force_original_aspect_ratio=decrease:flags=bicubic,setsar=1[fg]`,
-      `[bg][fg]overlay=(W-w)/2:(H-h)/2,tpad=stop_mode=clone:stop_duration=${HOLD_SECONDS},vignette=PI/5:eval=init,${draws.join(",")},format=yuv420p[v]`,
+      `[bg][fg]overlay=(W-w)/2:(H-h)/2,tpad=stop_mode=clone:stop_duration=${HOLD_SECONDS},vignette=PI/5:eval=init,ass=filename=${q(assPath)}:fontsdir=${q(FONT_DIR)},format=yuv420p[v]`,
     ];
     const audio = `[1:a]atrim=0:${n(total)},asetpts=PTS-STARTPTS,afade=t=out:st=${n(total - MUSIC_FADE)}:d=${MUSIC_FADE},volume=0.8[a]`;
 
