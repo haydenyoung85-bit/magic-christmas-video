@@ -149,7 +149,9 @@ export default function CreatePage() {
       <button type="submit" disabled={busy} className="btn btn-red !min-h-[80px] !text-3xl disabled:opacity-70">
         {busy ? "One moment..." : "Continue"}
       </button>
-      <p className="text-center text-lg">Next you will pay $14.99 on a safe Stripe page.</p>
+      <div className="rounded-2xl border-2 border-gold bg-white p-4 text-center text-xl font-bold">
+        Next you will pay $14.99 on a safe page. After paying, we will email your video. You can also come back to this page.
+      </div>
     </form>
   );
 }
