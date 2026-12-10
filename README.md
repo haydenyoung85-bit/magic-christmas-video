@@ -1,8 +1,8 @@
 # Magic Christmas Video
 
-A mobile-first web shop. A customer uploads a photo, types 1–3 names and an optional message, pays $14.99 once through PayPal (card payment works without a PayPal account), and gets a short vertical Christmas video (made by an image-to-video AI model) by download link and email.
+A mobile-first web shop. A customer uploads a photo, types 1–3 names and an optional message, pays $14.99 once through Stripe, and gets a short vertical Christmas video (made by an image-to-video AI model) by download link and email.
 
-Stack: Next.js 14 (App Router, TypeScript, Tailwind), PayPal Orders v2, Vercel Blob, Upstash Redis, Replicate, Resend.
+Stack: Next.js 14 (App Router, TypeScript, Tailwind), Stripe Checkout, Vercel Blob, Upstash Redis, Replicate, Resend.
 
 ## Environment variables
 
@@ -10,9 +10,8 @@ Copy `.env.example` to `.env.local`. `npm run build` works with none of them set
 
 | Variable | Where to get it |
 |---|---|
-| `PAYPAL_ENV` | `live` or `sandbox` |
-| `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` | developer.paypal.com → Apps & Credentials → your REST app (Live or Sandbox tab to match `PAYPAL_ENV`) |
-| `PAYPAL_WEBHOOK_ID` | The id returned when you create the webhook (below) |
+| `STRIPE_SECRET_KEY` | Stripe Dashboard → Developers → API keys |
+| `STRIPE_WEBHOOK_SECRET` | Stripe Dashboard → Developers → Webhooks → your endpoint → Signing secret (or printed by `stripe listen`) |
 | `NEXT_PUBLIC_SITE_URL` | Your public URL, e.g. `https://yourdomain.com`. Optional on Vercel (falls back to Vercel's URL variables) |
 | `BLOB_READ_WRITE_TOKEN` | Vercel project → Storage → Create Blob store (added automatically when linked) |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Vercel Marketplace → Upstash Redis, or console.upstash.com (Vercel KV variable names `KV_REST_API_*` also work) |
@@ -32,37 +31,34 @@ Rate limiting (5 requests per 10 minutes per IP on `/api/checkout`) uses Upstash
 1. Push this repo to GitHub and import it in Vercel.
 2. Add a Blob store and an Upstash Redis integration to the project (Storage / Marketplace).
 3. Add the remaining environment variables above, then deploy.
-4. Create the PayPal webhook (below) using your deployed domain and add its id as `PAYPAL_WEBHOOK_ID`. Redeploy.
+4. Create the Stripe webhook (below) using your deployed domain and add its signing secret as `STRIPE_WEBHOOK_SECRET`. Redeploy.
 5. Verify your sending domain in Resend.
 
-## How payment works
+## Stripe webhook
 
-1. `/api/checkout` stores the photo, creates a PayPal order (intent CAPTURE, $14.99 USD, `landing_page: GUEST_CHECKOUT`) and sends the customer to PayPal's approval page, where they can pay by card with no PayPal account.
-2. PayPal returns the customer to `/api/paypal/return?orderId=...&token=...`. The server checks the token belongs to that order, captures the payment, checks amount and currency, and starts the video job. Refreshing is safe (capture uses a PayPal-Request-Id and the job start is guarded by a Redis lock).
-3. Backup: `/api/paypal/webhook` handles `PAYMENT.CAPTURE.COMPLETED`. It verifies the delivery with PayPal's `verify-webhook-signature` API, de-duplicates by event id, and starts the job if the customer never came back.
+- Test mode and live mode each need their own endpoint and secret.
+- Dashboard → Developers → Webhooks → Add endpoint.
+- URL: `https://YOUR_DOMAIN/api/stripe/webhook`
+- Event: `checkout.session.completed`
+- Copy the signing secret into `STRIPE_WEBHOOK_SECRET`.
 
-If the card option does not appear, turn on "PayPal account optional" (Account Settings → Payment preferences) in the PayPal business account.
-
-## PayPal webhook
-
-Create it once per environment (live and sandbox are separate):
+Local development:
 
 ```bash
-TOKEN=$(curl -s -u "$PAYPAL_CLIENT_ID:$PAYPAL_CLIENT_SECRET" -d grant_type=client_credentials https://api-m.paypal.com/v1/oauth2/token | jq -r .access_token)
-curl -s -X POST https://api-m.paypal.com/v1/notifications/webhooks \
-  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"url":"https://YOUR_DOMAIN/api/paypal/webhook","event_types":[{"name":"PAYMENT.CAPTURE.COMPLETED"}]}'
+stripe listen --forward-to localhost:3000/api/stripe/webhook
 ```
 
-Use `api-m.sandbox.paypal.com` for sandbox. Put the returned `id` in `PAYPAL_WEBHOOK_ID`. The webhook cannot reach localhost; locally the return page does all the work.
+Use the `whsec_...` it prints as `STRIPE_WEBHOOK_SECRET`. Replicate cannot reach `localhost`, but that is fine: the processing page polls and drives completion itself.
+
+The webhook is idempotent: each Stripe event id and each order's "started" step are guarded by Redis `SET NX` locks, so retries never start two jobs.
 
 ## End-to-end test
 
-1. Use a PayPal sandbox app (`PAYPAL_ENV=sandbox`) and `npm run dev`.
+1. Use test keys and `npm run dev` (with `stripe listen` running).
 2. Open http://localhost:3000, tap **Create My Video**, choose a photo, type a name and your email, tap **Continue**.
-3. Pay with a sandbox buyer account (developer.paypal.com → Testing tools → Sandbox accounts).
+3. Pay with card `4242 4242 4242 4242`, any future expiry, any CVC, any ZIP.
 4. You land on `/processing/<orderId>?paid=1`. It shows "Confirming your payment", then "Making your video" (about 2–5 minutes), then a **Download My Video** button, and the email arrives once.
-5. Check `/cancel` by pressing back on the PayPal page.
+5. Check `/cancel` by pressing back on the Stripe page.
 
 ## How completion works
 
@@ -125,4 +121,4 @@ The home page reads `lib/examples.ts` (`{ title, photo, video, poster? }`). File
 
 - HEIC is accepted and stored, but some video models only take JPG/PNG/WebP; if your model rejects HEIC, convert on upload (e.g. with `sharp`).
 - If the ready email fails to send, it is not retried automatically once the order is `ready`; the on-screen download still works.
-- If a customer pays but never returns to the site and the webhook is misconfigured, the order is not started; check PayPal for the payment and start it manually.
+- If the Stripe webhook is misconfigured the order stays on "Confirming your payment".
