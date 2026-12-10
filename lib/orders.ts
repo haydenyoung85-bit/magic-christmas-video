@@ -23,6 +23,7 @@ export interface Order {
   names: string[];
   message: string;
   email: string;
+  sample?: boolean;
   jobId?: string;
   videoUrl?: string;
   error?: string;
@@ -62,7 +63,7 @@ export async function markPaidAndStart(orderId: string): Promise<void> {
   if (!(await lockOnce(`started:${orderId}`))) return;
   try {
     await update(orderId, { status: "paid" });
-    const { jobId } = await getVideoProvider().start({
+    const { jobId } = await getVideoProvider({ sample: order.sample }).start({
       imageUrl: order.photoUrl,
       prompt: buildPrompt({ names: order.names, message: order.message }),
       orderId,
@@ -86,7 +87,7 @@ export async function advanceOrder(orderId: string): Promise<Order | null> {
 
   let result;
   try {
-    result = await getVideoProvider().check(order.jobId);
+    result = await getVideoProvider({ sample: order.sample }).check(order.jobId);
   } catch {
     return order; // temporary problem, try again on next poll
   }

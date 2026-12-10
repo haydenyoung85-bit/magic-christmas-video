@@ -72,6 +72,8 @@ export async function POST(req: Request) {
     await saveOrder(order);
 
     if (isAdmin(form.get("admin"))) {
+      // &sample=1 on the admin link uses a bundled clip instead of the AI model (free pipeline test).
+      if (form.get("sample") === "1") await saveOrder({ ...order, sample: true });
       await markPaidAndStart(id);
       return NextResponse.json({ url: `/processing/${id}?paid=1` });
     }

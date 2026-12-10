@@ -18,10 +18,13 @@ export default function CreatePage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [admin, setAdmin] = useState("");
+  const [sample, setSample] = useState(false);
 
   useEffect(() => {
     // /create?admin=<secret> skips payment (the server checks the secret).
-    setAdmin(new URLSearchParams(window.location.search).get("admin") ?? "");
+    const q = new URLSearchParams(window.location.search);
+    setAdmin(q.get("admin") ?? "");
+    setSample(q.get("sample") === "1");
   }, []);
 
   useEffect(() => {
@@ -62,6 +65,7 @@ export default function CreatePage() {
       fd.append("message", message.trim());
       fd.append("email", email.trim());
       if (admin) fd.append("admin", admin);
+      if (admin && sample) fd.append("sample", "1");
       const res = await fetch("/api/checkout", { method: "POST", body: fd });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.url) {

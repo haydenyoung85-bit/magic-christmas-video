@@ -57,6 +57,28 @@ export function greetingText(names: string[]): string {
 }
 
 function wrapLines(text: string, maxChars: number): string[] {
+  const greedy = wrapGreedy(text, maxChars);
+  if (greedy.length < 2) return greedy;
+  // Prefer a two-line split right after sentence punctuation ("Merry Christmas! / We love you").
+  if (greedy.length === 2) {
+    const m = [...text.matchAll(/[.!?,]\s/g)].map((x) => (x.index ?? 0) + 1);
+    const best = m
+      .map((i) => [text.slice(0, i).trim(), text.slice(i).trim()])
+      .filter(([a, b]) => a.length <= maxChars && b.length <= maxChars && a && b)
+      .sort((x, y) => Math.abs(x[0].length - x[1].length) - Math.abs(y[0].length - y[1].length))[0];
+    if (best) return best;
+  }
+  // Otherwise balance: shrink the width while the line count stays the same.
+  let lines = greedy;
+  for (let w = maxChars - 1; w >= 8; w--) {
+    const t = wrapGreedy(text, w);
+    if (t.length !== greedy.length) break;
+    lines = t;
+  }
+  return lines;
+}
+
+function wrapGreedy(text: string, maxChars: number): string[] {
   const lines: string[] = [];
   let line = "";
   for (let word of text.split(" ")) {

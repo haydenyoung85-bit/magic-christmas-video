@@ -106,6 +106,8 @@ https://YOURDOMAIN/create?admin=<ADMIN_TEST_SECRET>
 
 Fill in the form as usual. The order skips Stripe and starts the video right away (you land on `/processing/<id>?paid=1`). A wrong or missing secret silently falls back to the normal Stripe flow; the rate limit and validation still apply. This does call Replicate and Resend, so it costs real (small) money. Remove the variable to disable the feature.
 
+Add `&sample=1` to the admin link (`/create?admin=<secret>&sample=1`) to skip the AI model and use the bundled clip `public/examples/source-1.mp4`. Everything after that is the real pipeline (compose with text and music, Blob upload, emails), so it is a free end-to-end check.
+
 ## The video prompt
 
 Defined in `lib/prompt.ts` (`BASE_PROMPT`, `buildPrompt`). The AI model is **not** asked to render any text (models misspell it); names and message are added by the compose step. The prompt is the same for every order:
