@@ -61,6 +61,7 @@ export async function markPaidAndStart(orderId: string): Promise<void> {
       orderId,
     });
     await update(orderId, { status: "processing", jobId, startedAt: Date.now() });
+    await sendPaidEmail(order);
   } catch (e) {
     await unlock(`started:${orderId}`); // let Stripe's retry try again
     throw e;
@@ -127,5 +128,24 @@ async function sendReadyEmail(order: Order): Promise<void> {
     if (error) throw new Error(error.message);
   } catch {
     await unlock(`email:${order.id}`); // allow a later retry; the video itself is already saved
+  }
+}
+
+async function sendPaidEmail(order: Order): Promise<void> {
+  if (!process.env.RESEND_API_KEY || !(await lockOnce(`paidmail:${order.id}`))) return;
+  try {
+    const link = `${siteUrl()}/processing/${order.id}`;
+    await getResend().emails.send({
+      from: requireEnv("EMAIL_FROM"),
+      to: order.email,
+      subject: "We got your order! Your video is being made 🎁",
+      html: `<div style="font-family:Arial,sans-serif;font-size:20px;color:#2B1A14;background:#FFF8EC;padding:24px;max-width:520px">
+<h1 style="color:#B3121F;font-size:28px">Thank you! We are making your video.</h1>
+<p>It usually takes 2 to 5 minutes. We will email you again the moment it is ready. You can also watch its progress here:</p>
+<p><a href="${link}" style="display:block;background:#1F6B3A;color:#fff;text-decoration:none;text-align:center;font-size:24px;font-weight:bold;padding:20px;border-radius:14px">See My Video Page</a></p>
+<p>Merry Christmas!</p></div>`,
+    });
+  } catch {
+    await unlock(`paidmail:${order.id}`);
   }
 }
