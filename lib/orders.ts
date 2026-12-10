@@ -52,11 +52,11 @@ export async function indexOrderByEmail(email: string, id: string): Promise<void
 }
 
 /** Fallback when Gumroad did not pass our order id: newest order from that email still waiting for payment. */
-export async function findAwaitingOrderByEmail(email: string): Promise<string | null> {
+export async function findAwaitingOrderByEmail(email: string, maxAgeMs?: number): Promise<string | null> {
   const ids = await getRedis().lrange<string>(emailKey(email), 0, 9);
   for (const id of ids) {
     const o = await getOrder(id);
-    if (o && o.status === "awaiting_payment") return id;
+    if (o && o.status === "awaiting_payment" && (maxAgeMs === undefined || Date.now() - o.createdAt <= maxAgeMs)) return id;
   }
   return null;
 }
