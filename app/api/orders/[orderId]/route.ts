@@ -3,6 +3,7 @@ import { advanceOrder } from "@/lib/orders";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60; // composing the gift video with ffmpeg can take a while
 
 export async function GET(_req: Request, { params }: { params: { orderId: string } }) {
   const order = await advanceOrder(params.orderId);

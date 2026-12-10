@@ -1,4 +1,11 @@
 import { put } from "@vercel/blob";
+import { createWriteStream } from "node:fs";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { composeGiftVideo } from "./video/compose";
 import { getRedis, getResend } from "./clients";
 import { buildPrompt } from "./prompt";
 import { getVideoProvider } from "./video";
@@ -91,17 +98,36 @@ export async function advanceOrder(orderId: string): Promise<Order | null> {
   // succeeded: only one caller finalizes at a time
   if (!(await lockOnce(`finalize:${orderId}`, 300))) return order;
   try {
-    const src = await fetch(result.videoUrl!);
-    if (!src.ok || !src.body) throw new Error("Could not download video");
-    const blob = await put(`videos/${orderId}.mp4`, src.body, {
-      access: "public",
-      contentType: "video/mp4",
-      addRandomSuffix: true,
-    });
+    const dir = await mkdtemp(path.join(os.tmpdir(), `mcv-${orderId}-`));
+    let blob;
+    try {
+      const rawPath = path.join(dir, "raw.mp4");
+      const src = await fetch(result.videoUrl!);
+      if (!src.ok || !src.body) throw new Error("Could not download video");
+      await pipeline(Readable.fromWeb(src.body as import("node:stream/web").ReadableStream), createWriteStream(rawPath));
+
+      let uploadPath = rawPath;
+      try {
+        const composedPath = path.join(dir, "gift.mp4");
+        await composeGiftVideo({ inputPath: rawPath, outputPath: composedPath, names: order.names, message: order.message });
+        uploadPath = composedPath;
+      } catch (e) {
+        // Customers still get their clip, just without the overlay and music.
+        console.error(`[compose] FAILED for order ${orderId}, falling back to the raw clip`, e);
+      }
+      blob = await put(`videos/${orderId}.mp4`, await readFile(uploadPath), {
+        access: "public",
+        contentType: "video/mp4",
+        addRandomSuffix: true,
+      });
+    } finally {
+      await rm(dir, { recursive: true, force: true }).catch(() => {});
+    }
     const ready = await update(orderId, { status: "ready", videoUrl: blob.url });
     if (ready) await sendReadyEmail(ready);
     return ready;
-  } catch {
+  } catch (e) {
+    console.error(`[finalize] failed for order ${orderId}`, e);
     await unlock(`finalize:${orderId}`);
     return order;
   }

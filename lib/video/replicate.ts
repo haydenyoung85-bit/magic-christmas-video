@@ -13,6 +13,8 @@ export function buildInput(imageUrl: string, prompt: string): Record<string, unk
     image: imageUrl,
     prompt,
     duration: 5,
+    resolution: "720p",
+    camera_fixed: false,
     aspect_ratio: "9:16",
   };
 }

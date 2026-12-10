@@ -141,7 +141,6 @@ async function probeDuration(bin: string, inputPath: string): Promise<number> {
 
 function defaultFfmpeg(): string {
   if (process.env.FFMPEG_PATH) return process.env.FFMPEG_PATH;
-  // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
   const p = require("ffmpeg-static") as string | null;
   if (!p) throw new Error("ffmpeg-static has no binary for this platform; set FFMPEG_PATH");
   return p;
