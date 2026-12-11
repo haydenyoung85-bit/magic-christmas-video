@@ -108,13 +108,12 @@ Fill in the form as usual. The order skips Stripe and starts the video right awa
 
 Add `&sample=1` to the admin link (`/create?admin=<secret>&sample=1`) to skip the AI model and use the bundled clip `public/examples/source-1.mp4`. Everything after that is the real pipeline (compose with text and music, Blob upload, emails), so it is a free end-to-end check.
 
-## The video prompt
+## The video prompt (2-step storybook cartoon)
 
-Defined in `lib/prompt.ts` (`BASE_PROMPT`, `buildPrompt`). The AI model is **not** asked to render any text (models misspell it); names and message are added by the compose step. The prompt is the same for every order:
+Defined in `lib/prompt.ts`. The AI models are **not** asked to render any text (models misspell it); names and message are added by the compose step.
 
-```
-A warm, joyful Christmas moment. The person (or people) in the photo smile big, wave at the camera, then blow a kiss. Their faces and features stay exactly the same as in the photo. Soft snow falls, warm twinkling Christmas lights glow in the background, cozy festive atmosphere, gentle slow camera push-in. Natural, realistic motion, high detail.
-```
+1. **Cartoonize** (`CARTOON_PROMPT`, `black-forest-labs/flux-kontext-pro`, 9:16 jpg, about 5-10 s and about $0.04): the customer's photo becomes a warm painterly storybook cartoon illustration in a cozy Christmas scene. Runs synchronously in `replicateProvider.start` (`Prefer: wait=60`); if it fails, the original photo is used so a paid order still gets a video.
+2. **Animate** (`BASE_PROMPT`, seedance-1-lite, async with the webhook as before): the cartoon characters smile, wave and blow a kiss.
 
 ## The Replicate API call
 

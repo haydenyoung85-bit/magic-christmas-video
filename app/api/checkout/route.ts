@@ -8,6 +8,7 @@ import { cleanText, MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH, MAX_NAMES } from "@/lib
 import { isEmail, MAX_PHOTO_BYTES, MIME_FOR, sniffImage } from "@/lib/validate";
 
 export const runtime = "nodejs";
+export const maxDuration = 60; // cartoonizing the photo (step 1) takes ~5-15 s before the video starts
 
 /** Free test orders: only when ADMIN_TEST_SECRET is set (16+ chars) and the form value matches. */
 function isAdmin(given: FormDataEntryValue | null): boolean {

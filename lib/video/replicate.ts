@@ -1,7 +1,10 @@
 import { requireEnv, siteUrl } from "../env";
 import type { VideoProvider } from "./types";
+import { CARTOON_PROMPT } from "../prompt";
 
 const DEFAULT_MODEL = "bytedance/seedance-1-lite";
+const CARTOON_MODEL = "black-forest-labs/flux-kontext-pro";
+const CARTOON_DEADLINE_MS = 45_000;
 
 /**
  * Input field names differ per model. The defaults below fit bytedance/seedance-1-lite
@@ -23,25 +26,80 @@ function headers() {
   return {
     Authorization: `Bearer ${requireEnv("REPLICATE_API_TOKEN")}`,
     "Content-Type": "application/json",
+    "User-Agent": "magic-christmas-video/1.0",
   };
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+type Prediction = {
+  id: string;
+  status: string;
+  output?: string | string[] | null;
+  error?: string | null;
+};
+
+/** POST a prediction, retrying briefly on 429 (Replicate throttles low-credit accounts). */
+async function createPrediction(model: string, body: Record<string, unknown>, extra?: Record<string, string>): Promise<Prediction> {
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(`https://api.replicate.com/v1/models/${model}/predictions`, {
+      method: "POST",
+      headers: { ...headers(), ...extra },
+      body: JSON.stringify(body),
+    });
+    if (res.status === 429 && attempt < 3) {
+      const j = (await res.json().catch(() => ({}))) as { retry_after?: number };
+      await sleep(Math.min(10, Math.max(1, j.retry_after ?? 3)) * 1000 + 250);
+      continue;
+    }
+    if (!res.ok) throw new Error(`Replicate ${model} failed (${res.status}): ${(await res.text()).slice(0, 300)}`);
+    return (await res.json()) as Prediction;
+  }
+}
+
+/**
+ * Step 1: turn the customer's photo into a warm storybook cartoon still with flux-kontext-pro
+ * (about 5-10 s, about $0.04). Uses Prefer: wait, then polls briefly. Returns the image URL.
+ */
+export async function cartoonize(imageUrl: string): Promise<string> {
+  const t0 = Date.now();
+  let p = await createPrediction(
+    CARTOON_MODEL,
+    { input: { input_image: imageUrl, prompt: CARTOON_PROMPT, aspect_ratio: "9:16", output_format: "jpg", safety_tolerance: 2 } },
+    { Prefer: "wait=60" },
+  );
+  while ((p.status === "starting" || p.status === "processing") && Date.now() - t0 < CARTOON_DEADLINE_MS) {
+    await sleep(1500);
+    const res = await fetch(`https://api.replicate.com/v1/predictions/${encodeURIComponent(p.id)}`, {
+      headers: headers(),
+      cache: "no-store",
+    });
+    if (res.ok) p = (await res.json()) as Prediction;
+  }
+  const url = Array.isArray(p.output) ? p.output[0] : p.output;
+  if (p.status !== "succeeded" || !url) throw new Error(`Cartoonize ${p.status}: ${p.error ?? "no output"}`);
+  return url;
 }
 
 export const replicateProvider: VideoProvider = {
   async start({ imageUrl, prompt, orderId }) {
     const model = process.env.REPLICATE_MODEL || DEFAULT_MODEL;
-    const body: Record<string, unknown> = { input: buildInput(imageUrl, prompt) };
+    // Step 1: cartoonize. If it fails (e.g. a safety filter), fall back to the original photo
+    // so a paid customer still gets a video.
+    let startImage = imageUrl;
+    try {
+      startImage = await cartoonize(imageUrl);
+    } catch (e) {
+      console.error(`[cartoonize] FAILED for ${orderId}, using original photo:`, e);
+    }
+    // Step 2: animate asynchronously; the Replicate webhook / polling picks up the result.
+    const body: Record<string, unknown> = { input: buildInput(startImage, prompt) };
     const base = siteUrl();
     if (base.startsWith("https://")) {
       body.webhook = `${base}/api/replicate/webhook?orderId=${encodeURIComponent(orderId)}`;
       body.webhook_events_filter = ["completed"];
     }
-    const res = await fetch(`https://api.replicate.com/v1/models/${model}/predictions`, {
-      method: "POST",
-      headers: headers(),
-      body: JSON.stringify(body),
-    });
-    if (!res.ok) throw new Error(`Replicate start failed (${res.status}): ${(await res.text()).slice(0, 300)}`);
-    const json = (await res.json()) as { id: string };
+    const json = await createPrediction(model, body);
     return { jobId: json.id };
   },
 

@@ -5,6 +5,7 @@ import { lockOnce, markPaidAndStart, unlock } from "@/lib/orders";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60; // cartoonizing the photo (step 1) takes ~5-15 s before the video starts
 
 export async function POST(req: Request) {
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
