@@ -14,6 +14,7 @@ export default function Home() {
           Create My Video
         </Link>
         <p className="font-heading text-2xl font-semibold text-pine">$14.99 · one time</p>
+        <p className="text-lg text-pine">Delivered to your email in a few minutes · Secure checkout with Stripe · Your photo is only used to make your video</p>
       </section>
 
       <section className="space-y-3">
@@ -29,7 +30,7 @@ export default function Home() {
           <li>Choose a photo.</li>
           <li>Type the names.</li>
           <li>Pay $14.99 one time.</li>
-          <li>Get your video in a few minutes.</li>
+          <li>Receive your video by email in a few minutes.</li>
         </ol>
       </section>
 
