@@ -5,7 +5,6 @@ import StickyCreateButton from "@/components/StickyCreateButton";
 import { examples } from "@/lib/examples";
 
 const faqs = [
-  { q: "Can I see it before I pay?", a: "Yes — we make a free preview from your photo first. You only pay if you love it." },
   { q: "How do I get my video?", a: "Delivered to your email in a few minutes, ready to share." },
   { q: "How long does it take?", a: "A few minutes after checkout." },
   { q: "What photo works best?", a: "A clear photo of the people you want in the video. Faces visible works best." },

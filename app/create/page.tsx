@@ -265,11 +265,11 @@ export default function CreatePage() {
             <h2 className="font-heading text-2xl font-semibold text-pine">2. Who is it for?</h2>
             {names.map((n, i) => (
               <div key={i}>
-                <label htmlFor={`name-\${i}`} className="mb-1 block text-xl font-bold">
+                <label htmlFor={`name-${i}`} className="mb-1 block text-xl font-bold">
                   Name {names.length > 1 ? i + 1 : ""}
                 </label>
                 <input
-                  id={`name-\${i}`}
+                  id={`name-${i}`}
                   className="field"
                   value={n}
                   maxLength={30}
