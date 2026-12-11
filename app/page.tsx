@@ -10,6 +10,7 @@ export default function Home() {
           Turn Any Photo Into a Magical Christmas Video
         </h1>
         <p className="text-xl">Pick a photo. Type a name. We make a short, happy Christmas video you can share with family.</p>
+        <p className="font-heading text-2xl font-semibold text-berry">The perfect virtual Christmas card 🎄</p>
         <Link href="/create" className="btn btn-red !min-h-[80px] !text-3xl">
           Create My Video
         </Link>
