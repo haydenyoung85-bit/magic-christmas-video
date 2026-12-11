@@ -53,6 +53,8 @@ export async function POST(req: Request) {
     if (message.length > MAX_MESSAGE_LENGTH) return fail(`Please keep your message under ${MAX_MESSAGE_LENGTH} letters.`);
     const email = String(form.get("email") ?? "").trim();
     if (!isEmail(email)) return fail("Please check your email address. It should look like name@example.com.");
+    const recipientEmail = String(form.get("recipientEmail") ?? "").trim();
+    if (recipientEmail && !isEmail(recipientEmail)) return fail("Please check their email address. It should look like name@example.com.");
 
     const id = crypto.randomUUID();
     const blob = await put(`photos/${id}.${kind}`, new Blob([bytes], { type: MIME_FOR[kind] }), {
@@ -68,6 +70,7 @@ export async function POST(req: Request) {
       names,
       message,
       email,
+      ...(recipientEmail ? { recipientEmail } : {}),
       createdAt: Date.now(),
     };
     await saveOrder(order);

@@ -15,6 +15,8 @@ export default function CreatePage() {
   const [names, setNames] = useState<string[]>([""]);
   const [message, setMessage] = useState("");
   const [email, setEmail] = useState("");
+  const [sendToSomeone, setSendToSomeone] = useState(false);
+  const [recipientEmail, setRecipientEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [admin, setAdmin] = useState("");
@@ -56,6 +58,8 @@ export default function CreatePage() {
     if (!photo) return setError("Please choose a photo first.");
     if (cleanNames.length === 0) return setError("Please type at least one name.");
     if (!isEmail(email.trim())) return setError("Please check your email address. It should look like name@example.com.");
+    const recipient = sendToSomeone ? recipientEmail.trim() : "";
+    if (sendToSomeone && !isEmail(recipient)) return setError("Please check their email address. It should look like name@example.com.");
     setError(null);
     setBusy(true);
     try {
@@ -64,6 +68,7 @@ export default function CreatePage() {
       cleanNames.forEach((n) => fd.append("names", n));
       fd.append("message", message.trim());
       fd.append("email", email.trim());
+      if (recipient) fd.append("recipientEmail", recipient);
       if (admin) fd.append("admin", admin);
       if (admin && sample) fd.append("sample", "1");
       const res = await fetch("/api/checkout", { method: "POST", body: fd });
@@ -149,6 +154,31 @@ export default function CreatePage() {
         <h2 className="font-heading text-2xl font-semibold text-pine">3. Where should we send it?</h2>
         <label htmlFor="email" className="block text-xl font-bold">Your email</label>
         <input id="email" type="email" inputMode="email" autoComplete="email" className="field" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <label htmlFor="send-to-someone" className="flex min-h-[56px] cursor-pointer items-center gap-3 rounded-2xl border-2 border-pine bg-white px-4 py-3 text-xl font-bold">
+          <input
+            id="send-to-someone"
+            type="checkbox"
+            className="h-7 w-7 shrink-0 accent-pine"
+            checked={sendToSomeone}
+            onChange={(e) => setSendToSomeone(e.target.checked)}
+          />
+          Send this video directly to someone
+        </label>
+        {sendToSomeone && (
+          <div>
+            <label htmlFor="recipient-email" className="mb-1 block text-xl font-bold">Their email</label>
+            <input
+              id="recipient-email"
+              type="email"
+              inputMode="email"
+              autoComplete="off"
+              className="field"
+              value={recipientEmail}
+              onChange={(e) => setRecipientEmail(e.target.value)}
+            />
+            <p className="mt-1 text-lg">We will email the finished video to them and to you.</p>
+          </div>
+        )}
       </section>
 
       {error && (

@@ -23,6 +23,7 @@ export interface Order {
   names: string[];
   message: string;
   email: string;
+  recipientEmail?: string;
   sample?: boolean;
   jobId?: string;
   videoUrl?: string;
@@ -155,6 +156,32 @@ async function sendReadyEmail(order: Order): Promise<void> {
     if (error) throw new Error(error.message);
   } catch {
     await unlock(`email:${order.id}`); // allow a later retry; the video itself is already saved
+    return;
+  }
+  await sendReadyEmailToRecipient(order);
+}
+
+/** Gift option: also email the finished video to the person the buyer chose. Never affects the buyer's delivery. */
+async function sendReadyEmailToRecipient(order: Order): Promise<void> {
+  const to = order.recipientEmail?.trim();
+  if (!to || to.toLowerCase() === order.email.trim().toLowerCase()) return;
+  try {
+    if (!(await lockOnce(`recipientmail:${order.id}`))) return;
+    const link = downloadPath(order.id);
+    const { error } = await getResend().emails.send({
+      from: requireEnv("EMAIL_FROM"),
+      to,
+      subject: "Someone sent you a Magic Christmas Video!",
+      html: `<div style="font-family:Arial,sans-serif;font-size:20px;color:#2B1A14;background:#FFF8EC;padding:24px;max-width:520px">
+<h1 style="color:#B3121F;font-size:28px">Someone sent you a Magic Christmas Video! 🎄</h1>
+<p>A Christmas video was made just for you. Tap the button below to watch it and download it.</p>
+<p><a href="${link}" style="display:block;background:#B3121F;color:#fff;text-decoration:none;text-align:center;font-size:24px;font-weight:bold;padding:20px;border-radius:14px">Watch My Video</a></p>
+<p>Merry Christmas!</p></div>`,
+    });
+    if (error) throw new Error(error.message);
+  } catch (e) {
+    console.error(`[email] recipient delivery failed for order ${order.id}`, e);
+    await unlock(`recipientmail:${order.id}`).catch(() => {});
   }
 }
 
