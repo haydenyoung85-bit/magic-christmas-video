@@ -3,7 +3,8 @@ import type { VideoProvider } from "./types";
 import { CARTOON_PROMPT } from "../prompt";
 
 const DEFAULT_MODEL = "bytedance/seedance-1-lite";
-const CARTOON_MODEL = "black-forest-labs/flux-kontext-pro";
+// flux-kontext-dev: ~$0.025/image (pro is ~$0.04). Set CARTOON_MODEL to switch back.
+const CARTOON_MODEL = process.env.CARTOON_MODEL || "black-forest-labs/flux-kontext-dev";
 const CARTOON_DEADLINE_MS = 45_000;
 
 /**
@@ -58,14 +59,23 @@ async function createPrediction(model: string, body: Record<string, unknown>, ex
 }
 
 /**
- * Step 1: turn the customer's photo into a warm storybook cartoon still with flux-kontext-pro
- * (about 5-10 s, about $0.04). Uses Prefer: wait, then polls briefly. Returns the image URL.
+ * Step 1: turn the customer's photo into a warm storybook cartoon still with flux-kontext-dev
+ * (about 5-10 s, about $0.025). Uses Prefer: wait, then polls briefly. Returns the image URL.
  */
 export async function cartoonize(imageUrl: string): Promise<string> {
   const t0 = Date.now();
   let p = await createPrediction(
     CARTOON_MODEL,
-    { input: { input_image: imageUrl, prompt: CARTOON_PROMPT, aspect_ratio: "9:16", output_format: "jpg", safety_tolerance: 2 } },
+    {
+      input: {
+        input_image: imageUrl,
+        prompt: CARTOON_PROMPT,
+        aspect_ratio: "9:16",
+        output_format: "jpg",
+        // safety_tolerance exists on the pro model only.
+        ...(CARTOON_MODEL.endsWith("-pro") ? { safety_tolerance: 2 } : {}),
+      },
+    },
     { Prefer: "wait=60" },
   );
   while ((p.status === "starting" || p.status === "processing") && Date.now() - t0 < CARTOON_DEADLINE_MS) {
@@ -82,15 +92,18 @@ export async function cartoonize(imageUrl: string): Promise<string> {
 }
 
 export const replicateProvider: VideoProvider = {
-  async start({ imageUrl, prompt, orderId }) {
+  async start({ imageUrl, prompt, orderId, cartoonUrl }) {
     const model = process.env.REPLICATE_MODEL || DEFAULT_MODEL;
     // Step 1: cartoonize. If it fails (e.g. a safety filter), fall back to the original photo
     // so a paid customer still gets a video.
-    let startImage = imageUrl;
-    try {
-      startImage = await cartoonize(imageUrl);
-    } catch (e) {
-      console.error(`[cartoonize] FAILED for ${orderId}, using original photo:`, e);
+    // If the customer saw a free preview, reuse that exact cartoon (cheaper, and the video matches it).
+    let startImage = cartoonUrl || imageUrl;
+    if (!cartoonUrl) {
+      try {
+        startImage = await cartoonize(imageUrl);
+      } catch (e) {
+        console.error(`[cartoonize] FAILED for ${orderId}, using original photo:`, e);
+      }
     }
     // Step 2: animate asynchronously; the Replicate webhook / polling picks up the result.
     const body: Record<string, unknown> = { input: buildInput(startImage, prompt) };

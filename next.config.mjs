@@ -7,6 +7,7 @@ const nextConfig = {
     // Make sure the ffmpeg binary, font and music are shipped with the routes that compose videos.
     outputFileTracingIncludes: {
       "/api/orders/[orderId]": ["./node_modules/ffmpeg-static/ffmpeg", "./assets/fonts/**", "./assets/music/**"],
+      "/api/preview": ["./node_modules/ffmpeg-static/ffmpeg", "./assets/fonts/**"],
       "/api/replicate/webhook": ["./node_modules/ffmpeg-static/ffmpeg", "./assets/fonts/**", "./assets/music/**"],
     },
   },

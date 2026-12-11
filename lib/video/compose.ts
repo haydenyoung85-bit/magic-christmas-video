@@ -19,10 +19,10 @@ const MESSAGE_LEAD = 0.3;
 const MESSAGE_FADE_IN = 0.6;
 const DEFAULT_MESSAGE = "Merry Christmas! We love you";
 
-const FONT_DIR = path.join(process.cwd(), "assets", "fonts");
-const FONT_FAMILY = "Mountains of Christmas";
+export const FONT_DIR = path.join(process.cwd(), "assets", "fonts");
+export const FONT_FAMILY = "Mountains of Christmas";
 // libass sizes text by line cell height (win ascent + descent = 1.385 em for this font), not by em.
-const ASS_SIZE_PER_EM = 1.385;
+export const ASS_SIZE_PER_EM = 1.385;
 const MUSIC_PATH = path.join(process.cwd(), "assets", "music", "jingle-bells.m4a");
 
 export interface ComposeOptions {
@@ -120,7 +120,7 @@ export function layoutText(text: string, tiers: Tier[]): { lines: string[]; size
   return { lines, size: t.size };
 }
 
-const GREETING_TIERS: Tier[] = [
+export const GREETING_TIERS: Tier[] = [
   { size: 80, chars: 17, maxLines: 3 },
   { size: 68, chars: 20, maxLines: 3 },
   { size: 58, chars: 24, maxLines: 3 },
@@ -134,10 +134,10 @@ const MESSAGE_TIERS: Tier[] = [
 ];
 
 /** Single-quote a value for a filtergraph option. */
-const q = (s: string) => `'${s.replace(/\\/g, "\\\\").replace(/'/g, "'\\''").replace(/:/g, "\\:")}'`;
+export const q = (s: string) => `'${s.replace(/\\/g, "\\\\").replace(/'/g, "'\\''").replace(/:/g, "\\:")}'`;
 const n = (x: number) => x.toFixed(3);
 
-function run(bin: string, args: string[]): Promise<{ code: number | null; stderr: string }> {
+export function run(bin: string, args: string[]): Promise<{ code: number | null; stderr: string }> {
   return new Promise((resolve, reject) => {
     const p = spawn(bin, args, { stdio: ["ignore", "ignore", "pipe"] });
     let stderr = "";
@@ -164,7 +164,7 @@ async function probeDuration(bin: string, inputPath: string): Promise<number> {
   return FALLBACK_DURATION;
 }
 
-function defaultFfmpeg(): string {
+export function defaultFfmpeg(): string {
   if (process.env.FFMPEG_PATH) return process.env.FFMPEG_PATH;
   const p = require("ffmpeg-static") as string | null;
   if (!p) throw new Error("ffmpeg-static has no binary for this platform; set FFMPEG_PATH");
@@ -180,7 +180,7 @@ function assTime(sec: number): string {
 }
 
 /** Text is already sanitized to printable Latin; neutralize the few characters ASS treats specially. */
-const assEscape = (t: string) => t.replace(/\\/g, "/").replace(/\{/g, "(").replace(/\}/g, ")");
+export const assEscape = (t: string) => t.replace(/\\/g, "/").replace(/\{/g, "(").replace(/\}/g, ")");
 
 interface Block {
   lines: string[];

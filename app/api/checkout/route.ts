@@ -1,7 +1,8 @@
-import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { put } from "@vercel/blob";
+import { isAdmin } from "@/lib/admin";
 import { getLimiter, getStripe } from "@/lib/clients";
+import { getPreview } from "@/lib/preview";
 import { markPaidAndStart, saveOrder, type Order } from "@/lib/orders";
 import { siteUrl } from "@/lib/env";
 import { cleanText, MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH, MAX_NAMES } from "@/lib/prompt";
@@ -9,14 +10,6 @@ import { isEmail, MAX_PHOTO_BYTES, MIME_FOR, sniffImage } from "@/lib/validate";
 
 export const runtime = "nodejs";
 export const maxDuration = 60; // cartoonizing the photo (step 1) takes ~5-15 s before the video starts
-
-/** Free test orders: only when ADMIN_TEST_SECRET is set (16+ chars) and the form value matches. */
-function isAdmin(given: FormDataEntryValue | null): boolean {
-  const secret = process.env.ADMIN_TEST_SECRET;
-  if (!secret || secret.length < 16 || typeof given !== "string") return false;
-  const digest = (v: string) => createHash("sha256").update(v).digest();
-  return timingSafeEqual(digest(given), digest(secret));
-}
 
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
@@ -36,12 +29,19 @@ export async function POST(req: Request) {
       return fail("We could not read your form. Please try again.");
     }
 
+    // A free preview (if any) gives us the photo and the exact cartoon they saw, so the video matches it.
+    const preview = await getPreview(String(form.get("previewId") ?? ""));
     const photo = form.get("photo");
-    if (!(photo instanceof File) || photo.size === 0) return fail("Please choose a photo first.");
-    if (photo.size > MAX_PHOTO_BYTES) return fail("That photo is too big. Please choose one smaller than 10 MB.");
-    const bytes = new Uint8Array(await photo.arrayBuffer());
-    const kind = sniffImage(bytes);
-    if (!kind) return fail("That file is not a photo we can use. Please choose a JPG, PNG, HEIC or WebP picture.");
+    const hasPhoto = photo instanceof File && photo.size > 0;
+    if (!hasPhoto && !preview) return fail("Please choose a photo first.");
+    let bytes: Uint8Array | null = null;
+    let kind: ReturnType<typeof sniffImage> = null;
+    if (hasPhoto && !preview) {
+      if (photo.size > MAX_PHOTO_BYTES) return fail("That photo is too big. Please choose one smaller than 10 MB.");
+      bytes = new Uint8Array(await photo.arrayBuffer());
+      kind = sniffImage(bytes);
+      if (!kind) return fail("That file is not a photo we can use. Please choose a JPG, PNG, HEIC or WebP picture.");
+    }
 
     const names = form
       .getAll("names")
@@ -57,16 +57,21 @@ export async function POST(req: Request) {
     if (recipientEmail && !isEmail(recipientEmail)) return fail("Please check their email address. It should look like name@example.com.");
 
     const id = crypto.randomUUID();
-    const blob = await put(`photos/${id}.${kind}`, new Blob([bytes], { type: MIME_FOR[kind] }), {
-      access: "public",
-      contentType: MIME_FOR[kind],
-      addRandomSuffix: true,
-    });
+    let photoUrl = preview?.photoUrl ?? "";
+    if (!photoUrl && bytes && kind) {
+      const blob = await put(`photos/${id}.${kind}`, new Blob([bytes as BlobPart], { type: MIME_FOR[kind] }), {
+        access: "public",
+        contentType: MIME_FOR[kind],
+        addRandomSuffix: true,
+      });
+      photoUrl = blob.url;
+    }
 
     const order: Order = {
       id,
       status: "awaiting_payment",
-      photoUrl: blob.url,
+      photoUrl,
+      ...(preview ? { cartoonUrl: preview.cleanCartoonUrl, previewId: preview.previewId } : {}),
       names,
       message,
       email,

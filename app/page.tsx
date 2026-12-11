@@ -5,10 +5,12 @@ import StickyCreateButton from "@/components/StickyCreateButton";
 import { examples } from "@/lib/examples";
 
 const faqs = [
+  { q: "Can I see it before I pay?", a: "Yes — we make a free preview from your photo first. You only pay if you love it." },
   { q: "How do I get my video?", a: "Delivered to your email in a few minutes, ready to share." },
   { q: "How long does it take?", a: "A few minutes after checkout." },
   { q: "What photo works best?", a: "A clear photo of the people you want in the video. Faces visible works best." },
   { q: "Can I send it to my family?", a: "Yes — forward the email or share the video however you like." },
+  { q: "Can I see it before I pay?", a: "Yes — we make a free preview from your photo first. You only pay if you love it." },
   { q: "What if I don't love it?", a: "Money-back guarantee, no questions asked." },
   { q: "Is this a subscription?", a: "No. One payment, one video, nothing else to buy." },
 ];
@@ -26,6 +28,7 @@ export default function Home() {
           Create My Video
         </Link>
         <p className="font-heading text-2xl font-semibold text-pine">Christmas sale: $9.49 one time</p>
+        <p className="text-xl font-bold text-berry">See your free preview first — pay only if you love it</p>
         <p className="text-lg text-pine">Delivered to your email in a few minutes · Secure checkout with Stripe · Your photo is only used to make your video</p>
         <p className="text-lg text-pine">Love it or your money back.</p>
         <ChristmasUrgency />

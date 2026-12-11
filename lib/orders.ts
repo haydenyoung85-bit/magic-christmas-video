@@ -20,6 +20,9 @@ export interface Order {
   id: string;
   status: OrderStatus;
   photoUrl: string;
+  /** Clean cartoon still from the free preview; when set, the video skips the cartoonize step. */
+  cartoonUrl?: string;
+  previewId?: string;
   names: string[];
   message: string;
   email: string;
@@ -66,6 +69,7 @@ export async function markPaidAndStart(orderId: string): Promise<void> {
     await update(orderId, { status: "paid" });
     const { jobId } = await getVideoProvider({ sample: order.sample }).start({
       imageUrl: order.photoUrl,
+      cartoonUrl: order.cartoonUrl,
       prompt: buildPrompt({ names: order.names, message: order.message }),
       orderId,
     });
