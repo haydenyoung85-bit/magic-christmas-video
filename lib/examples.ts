@@ -8,7 +8,7 @@ export interface Example {
 }
 
 export const examples: Example[] = [
-  { title: "Merry Christmas, Grandma!", photo: "/examples/example-1-photo.jpg", video: "/examples/example-1.mp4", poster: "/examples/example-1-poster.jpg" },
   { title: "The whole family", photo: "/examples/example-2-photo.jpg", video: "/examples/example-2.mp4", poster: "/examples/example-2-poster.jpg" },
   { title: "A little Christmas wish", photo: "/examples/example-3-photo.jpg", video: "/examples/example-3.mp4", poster: "/examples/example-3-poster.jpg" },
+  { title: "Merry Christmas, Grandma!", photo: "/examples/example-1-photo.jpg", video: "/examples/example-1.mp4", poster: "/examples/example-1-poster.jpg" },
 ];

@@ -81,6 +81,7 @@ export async function POST(req: Request) {
     const base = siteUrl(req);
     const session = await getStripe().checkout.sessions.create({
       mode: "payment",
+      branding_settings: { display_name: "Magic Christmas Video" },
       customer_email: email,
       client_reference_id: id,
       metadata: { orderId: id },
@@ -89,7 +90,7 @@ export async function POST(req: Request) {
           quantity: 1,
           price_data: {
             currency: "usd",
-            unit_amount: 1499,
+            unit_amount: 949,
             product_data: { name: "Magic Christmas Video" },
           },
         },
