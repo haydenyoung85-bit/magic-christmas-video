@@ -14,7 +14,14 @@ import { requireEnv, siteUrl } from "./env";
 export const ORDER_TTL = 60 * 60 * 24 * 30; // 30 days
 const MAX_PROCESSING_MS = 30 * 60 * 1000;
 
-export type OrderStatus = "awaiting_payment" | "paid" | "processing" | "ready" | "failed";
+export type OrderStatus =
+  | "awaiting_payment"
+  | "paid"
+  | "processing"
+  | "previewing" // free preview being generated (video + watermarked copy)
+  | "preview_ready" // both videos rendered, waiting for payment
+  | "ready"
+  | "failed";
 
 export interface Order {
   id: string;
@@ -25,7 +32,13 @@ export interface Order {
   email: string;
   sample?: boolean;
   jobId?: string;
+  /** Clean HD video. Server-side only: never returned by a public API until the order is paid. */
   videoUrl?: string;
+  /** Watermarked preview, safe to show publicly. */
+  previewUrl?: string;
+  /** Free-preview flow: render once, produce clean + watermarked outputs. */
+  preview?: boolean;
+  paid?: boolean;
   error?: string;
   createdAt: number;
   startedAt?: number;
@@ -42,7 +55,7 @@ export async function saveOrder(o: Order): Promise<void> {
   await getRedis().set(key(o.id), o, { ex: ORDER_TTL });
 }
 
-async function update(id: string, patch: Partial<Order>): Promise<Order | null> {
+export async function update(id: string, patch: Partial<Order>): Promise<Order | null> {
   const o = await getOrder(id);
   if (!o) return null;
   const next = { ...o, ...patch };
@@ -60,9 +73,18 @@ export const unlock = (name: string) => getRedis().del(`mcv:lock:${name}`);
 export async function markPaidAndStart(orderId: string): Promise<void> {
   const order = await getOrder(orderId);
   if (!order) return;
+  if (order.preview) return markPreviewPaid(orderId);
   if (!(await lockOnce(`started:${orderId}`))) return;
   try {
-    await update(orderId, { status: "paid" });
+    if (order.preview) {
+      // Preview orders: the clean video is usually rendered already, so just unlock it.
+      if (await unlockPreviewOrder(orderId)) return;
+      const cur = await getOrder(orderId);
+      if (cur?.status === "processing") return; // finalize will mark it ready, paid is now recorded
+      // Preview failed or its video is missing: fall back to generating a fresh clean video.
+      await update(orderId, { preview: false, previewUrl: undefined, videoUrl: undefined, error: undefined });
+    }
+    await update(orderId, { status: "paid", paid: true });
     const { jobId } = await getVideoProvider({ sample: order.sample }).start({
       imageUrl: order.photoUrl,
       prompt: buildPrompt({ names: order.names, message: order.message }),
@@ -76,10 +98,51 @@ export async function markPaidAndStart(orderId: string): Promise<void> {
   }
 }
 
+/** Payment confirmed for a preview order: release the already-rendered clean video, or flag it for finalize. */
+async function markPreviewPaid(orderId: string): Promise<void> {
+  await update(orderId, { paid: true });
+  const fresh = await getOrder(orderId);
+  if (!fresh) return;
+  if (fresh.videoUrl) {
+    const ready = fresh.status === "ready" ? fresh : await update(orderId, { status: "ready" });
+    if (ready) await sendReadyEmail(ready);
+    return;
+  }
+  if (fresh.status === "failed") return;
+  if (fresh.status !== "previewing") {
+    // Clean video is missing (should not happen): fall back to generating it now.
+    if (!(await lockOnce(`started:${orderId}`))) return;
+    try {
+      const { jobId } = await getVideoProvider({ sample: fresh.sample }).start({
+        imageUrl: fresh.photoUrl,
+        prompt: buildPrompt({ names: fresh.names, message: fresh.message }),
+        orderId,
+      });
+      await update(orderId, { status: "processing", preview: false, jobId, startedAt: Date.now() });
+      await sendPaidEmail(fresh);
+    } catch (e) {
+      await unlock(`started:${orderId}`);
+      throw e;
+    }
+  }
+  // Still previewing: finalize sees paid=true and goes straight to ready + email.
+}
+
+/** Marks a preview order paid; if its clean video exists, makes it ready and emails the download link. */
+async function unlockPreviewOrder(orderId: string): Promise<boolean> {
+  const paid = await update(orderId, { paid: true });
+  if (!paid) return true;
+  if (paid.status === "processing") return false; // not rendered yet; advanceOrder checks `paid` when it finishes
+  if (!paid.videoUrl) return false;
+  const ready = await update(orderId, { status: "ready" });
+  if (ready) await sendReadyEmail(ready);
+  return true;
+}
+
 /** Lazily checks the provider for orders in 'processing'. Driven by polling and webhooks. */
 export async function advanceOrder(orderId: string): Promise<Order | null> {
   const order = await getOrder(orderId);
-  if (!order || order.status !== "processing" || !order.jobId) return order;
+  if (!order || (order.status !== "processing" && order.status !== "previewing") || !order.jobId) return order;
 
   if (order.startedAt && Date.now() - order.startedAt > MAX_PROCESSING_MS) {
     return update(orderId, { status: "failed", error: "Timed out" });
@@ -101,6 +164,7 @@ export async function advanceOrder(orderId: string): Promise<Order | null> {
   try {
     const dir = await mkdtemp(path.join(os.tmpdir(), `mcv-${orderId}-`));
     let blob;
+    let previewUrl: string | undefined;
     try {
       const rawPath = path.join(dir, "raw.mp4");
       const src = await fetch(result.videoUrl!);
@@ -108,11 +172,20 @@ export async function advanceOrder(orderId: string): Promise<Order | null> {
       await pipeline(Readable.fromWeb(src.body as import("node:stream/web").ReadableStream), createWriteStream(rawPath));
 
       let uploadPath = rawPath;
+      const composedPath = path.join(dir, "gift.mp4");
+      const previewPath = path.join(dir, "preview.mp4");
       try {
-        const composedPath = path.join(dir, "gift.mp4");
-        await composeGiftVideo({ inputPath: rawPath, outputPath: composedPath, names: order.names, message: order.message });
+        await composeGiftVideo({
+          inputPath: rawPath,
+          outputPath: composedPath,
+          previewOutputPath: order.preview ? previewPath : undefined,
+          names: order.names,
+          message: order.message,
+        });
         uploadPath = composedPath;
       } catch (e) {
+        // Never publish an unwatermarked preview: previews fail outright.
+        if (order.preview) throw new ComposeFailed(e);
         // Customers still get their clip, just without the overlay and music.
         console.error(`[compose] FAILED for order ${orderId}, falling back to the raw clip`, e);
       }
@@ -121,16 +194,44 @@ export async function advanceOrder(orderId: string): Promise<Order | null> {
         contentType: "video/mp4",
         addRandomSuffix: true,
       });
+      if (order.preview) {
+        const pv = await put(`previews/${orderId}.mp4`, await readFile(previewPath), {
+          access: "public",
+          contentType: "video/mp4",
+          addRandomSuffix: true,
+        });
+        previewUrl = pv.url;
+      }
     } finally {
       await rm(dir, { recursive: true, force: true }).catch(() => {});
+    }
+    if (order.preview) {
+      // Paid while we were rendering? Then release it right away.
+      const done = await update(orderId, { status: "preview_ready", videoUrl: blob.url, previewUrl });
+      if (done?.paid) {
+        const ready = await update(orderId, { status: "ready" });
+        if (ready) await sendReadyEmail(ready);
+        return ready;
+      }
+      return done;
     }
     const ready = await update(orderId, { status: "ready", videoUrl: blob.url });
     if (ready) await sendReadyEmail(ready);
     return ready;
   } catch (e) {
+    if (e instanceof ComposeFailed) {
+      console.error(`[compose] FAILED for preview order ${orderId}`, e.cause);
+      return update(orderId, { status: "failed", error: "Compose failed" });
+    }
     console.error(`[finalize] failed for order ${orderId}`, e);
     await unlock(`finalize:${orderId}`);
     return order;
+  }
+}
+
+class ComposeFailed extends Error {
+  constructor(public cause: unknown) {
+    super("compose failed");
   }
 }
 

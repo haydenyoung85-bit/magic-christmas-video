@@ -42,3 +42,18 @@ export function getLimiter(): Ratelimit | null {
     prefix: "mcv:rl",
   }));
 }
+
+export const PREVIEW_LIMIT = 2;
+let previewLimiter: Ratelimit | null = null;
+/** Free previews cost real money to generate: max 2 per IP per 24 hours. Same null rule as getLimiter. */
+export function getPreviewLimiter(): Ratelimit | null {
+  if (!hasRedisEnv()) {
+    if (process.env.NODE_ENV === "production") throw new Error("Redis is required for rate limiting in production");
+    return null;
+  }
+  return (previewLimiter ??= new Ratelimit({
+    redis: getRedis(),
+    limiter: Ratelimit.slidingWindow(PREVIEW_LIMIT, "24 h"),
+    prefix: "mcv:rl:preview",
+  }));
+}

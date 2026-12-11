@@ -28,6 +28,8 @@ const MUSIC_PATH = path.join(process.cwd(), "assets", "music", "jingle-bells.m4a
 export interface ComposeOptions {
   inputPath: string;
   outputPath: string;
+  /** When set, also writes a watermarked copy here from the same render pass (outputPath stays clean). */
+  previewOutputPath?: string;
   names: string[];
   message: string;
   ffmpegPath?: string;
@@ -229,6 +231,37 @@ function buildAss(blocks: Block[]): string {
   return [...head, ...events, ""].join("\n");
 }
 
+const WATERMARK_TEXT = "PREVIEW  \u00b7  magicchristmasvideo.shop";
+
+/**
+ * Burned-in preview watermark: semi-transparent white text with a dark outline and shadow, tilted,
+ * repeated down the frame so no crop or overlay can remove it. Rendered into the pixels by libass.
+ */
+function buildWatermarkAss(total: number): string {
+  const head = [
+    "[Script Info]",
+    "ScriptType: v4.00+",
+    `PlayResX: ${W}`,
+    `PlayResY: ${H}`,
+    "WrapStyle: 2",
+    "ScaledBorderAndShadow: yes",
+    "",
+    "[V4+ Styles]",
+    "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
+    // White at ~35% see-through, dark outline, soft black shadow.
+    `Style: Mark,${FONT_FAMILY},40,&H59FFFFFF,&H59FFFFFF,&H40000000,&H80000000,0,0,0,0,100,100,0,0,1,3,3,5,10,10,10,1`,
+    "",
+    "[Events]",
+    "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
+  ];
+  const size = Math.round(40 * ASS_SIZE_PER_EM);
+  const events = [0.2, 0.4, 0.6, 0.8].map(
+    (f) =>
+      `Dialogue: 9,${assTime(0)},${assTime(total + 1)},Mark,,0,0,0,,{\\an5\\pos(${W / 2},${Math.round(H * f)})\\frz28\\fs${size}}${assEscape(WATERMARK_TEXT)}`,
+  );
+  return [...head, ...events, ""].join("\n");
+}
+
 export async function composeGiftVideo(opts: ComposeOptions): Promise<void> {
   const bin = opts.ffmpegPath || defaultFfmpeg();
   const clip = await probeDuration(bin, opts.inputPath);
@@ -252,14 +285,28 @@ export async function composeGiftVideo(opts: ComposeOptions): Promise<void> {
       "utf8",
     );
 
+    const watermark = !!opts.previewOutputPath;
+    const wmPath = path.join(dir, "watermark.ass");
+    if (watermark) await writeFile(wmPath, buildWatermarkAss(total), "utf8");
+
     // Blurred, darkened cover copy as background; the source fits on top uncropped.
     const video = [
       `[0:v]fps=${FPS},split=2[a][b]`,
       `[a]scale=144:256:force_original_aspect_ratio=increase,crop=144:256,gblur=sigma=4,scale=${W}:${H},eq=brightness=-0.12:saturation=0.9[bg]`,
       `[b]scale=${W}:${H}:force_original_aspect_ratio=decrease:flags=bicubic,setsar=1[fg]`,
-      `[bg][fg]overlay=(W-w)/2:(H-h)/2,tpad=stop_mode=clone:stop_duration=${HOLD_SECONDS},vignette=PI/5:eval=init,ass=filename=${q(assPath)}:fontsdir=${q(FONT_DIR)},format=yuv420p[v]`,
+      `[bg][fg]overlay=(W-w)/2:(H-h)/2,tpad=stop_mode=clone:stop_duration=${HOLD_SECONDS},vignette=PI/5:eval=init,ass=filename=${q(assPath)}:fontsdir=${q(FONT_DIR)},format=yuv420p${watermark ? "[vc]" : "[v]"}`,
     ];
-    const audio = `[1:a]atrim=0:${n(total)},asetpts=PTS-STARTPTS,afade=t=out:st=${n(total - MUSIC_FADE)}:d=${MUSIC_FADE},volume=0.8[a]`;
+    if (watermark) {
+      video.push(`[vc]split=2[v][vp]`, `[vp]ass=filename=${q(wmPath)}:fontsdir=${q(FONT_DIR)},format=yuv420p[vw]`);
+    }
+    const audioChain = `[1:a]atrim=0:${n(total)},asetpts=PTS-STARTPTS,afade=t=out:st=${n(total - MUSIC_FADE)}:d=${MUSIC_FADE},volume=0.8`;
+    const audio = watermark ? `${audioChain},asplit=2[a][aw]` : `${audioChain}[a]`;
+    const encode = (crf: string) => [
+      "-c:v", "libx264", "-preset", "veryfast", "-crf", crf, "-pix_fmt", "yuv420p", "-r", String(FPS),
+      "-c:a", "aac", "-b:a", "128k",
+      "-t", n(total),
+      "-movflags", "+faststart",
+    ];
 
     const args = [
       "-hide_banner", "-y", "-loglevel", "error",
@@ -267,11 +314,9 @@ export async function composeGiftVideo(opts: ComposeOptions): Promise<void> {
       "-stream_loop", "-1", "-i", MUSIC_PATH,
       "-filter_complex", [...video, audio].join(";"),
       "-map", "[v]", "-map", "[a]",
-      "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-r", String(FPS),
-      "-c:a", "aac", "-b:a", "128k",
-      "-t", n(total),
-      "-movflags", "+faststart",
+      ...encode("23"),
       opts.outputPath,
+      ...(watermark ? ["-map", "[vw]", "-map", "[aw]", ...encode("26"), opts.previewOutputPath!] : []),
     ];
     const { code, stderr } = await run(bin, args);
     if (code !== 0) {
