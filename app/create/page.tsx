@@ -190,7 +190,7 @@ export default function CreatePage() {
       <button type="submit" disabled={busy} className="btn btn-red !min-h-[80px] !text-3xl disabled:opacity-70">
         {busy ? "One moment..." : "Continue"}
       </button>
-      <p className="text-center text-lg">Next you will pay <span className="line-through opacity-60">$14.99</span> $9.49 on a safe Stripe page.</p>
+      <p className="text-center text-lg">Next you will pay on a safe Stripe page — Christmas sale: $9.49 one time.</p>
     </form>
   );
 }

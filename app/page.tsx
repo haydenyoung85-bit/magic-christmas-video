@@ -25,7 +25,7 @@ export default function Home() {
         <Link id="hero-cta" href="/create" className="btn btn-red !min-h-[80px] !text-3xl">
           Create My Video
         </Link>
-        <p className="font-heading text-2xl font-semibold text-pine"><span className="line-through opacity-60">$14.99</span> $9.49 · one time</p>
+        <p className="font-heading text-2xl font-semibold text-pine">Christmas sale: $9.49 one time</p>
         <p className="text-lg text-pine">Delivered to your email in a few minutes · Secure checkout with Stripe · Your photo is only used to make your video</p>
         <p className="text-lg text-pine">Love it or your money back.</p>
         <ChristmasUrgency />
@@ -43,7 +43,7 @@ export default function Home() {
         <ol className="list-decimal space-y-1 pl-6 text-xl">
           <li>Choose a photo.</li>
           <li>Type the names.</li>
-          <li>Pay <span className="line-through opacity-60">$14.99</span> $9.49 one time.</li>
+          <li>Christmas sale: $9.49 one time.</li>
           <li>Receive your video by email in a few minutes.</li>
         </ol>
       </section>
