@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import Snow from "@/components/Snow";
 
-type Status = "awaiting_payment" | "paid" | "previewing" | "preview_ready" | "processing" | "ready" | "failed" | "missing";
+type Status = "awaiting_payment" | "paid" | "processing" | "ready" | "failed" | "missing";
 
 export default function Processing({ params }: { params: { orderId: string } }) {
   const [status, setStatus] = useState<Status>("awaiting_payment");
@@ -66,8 +66,7 @@ export default function Processing({ params }: { params: { orderId: string } }) 
     );
   }
 
-  // preview_ready here means we are back from Stripe and the webhook has not landed yet.
-  const waiting = status === "awaiting_payment" || status === "paid" || status === "preview_ready";
+  const waiting = status === "awaiting_payment" || status === "paid";
   return (
     <div className="space-y-5 pt-4 text-center">
       <Snow />

@@ -66,14 +66,14 @@ export default function CreatePage() {
       fd.append("email", email.trim());
       if (admin) fd.append("admin", admin);
       if (admin && sample) fd.append("sample", "1");
-      const res = await fetch("/api/preview", { method: "POST", body: fd });
+      const res = await fetch("/api/checkout", { method: "POST", body: fd });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.orderId) {
+      if (!res.ok || !data.url) {
         setError(data.error || "Something went wrong. Please try again.");
         setBusy(false);
         return;
       }
-      window.location.href = `/preview/${data.orderId}${admin ? `?admin=${encodeURIComponent(admin)}` : ""}`;
+      window.location.href = data.url;
     } catch {
       setError("We could not connect. Please check your internet and try again.");
       setBusy(false);
@@ -158,9 +158,9 @@ export default function CreatePage() {
       )}
 
       <button type="submit" disabled={busy} className="btn btn-red !min-h-[80px] !text-3xl disabled:opacity-70">
-        {busy ? "One moment..." : "Make My Free Preview"}
+        {busy ? "One moment..." : "Continue"}
       </button>
-      <p className="text-center text-lg">Free to try. You only pay $14.99 if you love it and want the video without the watermark.</p>
+      <p className="text-center text-lg">Next you will pay $14.99 on a safe Stripe page.</p>
     </form>
   );
 }
