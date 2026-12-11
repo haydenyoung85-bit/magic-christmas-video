@@ -48,17 +48,17 @@ function buildPreviewAss(names: string[]): string {
     "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
     // Same look as the video greeting: cream text, gold glow, soft black shadow.
     `Style: Gift,${FONT_FAMILY},80,&H00E7F8FF,&H00E7F8FF,&H7326A5E0,&H66000000,0,0,0,0,100,100,0,0,1,5,3,5,10,10,10,1`,
-    // Watermark: white at ~50% with a faint dark outline so it shows on light and dark areas.
-    `Style: Mark,${FONT_FAMILY},60,&H80FFFFFF,&H80FFFFFF,&HA0000000,&HFF000000,1,0,0,0,100,100,2,0,1,2,0,5,0,0,0,1`,
+    // Watermark: white at ~34% with a subtle dark outline so faces stay clear while preventing free grabs.
+    `Style: Mark,${FONT_FAMILY},60,&HA8FFFFFF,&HA8FFFFFF,&HC8000000,&HFF000000,1,0,0,0,100,100,2,0,1,1.5,0,5,0,0,0,1`,
     "",
     "[Events]",
     "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
   ];
   const events: string[] = [];
   // Diagonal watermark rows across the whole image, rotated ~30 degrees.
-  const markSize = Math.round(46 * ASS_SIZE_PER_EM);
-  for (let i = -3; i <= 9; i++) {
-    const y = Math.round(i * 190);
+  const markSize = Math.round(40 * ASS_SIZE_PER_EM);
+  for (let i = -2; i <= 7; i++) {
+    const y = Math.round(i * 240);
     const x = i % 2 === 0 ? W / 2 : W / 2 - 160;
     events.push(`Dialogue: 0,0:00:00.00,0:00:10.00,Mark,,0,0,0,,{\\an5\\pos(${x},${y})\\frz30\\fs${markSize}}${WATERMARK}     ${WATERMARK}`);
   }

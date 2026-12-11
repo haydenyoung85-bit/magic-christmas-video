@@ -3,8 +3,8 @@ import type { VideoProvider } from "./types";
 import { CARTOON_PROMPT } from "../prompt";
 
 const DEFAULT_MODEL = "bytedance/seedance-1-lite";
-// flux-kontext-dev: ~$0.025/image (pro is ~$0.04). Set CARTOON_MODEL to switch back.
-const CARTOON_MODEL = process.env.CARTOON_MODEL || "black-forest-labs/flux-kontext-dev";
+// google/nano-banana: ~$0.039/image, ~8s, clean Pixar 3D Christmas look. Set CARTOON_MODEL to override.
+const CARTOON_MODEL = process.env.CARTOON_MODEL || "google/nano-banana";
 const CARTOON_DEADLINE_MS = 45_000;
 
 /**
@@ -67,14 +67,21 @@ export async function cartoonize(imageUrl: string): Promise<string> {
   let p = await createPrediction(
     CARTOON_MODEL,
     {
-      input: {
-        input_image: imageUrl,
-        prompt: CARTOON_PROMPT,
-        aspect_ratio: "9:16",
-        output_format: "jpg",
-        // safety_tolerance exists on the pro model only.
-        ...(CARTOON_MODEL.endsWith("-pro") ? { safety_tolerance: 2 } : {}),
-      },
+      input: CARTOON_MODEL.includes("nano-banana")
+        ? {
+            image_input: [imageUrl],
+            prompt: CARTOON_PROMPT,
+            aspect_ratio: "9:16",
+            output_format: "jpg",
+          }
+        : {
+            input_image: imageUrl,
+            prompt: CARTOON_PROMPT,
+            aspect_ratio: "9:16",
+            output_format: "jpg",
+            // safety_tolerance exists on the pro model only.
+            ...(CARTOON_MODEL.endsWith("-pro") ? { safety_tolerance: 2 } : {}),
+          },
     },
     { Prefer: "wait=60" },
   );
