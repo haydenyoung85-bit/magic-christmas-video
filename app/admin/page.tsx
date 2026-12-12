@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import { isAdmin } from "@/lib/admin";
+import { isAdminPassword } from "@/lib/admin";
+import { CopyFunnelButton } from "@/components/CopyFunnelButton";
 import {
   FUNNEL_EVENTS,
   FUNNEL_LABELS,
@@ -54,12 +55,22 @@ function Login({ error }: { error: boolean }) {
 export default async function AdminPage({ searchParams }: { searchParams?: { key?: string | string[]; error?: string } }) {
   const key = typeof searchParams?.key === "string" ? searchParams.key : null;
   const cookie = cookies().get("mcv_admin")?.value ?? null;
-  const authed = (key !== null && isAdmin(key)) || (cookie !== null && isAdmin(cookie));
+  const authed = (key !== null && isAdminPassword(key)) || (cookie !== null && isAdminPassword(cookie));
   if (!authed) return <Login error={searchParams?.error === "1"} />;
 
   const dates = lastChicagoDates(7);
   const [days, recent] = await Promise.all([getFunnelDays(dates), getRecentFunnelEvents(50)]);
   const today = days[dates[0]];
+  const copySummary = [
+    `Magic Christmas Video Funnel (${dates[0]}, Central Time)`,
+    `- Homepage views: ${today.homepage_view}`,
+    `- Create page views: ${today.create_view} (${pct(today.create_view, today.homepage_view)} of homepage)`,
+    `- Photo uploaded: ${today.photo_uploaded} (${pct(today.photo_uploaded, today.create_view)} of create page)`,
+    `- Preview requested: ${today.preview_requested} (${pct(today.preview_requested, today.photo_uploaded)} of uploads)`,
+    `- Preview shown: ${today.preview_shown}`,
+    `- Checkout started: ${today.checkout_started} (${pct(today.checkout_started, today.preview_requested)} of previews)`,
+    `- Payment completed: ${today.payment_completed} (${pct(today.payment_completed, today.checkout_started)} of checkouts)`,
+  ].join("\n");
 
   const highlights: { label: string; event: FunnelEvent }[] = [
     { label: "Previews requested today", event: "preview_requested" },
@@ -76,12 +87,15 @@ export default async function AdminPage({ searchParams }: { searchParams?: { key
             Today: {dates[0]} (Central time). Counts are events, not unique people.
           </p>
         </div>
-        <form method="POST" action="/api/admin/auth">
-          <input type="hidden" name="action" value="logout" />
-          <button type="submit" className="rounded-xl border-2 border-pine bg-white px-4 py-2 font-bold text-pine">
-            Sign out
-          </button>
-        </form>
+        <div className="flex items-center gap-2">
+          <CopyFunnelButton text={copySummary} />
+          <form method="POST" action="/api/admin/auth">
+            <input type="hidden" name="action" value="logout" />
+            <button type="submit" className="rounded-xl border-2 border-pine bg-white px-4 py-2 font-bold text-pine">
+              Sign out
+            </button>
+          </form>
+        </div>
       </div>
 
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">

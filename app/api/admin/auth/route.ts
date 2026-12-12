@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAdmin } from "@/lib/admin";
+import { isAdminPassword } from "@/lib/admin";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,7 +20,7 @@ export async function POST(req: Request) {
     return res;
   }
   const password = form.get("password");
-  if (!isAdmin(password)) return back(req, "?error=1");
+  if (!isAdminPassword(password)) return back(req, "?error=1");
   const res = back(req);
   res.cookies.set(COOKIE, password as string, {
     httpOnly: true,
