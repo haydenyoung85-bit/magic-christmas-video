@@ -41,6 +41,10 @@ const T = {
     types: "JPG, PNG, HEIC or WebP. Up to 10 MB.",
     s2: "2. Who is it for?",
     name: "Name",
+    emailLabel: "Where should we send your video?",
+    emailHelp: "No spam, ever. We only email your preview and video.",
+    reassure: "Free preview · No payment yet · Takes 30 seconds",
+    addMsg: "Add a personal message (optional)",
     addName: "Add Another Name",
     msg: "A short message (optional)",
     msgPh: "Merry Christmas! We love you.",
@@ -90,6 +94,10 @@ const T = {
     types: "JPG, PNG, HEIC o WebP. Hasta 10 MB.",
     s2: "2. ¿Para quién es?",
     name: "Nombre",
+    emailLabel: "¿A qué correo enviamos tu video?",
+    emailHelp: "Sin spam. Solo te enviamos tu vista previa y tu video.",
+    reassure: "Vista previa gratis · Sin pago todavía · Toma 30 segundos",
+    addMsg: "Agregar un mensaje personal (opcional)",
     addName: "Agregar otro nombre",
     msg: "Un mensaje corto (opcional)",
     msgPh: "¡Feliz Navidad! Te queremos.",
@@ -158,6 +166,11 @@ export default function CreateForm({ locale }: { locale: Locale }) {
   // Second video (already paid) mode
   const [bonus, setBonus] = useState<{ id: string; token: string; state: "checking" | "ok" | "used" | "invalid"; orderId?: string } | null>(null);
   const shownRef = useRef<string | null>(null);
+  const [msgOpen, setMsgOpen] = useState(false);
+  const [pulse, setPulse] = useState(false);
+  const pulsedRef = useRef(false);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     // /create?admin=<secret> skips payment (the server checks the secret).
@@ -196,6 +209,32 @@ export default function CreateForm({ locale }: { locale: Locale }) {
     setPreviewFailed(false);
     return () => URL.revokeObjectURL(url);
   }, [photo]);
+
+  // Gentle one-time pulse on the preview button if a photo sits uploaded for 20 seconds.
+  const waitingForPreview = !!photo && !cartoon && !fallbackNote && !makingPreview && !bonus;
+  useEffect(() => {
+    if (!waitingForPreview || pulsedRef.current) return;
+    let clear: ReturnType<typeof setTimeout> | undefined;
+    const timer = setTimeout(() => {
+      pulsedRef.current = true;
+      setPulse(true);
+      clear = setTimeout(() => setPulse(false), 2200);
+    }, 20000);
+    return () => {
+      clearTimeout(timer);
+      if (clear) clearTimeout(clear);
+    };
+  }, [waitingForPreview, photo]);
+
+  function focusField(el: HTMLInputElement | null) {
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    try {
+      el.focus({ preventScroll: true });
+    } catch {
+      el.focus();
+    }
+  }
 
   function clearCartoon() {
     setCartoon(null);
@@ -244,7 +283,12 @@ export default function CreateForm({ locale }: { locale: Locale }) {
   async function makePreview() {
     if (busy || makingPreview) return;
     const cleanNames = checkDetails(true);
-    if (!cleanNames || !photo) return;
+    if (!cleanNames || !photo) {
+      if (photo && names.every((n) => !n.trim())) focusField(nameRef.current);
+      else if (photo && !isEmail(email.trim())) focusField(emailRef.current);
+      return;
+    }
+    setPulse(false);
     setMakingPreview(true);
     setFallbackNote(null);
     try {
@@ -386,8 +430,61 @@ export default function CreateForm({ locale }: { locale: Locale }) {
     </label>
   );
 
+  const emailBlock = (
+    <div>
+      <label htmlFor="email" className="mb-1 block text-xl font-bold">{t.emailLabel}</label>
+      <input
+        ref={emailRef}
+        id="email"
+        name="email"
+        type="email"
+        inputMode="email"
+        autoComplete="email"
+        autoCapitalize="none"
+        spellCheck={false}
+        className="field"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+      />
+      <p className="mt-1 text-lg">{t.emailHelp}</p>
+    </div>
+  );
+  const messageBlock = (
+    <div>
+      <button
+        type="button"
+        onClick={() => setMsgOpen((o) => !o)}
+        aria-expanded={msgOpen}
+        aria-controls="message-panel"
+        className="flex min-h-[48px] w-full items-center justify-between gap-2 rounded-2xl border-2 border-pine/40 bg-white px-4 py-2 text-left text-lg font-bold text-pine"
+      >
+        <span>{t.addMsg}</span>
+        <span aria-hidden className={`text-2xl transition-transform ${msgOpen ? "rotate-45" : ""}`}>+</span>
+      </button>
+      <div id="message-panel" className={`grid transition-all duration-300 ease-out ${msgOpen ? "mt-3 grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`} aria-hidden={!msgOpen}>
+        <div className="overflow-hidden">
+          <label htmlFor="message" className="mb-1 block text-xl font-bold">{t.msg}</label>
+          <input
+            id="message"
+            name="message"
+            type="text"
+            tabIndex={msgOpen ? 0 : -1}
+            className="field"
+            value={message}
+            maxLength={MAX_MESSAGE}
+            placeholder={t.msgPh}
+            onChange={(e) => setMessage(e.target.value)}
+          />
+          <p className="mt-1 text-lg">{t.letters(message.length)}</p>
+        </div>
+      </div>
+    </div>
+  );
+  const showSticky = !bonus && showForm && !!photo && !cartoon && !fallbackNote && !makingPreview;
+  const pulseCls = pulse ? " mcv-pulse" : "";
+
   return (
-    <form onSubmit={submit} className="space-y-5" noValidate>
+    <form onSubmit={submit} className={`space-y-5${showSticky ? " pb-32" : ""}`} noValidate>
       {!bonus && <FunnelTracker event="create_view" lang={locale} />}
       {!bonus && (
         <ExitReminder
@@ -446,7 +543,7 @@ export default function CreateForm({ locale }: { locale: Locale }) {
               <div className="card text-center">
                 {preview && !previewFailed ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={preview} alt={t.chosenAlt} onError={() => setPreviewFailed(true)} className="mx-auto max-h-64 rounded-xl" />
+                  <img src={preview} alt={t.chosenAlt} onError={() => setPreviewFailed(true)} className="mx-auto max-h-48 rounded-xl" />
                 ) : (
                   <p className="text-xl font-bold">{t.chosen} {photo.name}</p>
                 )}
@@ -472,6 +569,9 @@ export default function CreateForm({ locale }: { locale: Locale }) {
                 </label>
                 <input
                   id={`name-${i}`}
+                  ref={i === 0 ? nameRef : undefined}
+                  name={`name-${i}`}
+                  type="text"
                   className="field"
                   value={n}
                   maxLength={30}
@@ -485,29 +585,9 @@ export default function CreateForm({ locale }: { locale: Locale }) {
                 {t.addName}
               </button>
             )}
-            <div>
-              <label htmlFor="message" className="mb-1 block text-xl font-bold">
-                {t.msg}
-              </label>
-              <input
-                id="message"
-                className="field"
-                value={message}
-                maxLength={MAX_MESSAGE}
-                placeholder={t.msgPh}
-                onChange={(e) => setMessage(e.target.value)}
-              />
-              <p className="mt-1 text-lg">{t.letters(message.length)}</p>
-            </div>
+            {!bonus && emailBlock}
           </section>
 
-          {!bonus && (
-            <section className="space-y-3">
-              <h2 className="font-heading text-2xl font-semibold text-pine">{t.s3}</h2>
-              <label htmlFor="email" className="block text-xl font-bold">{t.email}</label>
-              <input id="email" type="email" inputMode="email" autoComplete="email" className="field" value={email} onChange={(e) => setEmail(e.target.value)} />
-            </section>
-          )}
         </>
       )}
 
@@ -523,6 +603,7 @@ export default function CreateForm({ locale }: { locale: Locale }) {
           <button type="submit" disabled={busy || bonus.state === "checking"} className="btn btn-red !min-h-[80px] !text-2xl disabled:opacity-70">
             {busy ? t.oneMoment : t.bonusSubmit}
           </button>
+          {messageBlock}
         </>
       )}
 
@@ -543,14 +624,22 @@ export default function CreateForm({ locale }: { locale: Locale }) {
 
       {!bonus && showForm && !fallbackNote && (
         <>
-          <button type="submit" disabled={busy || makingPreview} className="btn btn-red !min-h-[80px] !text-3xl disabled:opacity-70">
+          <button type="submit" disabled={busy || makingPreview} className={`btn btn-red !min-h-[80px] !text-3xl disabled:opacity-70${pulseCls}`}>
             {makingPreview ? t.painting : t.seePreview}
           </button>
-          <p className="text-center text-lg">{t.freeFirst}</p>
-          <button type="button" onClick={() => void goToCheckout("video")} disabled={busy || makingPreview} className="mx-auto block text-lg underline">
+          <p className="text-center text-lg">{t.reassure}</p>
+          {messageBlock}
+          <button type="button" onClick={() => void goToCheckout("video")} disabled={busy || makingPreview} className="mx-auto block min-h-[48px] text-lg underline">
             {t.skip}
           </button>
         </>
+      )}
+      {showSticky && (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-gold bg-paper/95 px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-4px_12px_rgba(0,0,0,0.18)] backdrop-blur">
+          <button type="button" data-testid="sticky-preview" onClick={() => void makePreview()} disabled={busy} className={`btn btn-red !min-h-[68px] !px-3 !text-xl disabled:opacity-70${pulseCls}`}>
+            {t.seePreview}
+          </button>
+        </div>
       )}
       {!bonus && showForm && <p className="text-center text-lg">{t.sale}</p>}
     </form>
