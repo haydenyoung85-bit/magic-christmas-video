@@ -10,10 +10,7 @@ import type { Locale } from "./locale";
  */
 const PIX_IOF: "never" | "always" = process.env.PIX_IOF === "always" ? "always" : "never";
 
-const IOF_TEXT = {
-  never: "Esta é uma compra internacional. No Pix, seu banco adiciona 3,5% de IOF ao valor. Ao continuar, você aceita os termos e condições do Ebanx.",
-  always: "Esta é uma compra internacional e o valor já inclui os 3,5% de IOF do Pix. Ao continuar, você aceita os termos e condições do Ebanx.",
-};
+// Stripe Checkout shows the Pix IOF disclosure, the IOF line and the total itself.
 
 /**
  * Creates the Checkout Session. /pt-br (BRL) offers card + Pix. If Stripe ever rejects Pix
@@ -31,7 +28,6 @@ export async function createCheckoutSession(params: Stripe.Checkout.SessionCreat
         ...(params.payment_method_options ?? {}),
         pix: { expires_after_seconds: 3600, amount_includes_iof: PIX_IOF },
       },
-      custom_text: { ...(params.custom_text ?? {}), submit: { message: IOF_TEXT[PIX_IOF] } },
     });
   } catch (e) {
     const err = e as { type?: string; message?: string };
