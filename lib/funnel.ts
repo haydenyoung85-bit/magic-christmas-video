@@ -1,4 +1,5 @@
 import { getRedis, hasRedisEnv } from "./clients";
+import type { Locale } from "./locale";
 
 export const FUNNEL_EVENTS = [
   "homepage_view",
@@ -28,8 +29,10 @@ export const EVENTS_KEY = "funnel:events";
 const KEEP_SECONDS = 90 * 24 * 60 * 60;
 const TZ = "America/Chicago";
 
-export type FunnelEntry = { ts: number; event: FunnelEvent; email?: string; orderId?: string };
+export type FunnelEntry = { ts: number; event: FunnelEvent; email?: string; orderId?: string; lang?: Locale };
 export type DayCounts = Record<FunnelEvent, number>;
+/** Per-language daily counts, stored in the same day hash as "<event>:en" / "<event>:es". */
+export type LangDayCounts = Record<Locale, DayCounts>;
 
 /** YYYY-MM-DD in America/Chicago. */
 export function chicagoDate(d: Date = new Date()): string {
@@ -49,16 +52,19 @@ export function emptyCounts(): DayCounts {
 }
 
 /** Record one funnel event. Never throws and never rejects, so it can't break a visitor flow. */
-export async function logFunnelEvent(event: FunnelEvent, extra: { email?: string; orderId?: string } = {}): Promise<void> {
+export async function logFunnelEvent(event: FunnelEvent, extra: { email?: string; orderId?: string; lang?: Locale } = {}): Promise<void> {
   try {
     if (!hasRedisEnv()) return;
     const redis = getRedis();
     const entry: FunnelEntry = { ts: Date.now(), event };
     if (extra.email) entry.email = extra.email.trim().toLowerCase().slice(0, 200);
     if (extra.orderId) entry.orderId = extra.orderId.slice(0, 64);
+    const lang: Locale = extra.lang === "es" ? "es" : "en";
+    entry.lang = lang;
     const dk = dayKey(chicagoDate());
     const p = redis.pipeline();
     p.hincrby(dk, event, 1);
+    p.hincrby(dk, `${event}:${lang}`, 1);
     p.expire(dk, KEEP_SECONDS);
     p.lpush(EVENTS_KEY, JSON.stringify(entry));
     p.ltrim(EVENTS_KEY, 0, 499);
@@ -85,6 +91,23 @@ export async function getFunnelDays(dates: string[]): Promise<Record<string, Day
     });
   } catch (e) {
     console.error("[funnel] could not read daily counts", e);
+  }
+  return out;
+}
+
+/** Per-language counts for one Chicago date. Days logged before language tagging count as English-unknown (0/0). */
+export async function getFunnelLangDay(date: string): Promise<LangDayCounts> {
+  const out: LangDayCounts = { en: emptyCounts(), es: emptyCounts() };
+  try {
+    if (!hasRedisEnv()) return out;
+    const row = await getRedis().hgetall<Record<string, string | number>>(dayKey(date));
+    if (!row) return out;
+    for (const e of FUNNEL_EVENTS) {
+      out.en[e] = Number(row[`${e}:en`] ?? 0) || 0;
+      out.es[e] = Number(row[`${e}:es`] ?? 0) || 0;
+    }
+  } catch (e) {
+    console.error("[funnel] could not read language counts", e);
   }
   return out;
 }

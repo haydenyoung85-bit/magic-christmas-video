@@ -6,6 +6,7 @@ import {
   FUNNEL_EVENTS,
   FUNNEL_LABELS,
   getFunnelDays,
+  getFunnelLangDay,
   getRecentFunnelEvents,
   lastChicagoDates,
   type FunnelEvent,
@@ -59,7 +60,7 @@ export default async function AdminPage({ searchParams }: { searchParams?: { key
   if (!authed) return <Login error={searchParams?.error === "1"} />;
 
   const dates = lastChicagoDates(7);
-  const [days, recent] = await Promise.all([getFunnelDays(dates), getRecentFunnelEvents(50)]);
+  const [days, recent, langToday] = await Promise.all([getFunnelDays(dates), getRecentFunnelEvents(50), getFunnelLangDay(dates[0])]);
   const today = days[dates[0]];
   const copySummary = [
     `Magic Christmas Video Funnel (${dates[0]}, Central Time)`,
@@ -70,6 +71,7 @@ export default async function AdminPage({ searchParams }: { searchParams?: { key
     `- Preview shown: ${today.preview_shown}`,
     `- Checkout started: ${today.checkout_started} (${pct(today.checkout_started, today.preview_requested)} of previews)`,
     `- Payment completed: ${today.payment_completed} (${pct(today.payment_completed, today.checkout_started)} of checkouts)`,
+    `- By language (EN / ES): previews ${langToday.en.preview_requested} / ${langToday.es.preview_requested}, checkouts ${langToday.en.checkout_started} / ${langToday.es.checkout_started}, sales ${langToday.en.payment_completed} / ${langToday.es.payment_completed}`,
   ].join("\n");
 
   const highlights: { label: string; event: FunnelEvent }[] = [
@@ -139,6 +141,31 @@ export default async function AdminPage({ searchParams }: { searchParams?: { key
       </section>
 
       <section className="card !p-4 space-y-2">
+        <h2 className="font-heading text-xl font-semibold text-pine">Today by language</h2>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm sm:text-base">
+            <thead>
+              <tr className="border-b-2 border-gold">
+                <th className="py-2 pr-2">Step</th>
+                <th className="py-2 pr-2 text-right">English</th>
+                <th className="py-2 text-right">Español</th>
+              </tr>
+            </thead>
+            <tbody>
+              {FUNNEL_EVENTS.map((e) => (
+                <tr key={e} className="border-b border-gold/40">
+                  <td className="py-2 pr-2">{FUNNEL_LABELS[e]}</td>
+                  <td className="py-2 pr-2 text-right font-bold">{langToday.en[e]}</td>
+                  <td className="py-2 text-right font-bold">{langToday.es[e]}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="text-sm text-ink/70">Language tags start with this update; older events only appear in the totals.</p>
+      </section>
+
+      <section className="card !p-4 space-y-2">
         <h2 className="font-heading text-xl font-semibold text-pine">Last 7 days</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm sm:text-base">
@@ -179,6 +206,7 @@ export default async function AdminPage({ searchParams }: { searchParams?: { key
                 <tr className="border-b-2 border-gold">
                   <th className="py-2 pr-2">Time (Central)</th>
                   <th className="py-2 pr-2">Event</th>
+                  <th className="py-2 pr-2">Lang</th>
                   <th className="py-2">Email</th>
                 </tr>
               </thead>
@@ -187,6 +215,7 @@ export default async function AdminPage({ searchParams }: { searchParams?: { key
                   <tr key={`${r.ts}-${i}`} className="border-b border-gold/40">
                     <td className="whitespace-nowrap py-1.5 pr-2">{fmtTime(r.ts)}</td>
                     <td className="py-1.5 pr-2">{FUNNEL_LABELS[r.event] ?? r.event}</td>
+                    <td className="py-1.5 pr-2 uppercase">{r.lang ?? ""}</td>
                     <td className="break-all py-1.5">{r.email ?? ""}</td>
                   </tr>
                 ))}

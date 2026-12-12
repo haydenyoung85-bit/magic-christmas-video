@@ -18,6 +18,7 @@ const GREETING_END = 3.6;
 const MESSAGE_LEAD = 0.3;
 const MESSAGE_FADE_IN = 0.6;
 const DEFAULT_MESSAGE = "Merry Christmas! We love you";
+const DEFAULT_MESSAGE_ES = "¡Feliz Navidad! Te queremos";
 
 export const FONT_DIR = path.join(process.cwd(), "assets", "fonts");
 export const FONT_FAMILY = "Mountains of Christmas";
@@ -30,6 +31,8 @@ export interface ComposeOptions {
   outputPath: string;
   names: string[];
   message: string;
+  /** "es" writes "Feliz Navidad, {names}!" instead of "Merry Christmas, {names}!". */
+  locale?: "en" | "es";
   ffmpegPath?: string;
 }
 
@@ -51,8 +54,9 @@ export function joinNames(names: string[]): string {
   return `${list.slice(0, -1).join(", ")} & ${list[list.length - 1]}`;
 }
 
-export function greetingText(names: string[]): string {
+export function greetingText(names: string[], locale: "en" | "es" = "en"): string {
   const who = joinNames(names);
+  if (locale === "es") return who ? `Feliz Navidad, ${who}!` : "Feliz Navidad!";
   return who ? `Merry Christmas, ${who}!` : "Merry Christmas!";
 }
 
@@ -234,8 +238,9 @@ export async function composeGiftVideo(opts: ComposeOptions): Promise<void> {
   const clip = await probeDuration(bin, opts.inputPath);
   const total = clip + HOLD_SECONDS;
 
-  const greeting = layoutText(sanitizeOverlayText(greetingText(opts.names)) || "Merry Christmas!", GREETING_TIERS);
-  const message = layoutText(sanitizeOverlayText(opts.message) || DEFAULT_MESSAGE, MESSAGE_TIERS);
+  const es = opts.locale === "es";
+  const greeting = layoutText(sanitizeOverlayText(greetingText(opts.names, opts.locale)) || (es ? "Feliz Navidad!" : "Merry Christmas!"), GREETING_TIERS);
+  const message = layoutText(sanitizeOverlayText(opts.message) || (es ? DEFAULT_MESSAGE_ES : DEFAULT_MESSAGE), MESSAGE_TIERS);
 
   const dir = await mkdtemp(path.join(os.tmpdir(), "mcv-compose-"));
   try {

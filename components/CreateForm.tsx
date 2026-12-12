@@ -1,0 +1,558 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { checkPhotoClient, isEmail } from "@/lib/validate";
+import FunnelTracker, { trackFunnel } from "@/components/FunnelTracker";
+import ChristmasLoader from "@/components/ChristmasLoader";
+import ExitReminder from "@/components/ExitReminder";
+import { pixelTrack, pixelTrackCustom } from "@/lib/pixel";
+import type { Locale } from "@/lib/locale";
+
+const MAX_NAMES = 3;
+const MAX_MESSAGE = 120;
+
+type SavedPreview = { previewId: string; previewUrl: string; names: string; email: string };
+
+const T = {
+  en: {
+    title: "Make Your Video",
+    bonusTitle: "Make Your Second Video",
+    bonusIntro: "Your second video is already paid for. Choose a different photo and type new names.",
+    bonusUsed: "This second video has already been made.",
+    bonusSee: "See my second video",
+    bonusInvalid: "This second video link is not valid. Please use the button in your email.",
+    bonusSubmit: "Make My Second Video",
+    previewTitle: "Here is your free preview!",
+    previewAlt: "Your free storybook Christmas preview",
+    buy: "Love it? Get the full video — Christmas sale: $9.49",
+    buyBundle: "Love it? Get both videos — $14.48",
+    bundle: "Add a second video for $4.99",
+    bundleNote: "Use a different photo and names after you pay. Total $14.48.",
+    trust: "Secure Stripe checkout · 100% satisfaction guarantee",
+    photoOnly: "Just want the photo? $4.55",
+    payNote: "Next you will pay on a safe Stripe page. Love it or your money back.",
+    change: "Change my photo or names",
+    s1: "1. Your photo",
+    chosen: "Photo chosen:",
+    chosenAlt: "Your chosen photo",
+    choose: "Choose a Photo",
+    chooseOther: "Choose a Different Photo",
+    take: "Take a Photo Now",
+    types: "JPG, PNG, HEIC or WebP. Up to 10 MB.",
+    s2: "2. Who is it for?",
+    name: "Name",
+    addName: "Add Another Name",
+    msg: "A short message (optional)",
+    msgPh: "Merry Christmas! We love you.",
+    letters: (n: number) => `${n} of ${MAX_MESSAGE} letters`,
+    s3: "3. Where should we send it?",
+    email: "Your email",
+    oneMoment: "One moment...",
+    fallbackBuy: "Continue to checkout — Christmas sale: $9.49",
+    fallbackBuyBundle: "Continue to checkout — both videos $14.48",
+    painting: "Painting...",
+    seePreview: "See My Free Preview",
+    freeFirst: "See your free preview first — pay only if you love it.",
+    skip: "Skip preview and go straight to checkout",
+    sale: "Christmas sale: $9.49 one time.",
+    errPhoto: "Please choose a photo first.",
+    errName: "Please type at least one name.",
+    errEmail: "Please check your email address. It should look like name@example.com.",
+    errGeneric: "Something went wrong. Please try again.",
+    errNet: "We could not connect. Please check your internet and try again.",
+    noPreview: "We could not make your preview right now. You can still make your full video now.",
+    noShow: "We could not show your preview. You can still make your full video now.",
+  },
+  es: {
+    title: "Haz tu video",
+    bonusTitle: "Haz tu segundo video",
+    bonusIntro: "Tu segundo video ya está pagado. Elige otra foto y escribe nombres nuevos.",
+    bonusUsed: "Este segundo video ya fue creado.",
+    bonusSee: "Ver mi segundo video",
+    bonusInvalid: "Este enlace del segundo video no es válido. Usa el botón de tu correo.",
+    bonusSubmit: "Hacer mi segundo video",
+    previewTitle: "¡Aquí está tu vista previa gratis!",
+    previewAlt: "Tu vista previa gratis de Navidad",
+    buy: "¿Te encanta? Obtén el video completo — Oferta de Navidad: $9.49",
+    buyBundle: "¿Te encanta? Obtén los dos videos — $14.48",
+    bundle: "Agrega un segundo video por $4.99",
+    bundleNote: "Usa otra foto y otros nombres después de pagar. Total $14.48.",
+    trust: "Pago seguro con Stripe · Garantía de satisfacción del 100%",
+    photoOnly: "¿Solo quieres la foto sin marca de agua? $4.55",
+    payNote: "Después pagarás en una página segura de Stripe. Si no te encanta, te devolvemos tu dinero.",
+    change: "Cambiar mi foto o los nombres",
+    s1: "1. Tu foto",
+    chosen: "Foto elegida:",
+    chosenAlt: "Tu foto elegida",
+    choose: "Elegir una foto",
+    chooseOther: "Elegir otra foto",
+    take: "Tomar una foto ahora",
+    types: "JPG, PNG, HEIC o WebP. Hasta 10 MB.",
+    s2: "2. ¿Para quién es?",
+    name: "Nombre",
+    addName: "Agregar otro nombre",
+    msg: "Un mensaje corto (opcional)",
+    msgPh: "¡Feliz Navidad! Te queremos.",
+    letters: (n: number) => `${n} de ${MAX_MESSAGE} letras`,
+    s3: "3. ¿A dónde te lo enviamos?",
+    email: "Tu correo electrónico",
+    oneMoment: "Un momento...",
+    fallbackBuy: "Continuar al pago — Oferta de Navidad: $9.49",
+    fallbackBuyBundle: "Continuar al pago — los dos videos $14.48",
+    painting: "Pintando...",
+    seePreview: "Ver mi vista previa gratis",
+    freeFirst: "Primero mira tu vista previa gratis — paga solo si te encanta.",
+    skip: "Saltar la vista previa e ir directo al pago",
+    sale: "Oferta de Navidad: $9.49 pago único",
+    errPhoto: "Primero elige una foto.",
+    errName: "Escribe al menos un nombre.",
+    errEmail: "Revisa tu correo electrónico. Debe verse así: nombre@ejemplo.com.",
+    errGeneric: "Algo salió mal. Inténtalo de nuevo.",
+    errNet: "No pudimos conectarnos. Revisa tu internet e inténtalo de nuevo.",
+    noPreview: "No pudimos hacer tu vista previa ahora. Todavía puedes hacer tu video completo.",
+    noShow: "No pudimos mostrar tu vista previa. Todavía puedes hacer tu video completo.",
+  },
+};
+
+/** Shrink the photo on the phone before upload (max 1024 px, JPEG). Falls back to the original file. */
+async function shrinkPhoto(file: File): Promise<Blob> {
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
+    const w = Math.round(bmp.width * scale);
+    const h = Math.round(bmp.height * scale);
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return file;
+    ctx.drawImage(bmp, 0, 0, w, h);
+    bmp.close?.();
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.85));
+    return blob ?? file;
+  } catch {
+    return file;
+  }
+}
+
+export default function CreateForm({ locale }: { locale: Locale }) {
+  const t = T[locale];
+  const STORE_KEY = locale === "es" ? "mcv:lastPreview:es" : "mcv:lastPreview";
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const libraryRef = useRef<HTMLInputElement>(null);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [previewFailed, setPreviewFailed] = useState(false);
+  const [names, setNames] = useState<string[]>([""]);
+  const [message, setMessage] = useState("");
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [admin, setAdmin] = useState("");
+  const [sample, setSample] = useState(false);
+  const [bundle, setBundle] = useState(false);
+  // Free preview step
+  const [cartoon, setCartoon] = useState<SavedPreview | null>(null);
+  const [makingPreview, setMakingPreview] = useState(false);
+  const [fallbackNote, setFallbackNote] = useState<string | null>(null);
+  // Second video (already paid) mode
+  const [bonus, setBonus] = useState<{ id: string; token: string; state: "checking" | "ok" | "used" | "invalid"; orderId?: string } | null>(null);
+  const shownRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    // /create?admin=<secret> skips payment (the server checks the secret).
+    const q = new URLSearchParams(window.location.search);
+    setAdmin(q.get("admin") ?? "");
+    setSample(q.get("sample") === "1");
+    const b = q.get("bonus");
+    const tok = q.get("token");
+    if (b && tok) {
+      setBonus({ id: b, token: tok, state: "checking" });
+      fetch(`/api/bonus?bonus=${encodeURIComponent(b)}&token=${encodeURIComponent(tok)}`, { cache: "no-store" })
+        .then((r) => r.json())
+        .then((d: { ok?: boolean; orderId?: string }) =>
+          setBonus({ id: b, token: tok, state: d.ok ? "ok" : d.orderId ? "used" : "invalid", orderId: d.orderId }),
+        )
+        .catch(() => setBonus({ id: b, token: tok, state: "ok" }));
+      return;
+    }
+    // Refreshing the page brings back the preview we already made, without making it again.
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(STORE_KEY) || "null") as SavedPreview | null;
+      if (saved?.previewId && saved.previewUrl) {
+        setCartoon(saved);
+        if (saved.names) setNames(saved.names.split(" | ").slice(0, MAX_NAMES));
+        if (saved.email) setEmail(saved.email);
+      }
+    } catch {
+      // ignore
+    }
+  }, [STORE_KEY]);
+
+  useEffect(() => {
+    if (!photo) return setPreview(null);
+    const url = URL.createObjectURL(photo);
+    setPreview(url);
+    setPreviewFailed(false);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
+
+  function clearCartoon() {
+    setCartoon(null);
+    setFallbackNote(null);
+    try {
+      sessionStorage.removeItem(STORE_KEY);
+    } catch {
+      // ignore
+    }
+  }
+
+  function onPick(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f) return;
+    const problem = checkPhotoClient(f, locale);
+    if (problem) {
+      setPhoto(null);
+      setError(problem);
+      return;
+    }
+    setError(null);
+    setPhoto(f);
+    clearCartoon();
+    if (!bonus) trackFunnel("photo_uploaded", locale);
+  }
+
+  function checkDetails(needPhoto: boolean, needEmail = true): string[] | null {
+    const cleanNames = names.map((n) => n.trim()).filter(Boolean);
+    if (needPhoto && !photo && !cartoon) {
+      setError(t.errPhoto);
+      return null;
+    }
+    if (cleanNames.length === 0) {
+      setError(t.errName);
+      return null;
+    }
+    if (needEmail && !isEmail(email.trim())) {
+      setError(t.errEmail);
+      return null;
+    }
+    setError(null);
+    return cleanNames;
+  }
+
+  async function makePreview() {
+    if (busy || makingPreview) return;
+    const cleanNames = checkDetails(true);
+    if (!cleanNames || !photo) return;
+    setMakingPreview(true);
+    setFallbackNote(null);
+    try {
+      const small = await shrinkPhoto(photo);
+      const fd = new FormData();
+      fd.append("photo", small, "photo.jpg");
+      cleanNames.forEach((n) => fd.append("names", n));
+      fd.append("email", email.trim());
+      fd.append("locale", locale);
+      if (admin) fd.append("admin", admin);
+      if (admin && sample) fd.append("sample", "1");
+      const res = await fetch("/api/preview", { method: "POST", body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.previewId && data.previewUrl) {
+        const saved: SavedPreview = {
+          previewId: data.previewId,
+          previewUrl: data.previewUrl,
+          names: cleanNames.join(" | "),
+          email: email.trim(),
+        };
+        setCartoon(saved);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        try {
+          sessionStorage.setItem(STORE_KEY, JSON.stringify(saved));
+        } catch {
+          // ignore
+        }
+      } else if (data.fallbackCheckout) {
+        setFallbackNote(data.error || t.noPreview);
+      } else {
+        setError(data.error || t.errGeneric);
+      }
+    } catch {
+      setFallbackNote(t.noPreview);
+    } finally {
+      setMakingPreview(false);
+    }
+  }
+
+  async function goToCheckout(product: "video" | "photo" = "video") {
+    if (busy || makingPreview) return;
+    const cleanNames = checkDetails(false);
+    if (!cleanNames) return;
+    if (!photo && !cartoon) return setError(t.errPhoto);
+    setBusy(true);
+    try {
+      const fd = new FormData();
+      if (photo && !cartoon) fd.append("photo", photo);
+      if (cartoon) fd.append("previewId", cartoon.previewId);
+      cleanNames.forEach((n) => fd.append("names", n));
+      fd.append("message", message.trim());
+      fd.append("email", email.trim());
+      fd.append("locale", locale);
+      fd.append("product", product);
+      if (product === "video" && bundle) fd.append("bundle", "1");
+      if (admin) fd.append("admin", admin);
+      if (admin && sample) fd.append("sample", "1");
+      const res = await fetch("/api/checkout", { method: "POST", body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.url) {
+        setError(data.error || t.errGeneric);
+        setBusy(false);
+        return;
+      }
+      const value = typeof data.value === "number" ? data.value : product === "photo" ? 4.55 : bundle ? 14.48 : 9.49;
+      pixelTrack("InitiateCheckout", { value, currency: "USD", content_name: product === "photo" ? "Photo" : bundle ? "Video bundle" : "Video", language: locale });
+      // Give the pixel a moment to send before leaving the page.
+      setTimeout(() => {
+        window.location.href = data.url;
+      }, 250);
+    } catch {
+      setError(t.errNet);
+      setBusy(false);
+    }
+  }
+
+  async function redeemBonus() {
+    if (busy || !bonus) return;
+    const cleanNames = checkDetails(true, false);
+    if (!cleanNames || !photo) return;
+    setBusy(true);
+    try {
+      const small = await shrinkPhoto(photo);
+      const fd = new FormData();
+      fd.append("photo", small, "photo.jpg");
+      cleanNames.forEach((n) => fd.append("names", n));
+      fd.append("message", message.trim());
+      fd.append("bonus", bonus.id);
+      fd.append("token", bonus.token);
+      const res = await fetch("/api/bonus", { method: "POST", body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.url) {
+        setError(data.error || t.errGeneric);
+        setBusy(false);
+        return;
+      }
+      window.location.href = data.url;
+    } catch {
+      setError(t.errNet);
+      setBusy(false);
+    }
+  }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (bonus) void redeemBonus();
+    else if (cartoon || fallbackNote) void goToCheckout();
+    else void makePreview();
+  }
+
+  function onPreviewShown() {
+    if (!cartoon || shownRef.current === cartoon.previewId) return;
+    shownRef.current = cartoon.previewId;
+    trackFunnel("preview_shown", locale);
+    pixelTrackCustom("PreviewGenerated", { language: locale });
+  }
+
+  if (bonus && bonus.state !== "ok" && bonus.state !== "checking") {
+    return (
+      <div className="space-y-5 pt-4 text-center">
+        <h1 className="font-heading text-3xl font-semibold text-berry">{bonus.state === "used" ? t.bonusUsed : t.bonusInvalid}</h1>
+        {bonus.orderId && (
+          <a href={`/processing/${bonus.orderId}${locale === "es" ? "?lang=es" : ""}`} className="btn btn-green">
+            {t.bonusSee}
+          </a>
+        )}
+      </div>
+    );
+  }
+
+  const showForm = !cartoon || !!bonus;
+  const bundleBox = (
+    <label className="flex cursor-pointer items-start gap-3 rounded-2xl border-2 border-dashed border-gold bg-paper p-3 text-left">
+      <input type="checkbox" checked={bundle} onChange={(e) => setBundle(e.target.checked)} className="mt-1 h-6 w-6 shrink-0 accent-[#165B33]" />
+      <span>
+        <span className="block text-xl font-bold text-pine">{t.bundle}</span>
+        <span className="block text-base">{t.bundleNote}</span>
+      </span>
+    </label>
+  );
+
+  return (
+    <form onSubmit={submit} className="space-y-5" noValidate>
+      {!bonus && <FunnelTracker event="create_view" lang={locale} />}
+      {!bonus && (
+        <ExitReminder
+          locale={locale}
+          disabled={makingPreview || !!cartoon || !!fallbackNote || busy}
+          onPreview={() => {
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            if (!photo) libraryRef.current?.click();
+          }}
+        />
+      )}
+      <h1 className="font-heading text-3xl font-semibold text-berry">{bonus ? t.bonusTitle : t.title}</h1>
+      {bonus && <p className="text-xl font-bold text-pine">{t.bonusIntro}</p>}
+
+      {cartoon && !bonus && (
+        <section className="space-y-4">
+          <h2 className="text-center font-heading text-2xl font-semibold text-pine">{t.previewTitle}</h2>
+          <div className="card text-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={cartoon.previewUrl}
+              alt={t.previewAlt}
+              draggable={false}
+              onContextMenu={(e) => e.preventDefault()}
+              onLoad={onPreviewShown}
+              onError={() => {
+                clearCartoon();
+                setFallbackNote(t.noShow);
+              }}
+              className="mx-auto max-h-[60vh] w-auto select-none rounded-xl"
+              style={{ WebkitTouchCallout: "none" }}
+            />
+          </div>
+          {bundleBox}
+          <div className="space-y-2">
+            <button type="button" onClick={() => void goToCheckout("video")} disabled={busy} className="btn btn-red !min-h-[80px] !text-2xl disabled:opacity-70">
+              {busy ? t.oneMoment : bundle ? t.buyBundle : t.buy}
+            </button>
+            <p className="text-center text-base font-bold text-pine">🔒 {t.trust}</p>
+            <button type="button" onClick={() => void goToCheckout("photo")} disabled={busy} className="mx-auto block py-1 text-lg text-ink/80 underline decoration-dotted underline-offset-4 disabled:opacity-60">
+              {t.photoOnly}
+            </button>
+          </div>
+          <p className="text-center text-lg">{t.payNote}</p>
+          <button type="button" onClick={clearCartoon} className="btn btn-light">
+            {t.change}
+          </button>
+        </section>
+      )}
+
+      {showForm && (
+        <>
+          <section className="space-y-3">
+            <h2 className="font-heading text-2xl font-semibold text-pine">{t.s1}</h2>
+            {photo && (
+              <div className="card text-center">
+                {preview && !previewFailed ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={preview} alt={t.chosenAlt} onError={() => setPreviewFailed(true)} className="mx-auto max-h-64 rounded-xl" />
+                ) : (
+                  <p className="text-xl font-bold">{t.chosen} {photo.name}</p>
+                )}
+              </div>
+            )}
+            <input ref={cameraRef} type="file" accept="image/*" capture="environment" onChange={onPick} className="hidden" />
+            <input ref={libraryRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" onChange={onPick} className="hidden" />
+            <button type="button" onClick={() => libraryRef.current?.click()} className="btn btn-green">
+              {photo ? t.chooseOther : t.choose}
+            </button>
+            <button type="button" onClick={() => cameraRef.current?.click()} className="btn btn-light">
+              {t.take}
+            </button>
+            <p className="text-lg">{t.types}</p>
+          </section>
+
+          <section className="space-y-3">
+            <h2 className="font-heading text-2xl font-semibold text-pine">{t.s2}</h2>
+            {names.map((n, i) => (
+              <div key={i}>
+                <label htmlFor={`name-${i}`} className="mb-1 block text-xl font-bold">
+                  {t.name} {names.length > 1 ? i + 1 : ""}
+                </label>
+                <input
+                  id={`name-${i}`}
+                  className="field"
+                  value={n}
+                  maxLength={30}
+                  autoComplete="off"
+                  onChange={(e) => setNames(names.map((x, j) => (j === i ? e.target.value : x)))}
+                />
+              </div>
+            ))}
+            {names.length < MAX_NAMES && (
+              <button type="button" onClick={() => setNames([...names, ""])} className="btn btn-light">
+                {t.addName}
+              </button>
+            )}
+            <div>
+              <label htmlFor="message" className="mb-1 block text-xl font-bold">
+                {t.msg}
+              </label>
+              <input
+                id="message"
+                className="field"
+                value={message}
+                maxLength={MAX_MESSAGE}
+                placeholder={t.msgPh}
+                onChange={(e) => setMessage(e.target.value)}
+              />
+              <p className="mt-1 text-lg">{t.letters(message.length)}</p>
+            </div>
+          </section>
+
+          {!bonus && (
+            <section className="space-y-3">
+              <h2 className="font-heading text-2xl font-semibold text-pine">{t.s3}</h2>
+              <label htmlFor="email" className="block text-xl font-bold">{t.email}</label>
+              <input id="email" type="email" inputMode="email" autoComplete="email" className="field" value={email} onChange={(e) => setEmail(e.target.value)} />
+            </section>
+          )}
+        </>
+      )}
+
+      {error && (
+        <div role="alert" className="rounded-2xl border-2 border-berry bg-white p-4 text-xl font-bold text-berry-dark">
+          {error}
+        </div>
+      )}
+
+      {bonus && (
+        <>
+          {busy && <ChristmasLoader mode="video" names={names} locale={locale} />}
+          <button type="submit" disabled={busy || bonus.state === "checking"} className="btn btn-red !min-h-[80px] !text-2xl disabled:opacity-70">
+            {busy ? t.oneMoment : t.bonusSubmit}
+          </button>
+        </>
+      )}
+
+      {!bonus && showForm && makingPreview && <ChristmasLoader mode="preview" names={names} locale={locale} />}
+
+      {!bonus && showForm && fallbackNote && (
+        <div className="space-y-3">
+          <div role="status" className="rounded-2xl border-2 border-pine bg-white p-4 text-xl">
+            {fallbackNote}
+          </div>
+          {bundleBox}
+          <button type="button" onClick={() => void goToCheckout("video")} disabled={busy} className="btn btn-red !min-h-[80px] !text-2xl disabled:opacity-70">
+            {busy ? t.oneMoment : bundle ? t.fallbackBuyBundle : t.fallbackBuy}
+          </button>
+          <p className="text-center text-base font-bold text-pine">🔒 {t.trust}</p>
+        </div>
+      )}
+
+      {!bonus && showForm && !fallbackNote && (
+        <>
+          <button type="submit" disabled={busy || makingPreview} className="btn btn-red !min-h-[80px] !text-3xl disabled:opacity-70">
+            {makingPreview ? t.painting : t.seePreview}
+          </button>
+          <p className="text-center text-lg">{t.freeFirst}</p>
+          <button type="button" onClick={() => void goToCheckout("video")} disabled={busy || makingPreview} className="mx-auto block text-lg underline">
+            {t.skip}
+          </button>
+        </>
+      )}
+      {!bonus && showForm && <p className="text-center text-lg">{t.sale}</p>}
+    </form>
+  );
+}

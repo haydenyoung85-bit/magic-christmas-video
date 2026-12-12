@@ -34,8 +34,8 @@ export async function downscalePhoto(inputPath: string, outputPath: string, max 
   if (code !== 0) throw new Error(`ffmpeg downscale failed (${code}): ${stderr.trim().split("\n").slice(-4).join("\n")}`);
 }
 
-function buildPreviewAss(names: string[]): string {
-  const greeting = layoutText(sanitizeOverlayText(greetingText(names)) || "Merry Christmas!", GREETING_TIERS);
+function buildPreviewAss(names: string[], locale: "en" | "es" = "en", watermark = true): string {
+  const greeting = layoutText(sanitizeOverlayText(greetingText(names, locale)) || (locale === "es" ? "Feliz Navidad!" : "Merry Christmas!"), GREETING_TIERS);
   const head = [
     "[Script Info]",
     "ScriptType: v4.00+",
@@ -57,7 +57,7 @@ function buildPreviewAss(names: string[]): string {
   const events: string[] = [];
   // Diagonal watermark rows across the whole image, rotated ~30 degrees.
   const markSize = Math.round(40 * ASS_SIZE_PER_EM);
-  for (let i = -2; i <= 7; i++) {
+  for (let i = -2; watermark && i <= 7; i++) {
     const y = Math.round(i * 240);
     const x = i % 2 === 0 ? W / 2 : W / 2 - 160;
     events.push(`Dialogue: 0,0:00:00.00,0:00:10.00,Mark,,0,0,0,,{\\an5\\pos(${x},${y})\\frz30\\fs${markSize}}${WATERMARK}     ${WATERMARK}`);
@@ -74,12 +74,12 @@ function buildPreviewAss(names: string[]): string {
 }
 
 /** Cartoon still -> 720x1280 JPEG with "Merry Christmas, {names}!" and a diagonal PREVIEW watermark. */
-export async function renderWatermarkedPreview(opts: { inputPath: string; outputPath: string; names: string[]; ffmpegPath?: string }): Promise<void> {
+export async function renderWatermarkedPreview(opts: { inputPath: string; outputPath: string; names: string[]; locale?: "en" | "es"; /** false = clean greeting photo (paid photo-only product). */ watermark?: boolean; ffmpegPath?: string }): Promise<void> {
   const bin = opts.ffmpegPath || defaultFfmpeg();
   const dir = await mkdtemp(path.join(os.tmpdir(), "mcv-preview-"));
   try {
     const assPath = path.join(dir, "preview.ass");
-    await writeFile(assPath, buildPreviewAss(opts.names), "utf8");
+    await writeFile(assPath, buildPreviewAss(opts.names, opts.locale, opts.watermark !== false), "utf8");
     const vf = [
       `scale=${W}:${H}:force_original_aspect_ratio=increase:flags=lanczos,crop=${W}:${H},setsar=1`,
       `ass=filename=${q(assPath)}:fontsdir=${q(FONT_DIR)}`,
@@ -89,7 +89,7 @@ export async function renderWatermarkedPreview(opts: { inputPath: string; output
       "-hide_banner", "-y", "-loglevel", "error",
       "-i", opts.inputPath,
       "-vf", vf,
-      "-frames:v", "1", "-q:v", "3",
+      "-frames:v", "1", "-q:v", opts.watermark === false ? "2" : "3",
       opts.outputPath,
     ]);
     if (code !== 0) throw new Error(`ffmpeg preview failed (${code}): ${stderr.trim().split("\n").slice(-6).join("\n")}`);

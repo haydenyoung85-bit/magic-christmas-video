@@ -10,6 +10,8 @@ import { getRedis, getResend } from "./clients";
 import { buildPrompt } from "./prompt";
 import { getVideoProvider } from "./video";
 import { requireEnv, siteUrl } from "./env";
+import { emailEnabled, sendPaidMail, sendPhotoReadyMail, sendVideoReadyMail } from "./email";
+import type { Locale } from "./locale";
 
 export const ORDER_TTL = 60 * 60 * 24 * 30; // 30 days
 const MAX_PROCESSING_MS = 30 * 60 * 1000;
@@ -33,9 +35,30 @@ export interface Order {
   error?: string;
   createdAt: number;
   startedAt?: number;
+  /** Language of the order: Spanish orders say "Feliz Navidad, {name}!". */
+  locale?: Locale;
+  /** "photo" = clean unwatermarked cartoon photo only ($4.55). Default "video". */
+  product?: "video" | "photo";
+  /** What Stripe charged, in cents (0 for a redeemed second video). */
+  amountCents?: number;
+  /** Clean (no watermark) greeting photo delivered for photo-only orders. */
+  cleanPhotoUrl?: string;
+  /** Bought the "second video for $4.99" add-on. bonusToken unlocks it once. */
+  bundle?: boolean;
+  bonusToken?: string;
+  /** On the parent: the second video's order id once redeemed. */
+  bonusOrderId?: string;
+  /** On a second video: the order that paid for it. */
+  bonusOf?: string;
+  /** On a $4.94 upgrade order: the photo-only order it animates. */
+  upgradeOf?: string;
+  /** On a photo-only order: the upgrade order once paid. */
+  upgradedTo?: string;
+  paidAt?: number;
 }
 
 const key = (id: string) => `mcv:order:${id}`;
+const bonusKey = (id: string) => `mcv:bonus:${id}`;
 
 export async function getOrder(id: string): Promise<Order | null> {
   if (!/^[0-9a-f-]{36}$/.test(id)) return null;
@@ -46,7 +69,7 @@ export async function saveOrder(o: Order): Promise<void> {
   await getRedis().set(key(o.id), o, { ex: ORDER_TTL });
 }
 
-async function update(id: string, patch: Partial<Order>): Promise<Order | null> {
+export async function update(id: string, patch: Partial<Order>): Promise<Order | null> {
   const o = await getOrder(id);
   if (!o) return null;
   const next = { ...o, ...patch };
@@ -60,13 +83,67 @@ export async function lockOnce(name: string, ttl = ORDER_TTL): Promise<boolean> 
 }
 export const unlock = (name: string) => getRedis().del(`mcv:lock:${name}`);
 
-/** Called from the Stripe webhook after payment. Safe to call many times. */
+const pageQuery = (o: Pick<Order, "locale">) => (o.locale === "es" ? "?lang=es" : "");
+
+/** Link to redeem the paid second video, or null when there is none left. */
+export async function bonusLink(order: Order, absolute = false): Promise<string | null> {
+  if (!order.bundle || !order.bonusToken || order.bonusOrderId) return null;
+  const active = await getRedis().get<string>(bonusKey(order.id));
+  if (!active) return null;
+  const p = `${order.locale === "es" ? "/es/create" : "/create"}?bonus=${order.id}&token=${order.bonusToken}`;
+  return absolute ? `${siteUrl()}${p}` : p;
+}
+
+/** Activates the one second-video credit after payment (idempotent). */
+async function activateBonus(order: Order): Promise<void> {
+  if (!order.bundle || !order.bonusToken) return;
+  await getRedis().set(bonusKey(order.id), order.bonusToken, { nx: true, ex: ORDER_TTL });
+}
+
+/** Atomically uses the second-video credit. True only for the single caller with the right token. */
+export async function consumeBonus(parentId: string, token: string): Promise<boolean> {
+  if (!/^[0-9a-f-]{36}$/.test(parentId) || !/^[0-9a-f-]{36}$/.test(token)) return false;
+  const r = await getRedis().eval(
+    "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
+    [bonusKey(parentId)],
+    [token],
+  );
+  return Number(r) === 1;
+}
+export async function restoreBonus(parentId: string, token: string): Promise<void> {
+  await getRedis().set(bonusKey(parentId), token, { nx: true, ex: ORDER_TTL });
+}
+
+/** Called after any successful payment (Stripe webhook or admin test). Safe to call many times. */
+export async function handlePaid(orderId: string): Promise<void> {
+  const order = await getOrder(orderId);
+  if (!order) return;
+  if (order.product === "photo") await markPhotoReady(orderId);
+  else await markPaidAndStart(orderId);
+  const fresh = (await getOrder(orderId)) ?? order;
+  await activateBonus(fresh);
+  if (fresh.upgradeOf) {
+    const photo = await getOrder(fresh.upgradeOf);
+    if (photo && !photo.upgradedTo) await update(photo.id, { upgradedTo: fresh.id });
+  }
+}
+
+/** Photo-only order: no video model at all. The clean photo is ready the moment they pay. */
+export async function markPhotoReady(orderId: string): Promise<void> {
+  const order = await getOrder(orderId);
+  if (!order) return;
+  if (!(await lockOnce(`started:${orderId}`))) return;
+  const ready = await update(orderId, { status: "ready", paidAt: Date.now() });
+  if (ready) await sendPhotoEmail(ready);
+}
+
+/** Video order: starts the animation. Safe to call many times. */
 export async function markPaidAndStart(orderId: string): Promise<void> {
   const order = await getOrder(orderId);
   if (!order) return;
   if (!(await lockOnce(`started:${orderId}`))) return;
   try {
-    await update(orderId, { status: "paid" });
+    await update(orderId, { status: "paid", paidAt: order.paidAt ?? Date.now() });
     const { jobId } = await getVideoProvider({ sample: order.sample }).start({
       imageUrl: order.photoUrl,
       cartoonUrl: order.cartoonUrl,
@@ -115,7 +192,7 @@ export async function advanceOrder(orderId: string): Promise<Order | null> {
       let uploadPath = rawPath;
       try {
         const composedPath = path.join(dir, "gift.mp4");
-        await composeGiftVideo({ inputPath: rawPath, outputPath: composedPath, names: order.names, message: order.message });
+        await composeGiftVideo({ inputPath: rawPath, outputPath: composedPath, names: order.names, message: order.message, locale: order.locale });
         uploadPath = composedPath;
       } catch (e) {
         // Customers still get their clip, just without the overlay and music.
@@ -144,20 +221,9 @@ export function downloadPath(orderId: string, base?: string) {
 }
 
 async function sendReadyEmail(order: Order): Promise<void> {
-  if (!process.env.RESEND_API_KEY || !(await lockOnce(`email:${order.id}`))) return;
+  if (!emailEnabled() || !(await lockOnce(`email:${order.id}`))) return;
   try {
-    const link = downloadPath(order.id);
-    const { error } = await getResend().emails.send({
-      from: requireEnv("EMAIL_FROM"),
-      to: order.email,
-      subject: "Your Christmas video is ready 🎄",
-      html: `<div style="font-family:Arial,sans-serif;font-size:20px;color:#2B1A14;background:#FFF8EC;padding:24px;max-width:520px">
-<h1 style="color:#B3121F;font-size:28px">Your Christmas video is ready!</h1>
-<p>Tap the button below to download it and share it with your family.</p>
-<p><a href="${link}" style="display:block;background:#B3121F;color:#fff;text-decoration:none;text-align:center;font-size:24px;font-weight:bold;padding:20px;border-radius:14px">Download My Video</a></p>
-<p>Merry Christmas!</p></div>`,
-    });
-    if (error) throw new Error(error.message);
+    await sendVideoReadyMail({ to: order.email, locale: order.locale, downloadUrl: downloadPath(order.id), bonusUrl: await bonusLink(order, true) });
   } catch {
     await unlock(`email:${order.id}`); // allow a later retry; the video itself is already saved
     return;
@@ -165,7 +231,23 @@ async function sendReadyEmail(order: Order): Promise<void> {
   await sendReadyEmailToRecipient(order);
 }
 
-/** Gift option: also email the finished video to the person the buyer chose. Never affects the buyer's delivery. */
+async function sendPhotoEmail(order: Order): Promise<void> {
+  if (!emailEnabled() || !(await lockOnce(`email:${order.id}`))) return;
+  try {
+    await sendPhotoReadyMail({
+      to: order.email,
+      locale: order.locale,
+      orderId: order.id,
+      downloadUrl: downloadPath(order.id),
+      imageUrl: `${downloadPath(order.id)}?inline=1`,
+    });
+  } catch (e) {
+    console.error(`[email] photo delivery failed for order ${order.id}`, e);
+    await unlock(`email:${order.id}`).catch(() => {});
+  }
+}
+
+/** Legacy gift option (orders made before the checkbox was removed). Never affects the buyer's delivery. */
 async function sendReadyEmailToRecipient(order: Order): Promise<void> {
   const to = order.recipientEmail?.trim();
   if (!to || to.toLowerCase() === order.email.trim().toLowerCase()) return;
@@ -190,20 +272,12 @@ async function sendReadyEmailToRecipient(order: Order): Promise<void> {
 }
 
 async function sendPaidEmail(order: Order): Promise<void> {
-  if (!process.env.RESEND_API_KEY || !(await lockOnce(`paidmail:${order.id}`))) return;
+  if (!emailEnabled() || !(await lockOnce(`paidmail:${order.id}`))) return;
   try {
-    const link = `${siteUrl()}/processing/${order.id}`;
-    await getResend().emails.send({
-      from: requireEnv("EMAIL_FROM"),
-      to: order.email,
-      subject: "We got your order! Your video is being made 🎁",
-      html: `<div style="font-family:Arial,sans-serif;font-size:20px;color:#2B1A14;background:#FFF8EC;padding:24px;max-width:520px">
-<h1 style="color:#B3121F;font-size:28px">Thank you! We are making your video.</h1>
-<p>It usually takes 2 to 5 minutes. We will email you again the moment it is ready. You can also watch its progress here:</p>
-<p><a href="${link}" style="display:block;background:#1F6B3A;color:#fff;text-decoration:none;text-align:center;font-size:24px;font-weight:bold;padding:20px;border-radius:14px">See My Video Page</a></p>
-<p>Merry Christmas!</p></div>`,
-    });
+    await sendPaidMail({ to: order.email, locale: order.locale, orderId: order.id });
   } catch {
     await unlock(`paidmail:${order.id}`);
   }
 }
+
+export { pageQuery };

@@ -6,7 +6,8 @@ import type { Example } from "@/lib/examples";
 // Only one demo plays with sound at a time: unmuting one tells the others to mute.
 const UNMUTE_EVENT = "example-unmuted";
 
-export default function ExampleCard({ ex }: { ex: Example }) {
+export default function ExampleCard({ ex, locale = "en" }: { ex: Example; locale?: "en" | "es" }) {
+  const es = locale === "es";
   const ref = useRef<HTMLVideoElement>(null);
   const [broken, setBroken] = useState(false);
   const [sound, setSound] = useState(false);
@@ -46,7 +47,7 @@ export default function ExampleCard({ ex }: { ex: Example }) {
         <figure>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={ex.photo} alt={`Photo: ${ex.title}`} className="aspect-[9/16] w-full rounded-xl object-cover" />
-          <figcaption className="mt-1 text-center text-lg font-bold">Your photo</figcaption>
+          <figcaption className="mt-1 text-center text-lg font-bold">{es ? "Tu foto" : "Your photo"}</figcaption>
         </figure>
         <figure>
           {broken ? (
@@ -72,11 +73,11 @@ export default function ExampleCard({ ex }: { ex: Example }) {
                 aria-pressed={sound}
                 className="absolute inset-x-2 bottom-2 min-h-[48px] rounded-full bg-black/70 px-3 text-lg font-bold text-white shadow-lg active:bg-black/90"
               >
-                {sound ? "🔇 Mute" : "🔊 Sound"}
+                {es ? (sound ? "🔇 Silenciar" : "🔊 Sonido") : sound ? "🔇 Mute" : "🔊 Sound"}
               </button>
             </div>
           )}
-          <figcaption className="mt-1 text-center text-lg font-bold">Your video</figcaption>
+          <figcaption className="mt-1 text-center text-lg font-bold">{es ? "Tu video" : "Your video"}</figcaption>
         </figure>
       </div>
     </div>

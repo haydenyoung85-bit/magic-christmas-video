@@ -32,16 +32,17 @@ export const MIME_FOR: Record<PhotoKind, string> = {
 };
 
 /** Client-side check (name/type/size only). Returns a plain-language error or null. */
-export function checkPhotoClient(file: { name: string; type: string; size: number }): string | null {
+export function checkPhotoClient(file: { name: string; type: string; size: number }, locale: "en" | "es" = "en"): string | null {
+  const es = locale === "es";
   const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
   const okType = ALLOWED_MIME.includes(file.type) || (file.type === "" && ALLOWED_EXT.includes(ext));
   if (!okType && !ALLOWED_EXT.includes(ext)) {
-    return "That file is not a photo we can use. Please choose a JPG, PNG, HEIC or WebP picture.";
+    return es ? "Ese archivo no es una foto que podamos usar. Elige una foto JPG, PNG, HEIC o WebP." : "That file is not a photo we can use. Please choose a JPG, PNG, HEIC or WebP picture.";
   }
   if (file.size > MAX_PHOTO_BYTES) {
-    return "That photo is too big. Please choose one smaller than 10 MB.";
+    return es ? "Esa foto es muy grande. Elige una de menos de 10 MB." : "That photo is too big. Please choose one smaller than 10 MB.";
   }
-  if (file.size === 0) return "That file looks empty. Please choose a different photo.";
+  if (file.size === 0) return es ? "Ese archivo parece vacío. Elige otra foto." : "That file looks empty. Please choose a different photo.";
   return null;
 }
 

@@ -12,6 +12,8 @@ import { cleanText, MAX_NAME_LENGTH, MAX_NAMES } from "@/lib/prompt";
 import { isEmail, MAX_PHOTO_BYTES, sniffImage } from "@/lib/validate";
 import { cartoonize } from "@/lib/video/replicate";
 import { downscalePhoto, renderWatermarkedPreview } from "@/lib/video/previewImage";
+import { scheduleAbandoned } from "@/lib/abandon";
+import { toLocale } from "@/lib/locale";
 
 export const runtime = "nodejs";
 export const maxDuration = 60; // cartoonize (~5-15 s) + watermark render (~1 s)
@@ -28,30 +30,32 @@ export async function POST(req: Request) {
     return fail("We could not read your form. Please try again.");
   }
 
+  const locale = toLocale(form.get("locale"));
+  const es = locale === "es";
   const photo = form.get("photo");
-  if (!(photo instanceof File) || photo.size === 0) return fail("Please choose a photo first.");
-  if (photo.size > MAX_PHOTO_BYTES) return fail("That photo is too big. Please choose one smaller than 10 MB.");
+  if (!(photo instanceof File) || photo.size === 0) return fail(es ? "Primero elige una foto." : "Please choose a photo first.");
+  if (photo.size > MAX_PHOTO_BYTES) return fail(es ? "Esa foto es muy grande. Elige una de menos de 10 MB." : "That photo is too big. Please choose one smaller than 10 MB.");
   const bytes = new Uint8Array(await photo.arrayBuffer());
   const kind = sniffImage(bytes);
-  if (!kind) return fail("That file is not a photo we can use. Please choose a JPG, PNG, HEIC or WebP picture.");
+  if (!kind) return fail(es ? "Ese archivo no es una foto que podamos usar. Elige una foto JPG, PNG, HEIC o WebP." : "That file is not a photo we can use. Please choose a JPG, PNG, HEIC or WebP picture.");
 
   const names = form
     .getAll("names")
     .map((n) => cleanText(String(n)).slice(0, MAX_NAME_LENGTH))
     .filter(Boolean)
     .slice(0, MAX_NAMES);
-  if (names.length === 0) return fail("Please type at least one name.");
+  if (names.length === 0) return fail(es ? "Escribe al menos un nombre." : "Please type at least one name.");
   const email = String(form.get("email") ?? "").trim();
-  if (!isEmail(email)) return fail("Please check your email address. It should look like name@example.com.");
+  if (!isEmail(email)) return fail(es ? "Revisa tu correo electrónico. Debe verse así: nombre@ejemplo.com." : "Please check your email address. It should look like name@example.com.");
   const normEmail = email.toLowerCase();
   const admin = isAdmin(form.get("admin"));
   const sample = admin && form.get("sample") === "1";
-  if (!admin) await logFunnelEvent("preview_requested", { email: normEmail });
+  if (!admin) await logFunnelEvent("preview_requested", { email: normEmail, lang: locale });
 
   try {
     // 1. Cache: same email + names + photo returns the preview we already made (no limit, no cost).
     const photoHash = createHash("sha256").update(bytes).digest("hex");
-    const cacheHash = createHash("sha256").update(`${normEmail}|${names.join("|").toLowerCase()}|${photoHash}`).digest("hex");
+    const cacheHash = createHash("sha256").update(`${normEmail}|${names.join("|").toLowerCase()}|${photoHash}${es ? "|es" : ""}`).digest("hex");
     const redis = getRedis();
     const cachedId = await redis.get<string>(cacheKeyFor(cacheHash));
     const cached = await getPreview(cachedId);
@@ -65,7 +69,7 @@ export async function POST(req: Request) {
         const byEmail = await limiters.email.limit(normEmail);
         const byIp = byEmail.success ? await limiters.ip.limit(ip) : null;
         if (!byEmail.success || !byIp?.success) {
-          return fallback("You have already made your free preview today. You can still make your full video now.", 429);
+          return fallback(es ? "Ya hiciste tu vista previa gratis hoy. Todavía puedes hacer tu video completo ahora." : "You have already made your free preview today. You can still make your full video now.", 429);
         }
       }
     }
@@ -109,12 +113,23 @@ export async function POST(req: Request) {
 
       // 5. Greeting + diagonal watermark.
       const wmPath = path.join(dir, "wm.jpg");
-      await renderWatermarkedPreview({ inputPath: cartoonPath, outputPath: wmPath, names });
+      await renderWatermarkedPreview({ inputPath: cartoonPath, outputPath: wmPath, names, locale });
       const wm = await put(`previews/${previewId}-wm.jpg`, await readFile(wmPath), {
         access: "public",
         contentType: "image/jpeg",
         addRandomSuffix: false,
       });
+
+      // Same greeting, no watermark: the $4.55 photo-only product. Random URL suffix, never sent to the browser.
+      let cleanGreetingUrl: string | undefined;
+      try {
+        const cgPath = path.join(dir, "clean-greeting.jpg");
+        await renderWatermarkedPreview({ inputPath: cartoonPath, outputPath: cgPath, names, locale, watermark: false });
+        const cg = await put(`previews/${previewId}-photo.jpg`, await readFile(cgPath), { access: "public", contentType: "image/jpeg", addRandomSuffix: true });
+        cleanGreetingUrl = cg.url;
+      } catch (e) {
+        console.error(`[preview] clean photo render failed for ${previewId}`, e);
+      }
 
       await savePreview({
         previewId,
@@ -124,14 +139,17 @@ export async function POST(req: Request) {
         email,
         names,
         createdAt: Date.now(),
+        locale,
+        ...(cleanGreetingUrl ? { cleanGreetingUrl } : {}),
       });
       await redis.set(cacheKeyFor(cacheHash), previewId, { ex: PREVIEW_TTL });
+      if (!admin) await scheduleAbandoned({ email, previewId, locale });
       return NextResponse.json({ previewId, previewUrl: wm.url });
     } finally {
       await rm(dir, { recursive: true, force: true }).catch(() => {});
     }
   } catch (e) {
     console.error("preview error", e);
-    return fallback("We could not make your preview right now. You can still make your full video now.", 500);
+    return fallback(es ? "No pudimos hacer tu vista previa ahora. Todavía puedes hacer tu video completo." : "We could not make your preview right now. You can still make your full video now.", 500);
   }
 }

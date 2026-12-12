@@ -12,6 +12,9 @@ export interface Preview {
   email: string;
   names: string[];
   createdAt: number;
+  locale?: "en" | "es";
+  /** Greeting + cartoon with NO watermark (sold as the $4.55 photo). Never sent to the browser. */
+  cleanGreetingUrl?: string;
 }
 
 const key = (id: string) => `mcv:preview:${id}`;

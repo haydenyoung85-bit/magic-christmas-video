@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { advanceOrder } from "@/lib/orders";
+import { advanceOrder, bonusLink, getOrder } from "@/lib/orders";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,11 +10,25 @@ export async function GET(_req: Request, { params }: { params: { orderId: string
   if (!order) return NextResponse.json({ error: "not_found" }, { status: 404 });
   // Public view only: no email, message or photo. First names are returned only so the
   // loading screen can say "Writing Merry Christmas, <name>…" (the order id is an unguessable UUID).
+  const paid = order.status !== "awaiting_payment";
+  const product = order.product ?? "video";
+  let upgradedTo: string | null = null;
+  if (product === "photo" && order.upgradedTo) {
+    const up = await getOrder(order.upgradedTo);
+    if (up && up.status !== "awaiting_payment") upgradedTo = up.id;
+  }
   return NextResponse.json(
     {
       status: order.status,
       names: Array.isArray(order.names) ? order.names : [],
+      locale: order.locale ?? "en",
+      product,
+      paid,
+      amountCents: paid ? order.amountCents ?? 949 : 0,
       ...(order.status === "ready" ? { downloadUrl: `/api/orders/${order.id}/download` } : {}),
+      ...(paid ? { bonusUrl: await bonusLink(order) } : {}),
+      ...(product === "photo" && order.status === "ready" ? { upgradeAvailable: !upgradedTo, upgradedTo } : {}),
+      isBonus: !!order.bonusOf,
     },
     { headers: { "Cache-Control": "no-store" } },
   );

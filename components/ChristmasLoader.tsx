@@ -2,22 +2,24 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-type Mode = "preview" | "video";
+type Mode = "preview" | "video" | "photo";
+type Locale = "en" | "es";
 
-const EXPECTED_MS: Record<Mode, number> = { preview: 15000, video: 55000 };
-const STAGE_MS: Record<Mode, number> = { preview: 3000, video: 8000 };
+const EXPECTED_MS: Record<Mode, number> = { preview: 15000, video: 55000, photo: 10000 };
+const STAGE_MS: Record<Mode, number> = { preview: 3000, video: 8000, photo: 2500 };
 const REASSURE_MS = 4500;
 
 const ICONS = ["⭐", "🎄", "🔔", "✨", "🎁", "⭐"];
 
-function formatNames(input?: string | string[] | null): string {
+function formatNames(input?: string | string[] | null, locale: Locale = "en"): string {
+  const and = locale === "es" ? "y" : "and";
   const list = (Array.isArray(input) ? input : (input ?? "").split(/\s*\|\s*|,|\s+&\s+/))
     .map((n) => n.trim())
     .filter(Boolean);
   if (list.length === 0) return "";
   if (list.length === 1) return list[0];
-  if (list.length === 2) return `${list[0]} and ${list[1]}`;
-  return `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
+  if (list.length === 2) return `${list[0]} ${and} ${list[1]}`;
+  return `${list.slice(0, -1).join(", ")} ${and} ${list[list.length - 1]}`;
 }
 
 const CSS = `
@@ -48,7 +50,8 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) { .mcv-flake, .mcv-drifter, .mcv-bar-fill { animation: none !important; } .mcv-drifter { left: auto; } }
 `;
 
-export default function ChristmasLoader({ mode, names }: { mode: Mode; names?: string | string[] | null }) {
+export default function ChristmasLoader({ mode, names, locale = "en" }: { mode: Mode; names?: string | string[] | null; locale?: Locale }) {
+  const es = locale === "es";
   const [elapsed, setElapsed] = useState(0);
   const [caught, setCaught] = useState(0);
   const [popped, setPopped] = useState<Record<number, number>>({});
@@ -59,7 +62,7 @@ export default function ChristmasLoader({ mode, names }: { mode: Mode; names?: s
     return () => clearInterval(t);
   }, []);
 
-  const name = formatNames(names);
+  const name = formatNames(names, locale);
   const expected = EXPECTED_MS[mode];
 
   // Progress: eases smoothly to ~92% over the expected time, then gently creeps toward 98.5% (never backwards, never 0).
@@ -73,24 +76,40 @@ export default function ChristmasLoader({ mode, names }: { mode: Mode; names?: s
   }, [elapsed, expected]);
 
   const stages = useMemo(
-    () => [
-      "Finding your photo…",
-      "Painting your cartoon…",
-      "Adding the snow…",
-      name ? `Writing Merry Christmas, ${name}…` : "Writing Merry Christmas…",
-      "Almost there…",
-    ],
-    [name],
+    () =>
+      es
+        ? [
+            "Buscando tu foto…",
+            "Pintando tu caricatura…",
+            "Agregando la nieve…",
+            name ? `Escribiendo Feliz Navidad, ${name}…` : "Escribiendo Feliz Navidad…",
+            "Casi listo…",
+          ]
+        : [
+            "Finding your photo…",
+            "Painting your cartoon…",
+            "Adding the snow…",
+            name ? `Writing Merry Christmas, ${name}…` : "Writing Merry Christmas…",
+            "Almost there…",
+          ],
+    [name, es],
   );
   const stageMs = STAGE_MS[mode];
   const stageIndex = Math.floor(elapsed / stageMs);
   const overtime = stageIndex >= stages.length || elapsed > expected * 1.15;
   const stage = overtime ? stages[stageIndex % stages.length] : stages[stageIndex];
 
-  const reassurances =
-    mode === "preview"
+  const reassurances = es
+    ? mode === "preview"
+      ? ["Normalmente toma menos de un minuto", "Tu vista previa es gratis — solo pagas si te encanta"]
+      : mode === "photo"
+        ? ["Solo unos segundos más", "También te enviaremos tu foto por correo"]
+        : ["Normalmente toma menos de un minuto", "También te enviaremos tu video por correo en cuanto esté listo"]
+    : mode === "preview"
       ? ["This usually takes under a minute", "Your preview is free — you only pay if you love it"]
-      : ["This usually takes under a minute", "We'll also email your video as soon as it's ready"];
+      : mode === "photo"
+        ? ["Just a few more seconds", "We'll also email your photo to you"]
+        : ["This usually takes under a minute", "We'll also email your video as soon as it's ready"];
   const reassurance = reassurances[Math.floor(elapsed / REASSURE_MS) % reassurances.length];
 
   const flakes = useMemo(
@@ -140,7 +159,9 @@ export default function ChristmasLoader({ mode, names }: { mode: Mode; names?: s
 
       <div className="mcv-content">
         <h2 className="font-heading text-2xl font-semibold text-berry">
-          {mode === "preview" ? "Making your free preview" : "Making your Christmas video"}
+          {es
+            ? mode === "preview" ? "Haciendo tu vista previa gratis" : mode === "photo" ? "Preparando tu foto de Navidad" : "Haciendo tu video de Navidad"
+            : mode === "preview" ? "Making your free preview" : mode === "photo" ? "Getting your Christmas photo ready" : "Making your Christmas video"}
         </h2>
 
         <div className="mcv-drift-zone" aria-hidden={false}>
@@ -148,7 +169,7 @@ export default function ChristmasLoader({ mode, names }: { mode: Mode; names?: s
             <button
               key={i}
               type="button"
-              aria-label="Catch a star"
+              aria-label={es ? "Atrapa una estrella" : "Catch a star"}
               className={`mcv-drifter${popped[i] ? " pop" : ""}`}
               style={{ top: d.top, animationDuration: d.dur, animationDelay: d.delay }}
               onClick={() => tap(i)}
@@ -167,7 +188,9 @@ export default function ChristmasLoader({ mode, names }: { mode: Mode; names?: s
         </div>
 
         <p className="text-lg font-bold text-pine">
-          {caught === 0 ? "Tap the falling stars while you wait!" : `You caught ${caught} star${caught === 1 ? "" : "s"}!`}
+          {es
+            ? caught === 0 ? "¡Toca las estrellas mientras esperas!" : `¡Atrapaste ${caught} estrella${caught === 1 ? "" : "s"}!`
+            : caught === 0 ? "Tap the falling stars while you wait!" : `You caught ${caught} star${caught === 1 ? "" : "s"}!`}
         </p>
 
         <p key={stage} className="mcv-stage mt-3 font-heading text-2xl font-semibold text-pine">
@@ -179,7 +202,7 @@ export default function ChristmasLoader({ mode, names }: { mode: Mode; names?: s
         </div>
         <p className="mt-1 text-base font-bold text-ink">{Math.round(progress)}%</p>
 
-        {overtime && <p className="mt-2 text-lg font-bold text-berry">Still working — great art takes a moment</p>}
+        {overtime && <p className="mt-2 text-lg font-bold text-berry">{es ? "Seguimos trabajando — el buen arte toma un momento" : "Still working — great art takes a moment"}</p>}
 
         <p key={reassurance} className="mcv-stage mt-2 text-lg">{reassurance}</p>
       </div>

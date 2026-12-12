@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 /** Mobile-only "Create My Video" bar. Hidden while the hero or final Create button is on screen. */
-export default function StickyCreateButton() {
+export default function StickyCreateButton({ href = "/create", label = "Create My Video" }: { href?: string; label?: string }) {
   const [show, setShow] = useState(false);
 
   useEffect(() => {
@@ -34,8 +34,8 @@ export default function StickyCreateButton() {
         show ? "translate-y-0" : "pointer-events-none translate-y-full"
       }`}
     >
-      <Link href="/create" tabIndex={show ? 0 : -1} className="btn btn-red !min-h-[64px] !text-2xl">
-        Create My Video
+      <Link href={href} tabIndex={show ? 0 : -1} className="btn btn-red !min-h-[64px] !text-2xl">
+        {label}
       </Link>
     </div>
   );
