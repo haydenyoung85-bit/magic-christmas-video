@@ -16,22 +16,59 @@ const faqs = [
 ];
 
 export default function Home() {
+  const heroExample = examples[0];
+
   return (
     <div className="space-y-6 pb-24 md:pb-0">
       <FunnelTracker event="homepage_view" />
-      <section className="space-y-4 text-center">
-        <h1 className="font-heading text-4xl font-semibold leading-tight text-berry">
-          Send The Grandkids A Video Christmas Card!
+
+      <section className="space-y-3 text-center">
+        <h1 className="font-heading text-[1.75rem] font-semibold leading-tight text-berry sm:text-4xl">
+          Turn Your Photo Into a Christmas Video Card
         </h1>
-        <p className="text-xl">Pick a photo. Type a name. We make a short, happy Christmas video you can share with family.</p>
-        <p className="font-heading text-2xl font-semibold text-berry">The perfect virtual Christmas card 🎄</p>
-        <Link id="hero-cta" href="/create" className="btn btn-red !min-h-[80px] !text-3xl">
-          Create My Video
+
+        <div className="relative mx-auto flex justify-center">
+          <div className="relative h-[300px] aspect-[9/16] overflow-hidden rounded-2xl border-4 border-pine/20 bg-black shadow-lg sm:h-[360px]">
+            <video
+              src={heroExample.video}
+              poster={heroExample.poster}
+              autoPlay
+              muted
+              loop
+              playsInline
+              preload="auto"
+              aria-label="Example Christmas video card made from a family photo"
+              className="h-full w-full object-cover"
+            />
+            <div className="pointer-events-none absolute bottom-2 left-2 flex items-center gap-1.5 rounded-xl border-2 border-white bg-white/95 p-1 shadow-md">
+              <img
+                src={heroExample.photo}
+                alt="Original family photo"
+                className="h-12 w-12 rounded-lg object-cover"
+              />
+              <span className="pr-1.5 text-left text-xs font-extrabold leading-tight text-pine">
+                From this
+                <br />
+                photo →
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <Link id="hero-cta" href="/create" className="btn btn-red !min-h-[66px] !text-2xl">
+          See My Free Preview
         </Link>
-        <p className="font-heading text-2xl font-semibold text-pine">Christmas sale: $9.49 one time</p>
-        <p className="text-xl font-bold text-berry">See your free preview first — pay only if you love it</p>
-        <p className="text-lg text-pine">Delivered to your email in a few minutes · Secure checkout with Stripe · Your photo is only used to make your video</p>
-        <p className="text-lg text-pine">Love it or your money back.</p>
+
+        <p className="text-base font-bold leading-snug text-pine sm:text-lg">
+          Free preview first — pay only if you love it · Christmas sale: $9.49 one time
+        </p>
+      </section>
+
+      <section className="space-y-2 text-center">
+        <p className="text-lg text-pine">
+          Delivered to your email in a few minutes · Secure checkout with Stripe · Your photo is only used to make your video
+        </p>
+        <p className="text-lg font-bold text-berry">Love it or your money back.</p>
         <ChristmasUrgency />
       </section>
 
@@ -47,7 +84,7 @@ export default function Home() {
         <ol className="list-decimal space-y-1 pl-6 text-xl">
           <li>Choose a photo.</li>
           <li>Type the names.</li>
-          <li>Christmas sale: $9.49 one time.</li>
+          <li>See your free preview first — pay $9.49 only if you love it.</li>
           <li>Receive your video by email in a few minutes.</li>
         </ol>
       </section>
@@ -65,7 +102,7 @@ export default function Home() {
       </section>
 
       <Link id="final-cta" href="/create" className="btn btn-red">
-        Create My Video
+        See My Free Preview
       </Link>
 
       <StickyCreateButton />
