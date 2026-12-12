@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import Snow from "@/components/Snow";
+import ChristmasLoader from "@/components/ChristmasLoader";
 
 type Status = "awaiting_payment" | "paid" | "processing" | "ready" | "failed" | "missing";
 
 export default function Processing({ params }: { params: { orderId: string } }) {
   const [status, setStatus] = useState<Status>("awaiting_payment");
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
+  const [names, setNames] = useState<string[]>([]);
   const support = process.env.NEXT_PUBLIC_SUPPORT_EMAIL;
 
   useEffect(() => {
@@ -24,6 +25,7 @@ export default function Processing({ params }: { params: { orderId: string } }) 
         const data = await res.json();
         if (stop) return;
         setStatus(data.status);
+        if (Array.isArray(data.names)) setNames(data.names);
         if (data.downloadUrl) setDownloadUrl(data.downloadUrl);
         if (data.status === "ready" || data.status === "failed") return;
       } catch {
@@ -66,17 +68,10 @@ export default function Processing({ params }: { params: { orderId: string } }) 
     );
   }
 
-  const waiting = status === "awaiting_payment" || status === "paid";
   return (
-    <div className="space-y-5 pt-4 text-center">
-      <Snow />
-      <div className="text-7xl" aria-hidden><span className="gift">🎁</span></div>
-      <h1 className="font-heading text-3xl font-semibold text-pine">
-        {waiting ? "Confirming your payment..." : "Making your video..."}
-      </h1>
-      <p className="text-xl">
-        {waiting ? "This only takes a moment." : "This usually takes 2 to 5 minutes. Please keep this page open. We will also email you."}
-      </p>
+    <div className="space-y-4 pt-2">
+      <ChristmasLoader mode="video" names={names} />
+      <p className="text-center text-lg">Please keep this page open. We will also email you.</p>
     </div>
   );
 }
