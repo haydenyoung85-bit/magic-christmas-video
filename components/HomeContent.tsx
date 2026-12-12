@@ -10,11 +10,11 @@ import type { Locale } from "@/lib/locale";
 
 const T = {
   en: {
-    title: "Turn Your Photo Into a Christmas Video Card",
+    title: "Turn Your Photo Into Your Own Christmas Movie",
     alt: "Example Christmas video card made from a family photo",
     photoAlt: "Original family photo",
     from: ["From this", "photo →"],
-    sub: "🎄 Watch your photo turn into a Christmas card",
+    sub: "For couples, families, and grandmas — pick a photo, type the names, see your free preview first.",
     cta: "See My Free Preview",
     price: "Free preview first — pay only if you love it · Christmas sale: $9.49 one time",
     trust: "Delivered to your email in a few minutes · Secure checkout with Stripe · Your photo is only used to make your video",
@@ -36,11 +36,11 @@ const T = {
     titles: undefined as string[] | undefined,
   },
   es: {
-    title: "Convierte tu foto en una tarjeta de Navidad en video",
+    title: "Convierte tu foto en tu propia película de Navidad",
     alt: "Ejemplo de tarjeta de Navidad en video hecha con una foto familiar",
     photoAlt: "Foto familiar original",
     from: ["De esta", "foto →"],
-    sub: "🎄 Mira cómo tu foto se vuelve una tarjeta de Navidad",
+    sub: "Para parejas, familias y abuelas — elige una foto, escribe los nombres y mira tu vista previa gratis primero.",
     cta: "Ver mi vista previa gratis",
     price: "Primero tu vista previa gratis — paga solo si te encanta · Oferta de Navidad: $9.49 pago único",
     trust: "Llega a tu correo en unos minutos · Pago seguro con Stripe · Tu foto solo se usa para hacer tu video",
@@ -59,7 +59,7 @@ const T = {
       { q: "¿Y si no me encanta?", a: "Te devolvemos tu dinero, sin preguntas." },
       { q: "¿Es una suscripción?", a: "No. Un solo pago, un video, nada más que comprar." },
     ],
-    titles: ["Toda la familia", "Un pequeño deseo de Navidad", "¡Feliz Navidad, abuela!"],
+    titles: ["Para tu pareja", "Toda la familia", "Un pequeño deseo de Navidad", "¡Feliz Navidad, abuela!"],
   },
 };
 
@@ -77,7 +77,7 @@ export default function HomeContent({ locale }: { locale: Locale }) {
       <section className="space-y-3 text-center">
         <h1 className="font-heading text-[1.75rem] font-semibold leading-tight text-berry sm:text-4xl">{t.title}</h1>
 
-        <p className="text-lg font-bold leading-snug text-pine">{t.sub}</p>
+        <p className="text-base font-bold leading-snug text-pine sm:text-lg">{t.sub}</p>
 
         <HeroBeforeAfter ex={heroExample} locale={locale} />
 
