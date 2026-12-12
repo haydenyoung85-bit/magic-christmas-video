@@ -40,6 +40,7 @@ const T = {
     types: "JPG, PNG, HEIC or WebP. Up to 10 MB.",
     s2: "2. Who is it for?",
     name: "Name",
+    nameHelp: "Names for the movie (people or pets)",
     emailLabel: "Where should we send your video?",
     emailHelp: "No spam, ever. We only email your preview and video.",
     reassure: "Free preview · No payment yet · Takes 30 seconds",
@@ -93,6 +94,7 @@ const T = {
     types: "JPG, PNG, HEIC o WebP. Hasta 10 MB.",
     s2: "2. ¿Para quién es?",
     name: "Nombre",
+    nameHelp: "Nombres para la película (personas o mascotas)",
     emailLabel: "¿A qué correo enviamos tu video?",
     emailHelp: "Sin spam. Solo te enviamos tu vista previa y tu video.",
     reassure: "Vista previa gratis · Sin pago todavía · Toma 30 segundos",
@@ -599,6 +601,7 @@ export default function CreateForm({ locale }: { locale: Locale }) {
                   autoComplete="off"
                   onChange={(e) => setNames(names.map((x, j) => (j === i ? e.target.value : x)))}
                 />
+                {i === 0 && <p className="mt-1 text-lg">{t.nameHelp}</p>}
               </div>
             ))}
             {names.length < MAX_NAMES && (

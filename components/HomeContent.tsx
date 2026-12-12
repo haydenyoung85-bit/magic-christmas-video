@@ -14,7 +14,7 @@ const T = {
     alt: "Example Christmas video card made from a family photo",
     photoAlt: "Original family photo",
     from: ["From this", "photo →"],
-    sub: "For couples, families, and grandmas — pick a photo, type the names, see your free preview first.",
+    sub: "For couples, families, grandmas — and pets. Pick a photo, type the names, see your free preview first.",
     cta: "See My Free Preview",
     price: "Free preview first — pay only if you love it · $39.99 one time",
     movie: "Your own Christmas movie, ready tonight",
@@ -28,6 +28,7 @@ const T = {
     faqs: [
       { q: "How do I get my video?", a: "Delivered to your email in a few minutes, ready to share." },
       { q: "How long does it take?", a: "A few minutes after checkout." },
+      { q: "Can I use a photo of my dog or cat?", a: "Yes — pets make great Christmas movie stars. A clear photo of their face works best." },
       { q: "What photo works best?", a: "A clear photo of the people you want in the video. Faces visible works best." },
       { q: "Can I send it to my family?", a: "Yes — forward the email or share the video however you like." },
       { q: "Can I see it before I pay?", a: "Yes — we make a free preview from your photo first. You only pay if you love it." },
@@ -41,7 +42,7 @@ const T = {
     alt: "Ejemplo de tarjeta de Navidad en video hecha con una foto familiar",
     photoAlt: "Foto familiar original",
     from: ["De esta", "foto →"],
-    sub: "Para parejas, familias y abuelas — elige una foto, escribe los nombres y mira tu vista previa gratis primero.",
+    sub: "Para parejas, familias, abuelas — y mascotas. Elige una foto, escribe los nombres y ve tu vista previa gratis primero.",
     cta: "Ver mi vista previa gratis",
     price: "Primero tu vista previa gratis — paga solo si te encanta · $39.99 pago único",
     movie: "Tu propia película de Navidad, lista esta noche",
@@ -55,13 +56,14 @@ const T = {
     faqs: [
       { q: "¿Cómo recibo mi video?", a: "Llega a tu correo en unos minutos, listo para compartir." },
       { q: "¿Cuánto tiempo tarda?", a: "Unos minutos después de pagar." },
+      { q: "¿Puedo usar una foto de mi perro o gato?", a: "Sí — las mascotas son grandes estrellas de películas de Navidad. Una foto clara de su cara funciona mejor." },
       { q: "¿Qué foto funciona mejor?", a: "Una foto clara de las personas que quieres en el video. Mejor si se ven bien las caras." },
       { q: "¿Se lo puedo enviar a mi familia?", a: "¡Claro! Reenvía el correo o comparte el video como quieras." },
       { q: "¿Puedo verlo antes de pagar?", a: "Sí — primero hacemos una vista previa gratis con tu foto. Solo pagas si te encanta." },
       { q: "¿Y si no me encanta?", a: "Te devolvemos tu dinero, sin preguntas." },
       { q: "¿Es una suscripción?", a: "No. Un solo pago, un video, nada más que comprar." },
     ],
-    titles: ["Para tu pareja", "Toda la familia", "Un pequeño deseo de Navidad", "¡Feliz Navidad, abuela!"],
+    titles: ["Para tu pareja", "La película de Navidad de tu perro", "Toda la familia", "Un pequeño deseo de Navidad", "¡Feliz Navidad, abuela!"],
   },
 };
 
