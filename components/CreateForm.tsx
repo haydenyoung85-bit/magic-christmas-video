@@ -26,8 +26,7 @@ const T = {
     previewAlt: "Your free storybook Christmas preview",
     buy: "Love it? Get the full video — Christmas sale: $9.49",
     buyBundle: "Love it? Get both videos — $14.48",
-    bundle: "Add a second video for $4.99",
-    bundleNote: "Use a different photo and names after you pay. Total $14.48.",
+    bundle: "Add a second video for $4.99 (total $14.48)",
     trust: "Secure Stripe checkout · 100% satisfaction guarantee",
     photoOnly: "Just want the photo? $4.55",
     payNote: "Next you will pay on a safe Stripe page. Love it or your money back.",
@@ -79,8 +78,7 @@ const T = {
     previewAlt: "Tu vista previa gratis de Navidad",
     buy: "¿Te encanta? Obtén el video completo — Oferta de Navidad: $9.49",
     buyBundle: "¿Te encanta? Obtén los dos videos — $14.48",
-    bundle: "Agrega un segundo video por $4.99",
-    bundleNote: "Usa otra foto y otros nombres después de pagar. Total $14.48.",
+    bundle: "Agrega un segundo video por $4.99 (total $14.48)",
     trust: "Pago seguro con Stripe · Garantía de satisfacción del 100%",
     photoOnly: "¿Solo quieres la foto sin marca de agua? $4.55",
     payNote: "Después pagarás en una página segura de Stripe. Si no te encanta, te devolvemos tu dinero.",
@@ -421,12 +419,9 @@ export default function CreateForm({ locale }: { locale: Locale }) {
 
   const showForm = !cartoon || !!bonus;
   const bundleBox = (
-    <label className="flex cursor-pointer items-start gap-3 rounded-2xl border-2 border-dashed border-gold bg-paper p-3 text-left">
-      <input type="checkbox" checked={bundle} onChange={(e) => setBundle(e.target.checked)} className="mt-1 h-6 w-6 shrink-0 accent-[#165B33]" />
-      <span>
-        <span className="block text-xl font-bold text-pine">{t.bundle}</span>
-        <span className="block text-base">{t.bundleNote}</span>
-      </span>
+    <label className="flex min-h-[44px] cursor-pointer items-center justify-center gap-2 px-1 py-1 text-left text-base text-ink/80">
+      <input type="checkbox" checked={bundle} onChange={(e) => setBundle(e.target.checked)} className="h-5 w-5 shrink-0 accent-[#165B33]" />
+      <span>{t.bundle}</span>
     </label>
   );
 
@@ -500,7 +495,7 @@ export default function CreateForm({ locale }: { locale: Locale }) {
       {bonus && <p className="text-xl font-bold text-pine">{t.bonusIntro}</p>}
 
       {cartoon && !bonus && (
-        <section className="space-y-4">
+        <section className="space-y-3">
           <h2 className="text-center font-heading text-2xl font-semibold text-pine">{t.previewTitle}</h2>
           <div className="card text-center">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -610,10 +605,10 @@ export default function CreateForm({ locale }: { locale: Locale }) {
       {!bonus && showForm && makingPreview && <ChristmasLoader mode="preview" names={names} locale={locale} />}
 
       {!bonus && showForm && fallbackNote && (
-        <div className="space-y-3">
-          <div role="status" className="rounded-2xl border-2 border-pine bg-white p-4 text-xl">
+        <div className="space-y-2">
+          <p role="status" className="px-1 text-center text-lg text-ink/80">
             {fallbackNote}
-          </div>
+          </p>
           {bundleBox}
           <button type="button" onClick={() => void goToCheckout("video")} disabled={busy} className="btn btn-red !min-h-[80px] !text-2xl disabled:opacity-70">
             {busy ? t.oneMoment : bundle ? t.fallbackBuyBundle : t.fallbackBuy}
@@ -641,7 +636,7 @@ export default function CreateForm({ locale }: { locale: Locale }) {
           </button>
         </div>
       )}
-      {!bonus && showForm && <p className="text-center text-lg">{t.sale}</p>}
+      {!bonus && showForm && !fallbackNote && <p className="text-center text-lg">{t.sale}</p>}
     </form>
   );
 }
