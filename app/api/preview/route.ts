@@ -61,7 +61,7 @@ export async function POST(req: Request) {
     const cached = await getPreview(cachedId);
     if (cached) return NextResponse.json({ previewId: cached.previewId, previewUrl: cached.watermarkedUrl });
 
-    // 2. Cost guardrail: one free preview per email and per IP per day.
+    // 2. Cost guardrail: three free previews per email and per IP per day.
     if (!admin) {
       const limiters = getPreviewLimiters();
       if (limiters) {
@@ -69,7 +69,7 @@ export async function POST(req: Request) {
         const byEmail = await limiters.email.limit(normEmail);
         const byIp = byEmail.success ? await limiters.ip.limit(ip) : null;
         if (!byEmail.success || !byIp?.success) {
-          return fallback(es ? "Ya hiciste tu vista previa gratis hoy. Todavía puedes hacer tu video completo ahora." : "You have already made your free preview today. You can still make your full video now.", 429);
+          return fallback(es ? "Ya hiciste tus 3 vistas previas gratis hoy. Todavía puedes hacer tu video completo ahora." : "You have already made your 3 free previews today. You can still make your full video now.", 429);
         }
       }
     }

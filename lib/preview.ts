@@ -31,13 +31,13 @@ export async function savePreview(p: Preview): Promise<void> {
 
 let emailLimiter: Ratelimit | null = null;
 let ipLimiter: Ratelimit | null = null;
-/** One free preview per email and one per IP address per 24 hours. Null only in local dev without Redis. */
+/** Three free previews per email and three per IP address per 24 hours. Null only in local dev without Redis. */
 export function getPreviewLimiters(): { email: Ratelimit; ip: Ratelimit } | null {
   if (!hasRedisEnv()) {
     if (process.env.NODE_ENV === "production") throw new Error("Redis is required for preview limits in production");
     return null;
   }
-  emailLimiter ??= new Ratelimit({ redis: getRedis(), limiter: Ratelimit.fixedWindow(1, "24 h"), prefix: "mcv:pv:email" });
-  ipLimiter ??= new Ratelimit({ redis: getRedis(), limiter: Ratelimit.fixedWindow(1, "24 h"), prefix: "mcv:pv:ip" });
+  emailLimiter ??= new Ratelimit({ redis: getRedis(), limiter: Ratelimit.fixedWindow(3, "24 h"), prefix: "mcv:pv:email" });
+  ipLimiter ??= new Ratelimit({ redis: getRedis(), limiter: Ratelimit.fixedWindow(3, "24 h"), prefix: "mcv:pv:ip" });
   return { email: emailLimiter, ip: ipLimiter };
 }
