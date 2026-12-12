@@ -24,8 +24,8 @@ const T = {
     bonusSubmit: "Make My Second Video",
     previewTitle: "Here is your free preview!",
     previewAlt: "Your free storybook Christmas preview",
-    buy: "Love it? Get the full video — Christmas sale: $9.49",
-    buyBundle: "Love it? Get both videos — $14.48",
+    buy: "Get My Video — $9.49",
+    buyBundle: "Get Both Videos — $14.48",
     bundle: "Add a second video for $4.99 (total $14.48)",
     trust: "Secure Stripe checkout · 100% satisfaction guarantee",
     photoOnly: "Just want the photo? $4.55",
@@ -76,11 +76,11 @@ const T = {
     bonusSubmit: "Hacer mi segundo video",
     previewTitle: "¡Aquí está tu vista previa gratis!",
     previewAlt: "Tu vista previa gratis de Navidad",
-    buy: "¿Te encanta? Obtén el video completo — Oferta de Navidad: $9.49",
-    buyBundle: "¿Te encanta? Obtén los dos videos — $14.48",
+    buy: "Quiero mi video — $9.49",
+    buyBundle: "Quiero los dos videos — $14.48",
     bundle: "Agrega un segundo video por $4.99 (total $14.48)",
     trust: "Pago seguro con Stripe · Garantía de satisfacción del 100%",
-    photoOnly: "¿Solo quieres la foto sin marca de agua? $4.55",
+    photoOnly: "¿Solo quieres la foto? $4.55",
     payNote: "Después pagarás en una página segura de Stripe. Si no te encanta, te devolvemos tu dinero.",
     change: "Cambiar mi foto o los nombres",
     s1: "1. Tu foto",
@@ -169,6 +169,9 @@ export default function CreateForm({ locale }: { locale: Locale }) {
   const pulsedRef = useRef(false);
   const nameRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
+  // Sticky buy bar on the preview result: only shown once the inline Buy button scrolls out of view.
+  const buyBtnRef = useRef<HTMLButtonElement>(null);
+  const [buyOffscreen, setBuyOffscreen] = useState(false);
 
   useEffect(() => {
     // /create?admin=<secret> skips payment (the server checks the secret).
@@ -223,6 +226,18 @@ export default function CreateForm({ locale }: { locale: Locale }) {
       if (clear) clearTimeout(clear);
     };
   }, [waitingForPreview, photo]);
+
+  const resultShowing = !!cartoon && !bonus;
+  useEffect(() => {
+    const el = buyBtnRef.current;
+    if (!resultShowing || !el || typeof IntersectionObserver === "undefined") {
+      setBuyOffscreen(false);
+      return;
+    }
+    const io = new IntersectionObserver(([entry]) => setBuyOffscreen(!entry.isIntersecting), { threshold: 0 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [resultShowing]);
 
   function focusField(el: HTMLInputElement | null) {
     if (!el) return;
@@ -479,7 +494,7 @@ export default function CreateForm({ locale }: { locale: Locale }) {
   const pulseCls = pulse ? " mcv-pulse" : "";
 
   return (
-    <form onSubmit={submit} className={`space-y-5${showSticky ? " pb-32" : ""}`} noValidate>
+    <form onSubmit={submit} className={`${resultShowing ? "space-y-3 pb-[45vh]" : "space-y-5"}${showSticky ? " pb-32" : ""}`} noValidate>
       {!bonus && <FunnelTracker event="create_view" lang={locale} />}
       {!bonus && (
         <ExitReminder
@@ -491,13 +506,16 @@ export default function CreateForm({ locale }: { locale: Locale }) {
           }}
         />
       )}
-      <h1 className="font-heading text-3xl font-semibold text-berry">{bonus ? t.bonusTitle : t.title}</h1>
+      {resultShowing ? (
+        <h1 className="text-center font-heading text-[28px] font-semibold leading-tight text-pine sm:text-3xl">{t.previewTitle}</h1>
+      ) : (
+        <h1 className="font-heading text-3xl font-semibold text-berry">{bonus ? t.bonusTitle : t.title}</h1>
+      )}
       {bonus && <p className="text-xl font-bold text-pine">{t.bonusIntro}</p>}
 
       {cartoon && !bonus && (
         <section className="space-y-3">
-          <h2 className="text-center font-heading text-2xl font-semibold text-pine">{t.previewTitle}</h2>
-          <div className="card text-center">
+          <div className="rounded-2xl border-2 border-gold bg-paper p-1.5 text-center">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={cartoon.previewUrl}
@@ -509,22 +527,28 @@ export default function CreateForm({ locale }: { locale: Locale }) {
                 clearCartoon();
                 setFallbackNote(t.noShow);
               }}
-              className="mx-auto max-h-[60vh] w-auto select-none rounded-xl"
+              className="mx-auto max-h-[46vh] w-auto select-none rounded-xl object-contain"
               style={{ WebkitTouchCallout: "none" }}
             />
           </div>
-          {bundleBox}
-          <div className="space-y-2">
-            <button type="button" onClick={() => void goToCheckout("video")} disabled={busy} className="btn btn-red !min-h-[80px] !text-2xl disabled:opacity-70">
+          <div className="space-y-1.5">
+            <button
+              ref={buyBtnRef}
+              type="button"
+              data-testid="result-buy"
+              onClick={() => void goToCheckout("video")}
+              disabled={busy}
+              className="btn btn-red !min-h-[58px] whitespace-nowrap !px-3 !text-[26px] leading-tight disabled:opacity-70 sm:!text-2xl"
+            >
               {busy ? t.oneMoment : bundle ? t.buyBundle : t.buy}
             </button>
-            <p className="text-center text-base font-bold text-pine">🔒 {t.trust}</p>
-            <button type="button" onClick={() => void goToCheckout("photo")} disabled={busy} className="mx-auto block py-1 text-lg text-ink/80 underline decoration-dotted underline-offset-4 disabled:opacity-60">
+            <button type="button" onClick={() => void goToCheckout("photo")} disabled={busy} className="mx-auto block min-h-[40px] py-1 text-lg text-ink/80 underline decoration-dotted underline-offset-4 disabled:opacity-60">
               {t.photoOnly}
             </button>
+            <p className="text-center text-base font-bold text-pine">🔒 {t.trust}</p>
           </div>
-          <p className="text-center text-lg">{t.payNote}</p>
-          <button type="button" onClick={clearCartoon} className="btn btn-light">
+          {bundleBox}
+          <button type="button" onClick={clearCartoon} className="mx-auto block min-h-[48px] px-4 py-2 text-lg font-bold text-pine underline underline-offset-4">
             {t.change}
           </button>
         </section>
@@ -628,6 +652,23 @@ export default function CreateForm({ locale }: { locale: Locale }) {
             {t.skip}
           </button>
         </>
+      )}
+      {resultShowing && (
+        <div
+          data-testid="sticky-buy"
+          aria-hidden={!buyOffscreen}
+          className={`fixed inset-x-0 bottom-0 z-40 border-t-2 border-gold bg-paper/95 px-3 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] shadow-[0_-4px_12px_rgba(0,0,0,0.18)] backdrop-blur transition-transform duration-300 ${buyOffscreen ? "translate-y-0" : "pointer-events-none translate-y-full"}`}
+        >
+          <button
+            type="button"
+            tabIndex={buyOffscreen ? 0 : -1}
+            onClick={() => void goToCheckout("video")}
+            disabled={busy}
+            className="btn btn-red !min-h-[58px] whitespace-nowrap !px-3 !text-[26px] leading-tight disabled:opacity-70 sm:!text-2xl"
+          >
+            {busy ? t.oneMoment : bundle ? t.buyBundle : t.buy}
+          </button>
+        </div>
       )}
       {showSticky && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-gold bg-paper/95 px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-4px_12px_rgba(0,0,0,0.18)] backdrop-blur">
