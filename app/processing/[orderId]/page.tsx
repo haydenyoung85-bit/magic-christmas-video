@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import ChristmasLoader from "@/components/ChristmasLoader";
 import ShareButton from "@/components/ShareButton";
 import { pixelPurchaseOnce, pixelTrack } from "@/lib/pixel";
+import { PRICE } from "@/lib/locale";
 import type { Locale } from "@/lib/locale";
 
 type Status = "awaiting_payment" | "paid" | "processing" | "ready" | "failed" | "missing";
@@ -21,7 +22,7 @@ const T = {
     bonusBtn: "Create Your Second Video (Already Paid!)",
     upTitle: "Watch it come alive!",
     upText: "Turn this exact photo into an animated Christmas video with music and falling snow.",
-    upBtn: "Upgrade to the animated video for just $4.94 more",
+    upBtn: "Upgrade to the animated video for just $25.00 more",
     upDone: "Your animated video is on its way!",
     upSee: "See my video",
     trust: "Secure Stripe checkout · 100% satisfaction guarantee",
@@ -47,7 +48,7 @@ const T = {
     bonusBtn: "Crear mi segundo video (¡ya está pagado!)",
     upTitle: "¡Mira cómo cobra vida!",
     upText: "Convierte esta misma foto en un video animado de Navidad con música y nieve.",
-    upBtn: "Mejóralo al video animado por solo $4.94 más",
+    upBtn: "Mejóralo al video animado por solo $25.00 más",
     upDone: "¡Tu video animado ya viene en camino!",
     upSee: "Ver mi video",
     trust: "Pago seguro con Stripe · Garantía de satisfacción del 100%",
@@ -136,7 +137,7 @@ export default function Processing({ params }: { params: { orderId: string } }) 
         return;
       }
       if (String(data.url).startsWith("http")) {
-        pixelTrack("InitiateCheckout", { value: 4.94, currency: "USD", content_name: "Video upgrade", language: locale });
+        pixelTrack("InitiateCheckout", { value: PRICE.upgrade / 100, currency: "USD", content_name: "Video upgrade", language: locale });
       }
       setTimeout(() => {
         window.location.href = data.url;

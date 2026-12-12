@@ -9,11 +9,11 @@ export function localePath(locale: Locale, p: string): string {
   return p === "/" ? "/es" : `/es${p}`;
 }
 
-/** Prices in cents. The base video price is fixed at $9.49. */
+/** Prices in cents. Video $39.99, photo-only $14.99, +$19.99 second video (bundle $59.98), photo->video upgrade $25.00. */
 export const PRICE = {
-  video: 949,
-  bundleAddOn: 499,
-  photo: 455,
-  upgrade: 494,
+  video: 3999,
+  bundleAddOn: 1999,
+  photo: 1499,
+  upgrade: 2500,
 } as const;
 export const usd = (cents: number) => (cents / 100).toFixed(2);

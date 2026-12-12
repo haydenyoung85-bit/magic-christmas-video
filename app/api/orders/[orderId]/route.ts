@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { advanceOrder, bonusLink, getOrder } from "@/lib/orders";
+import { PRICE } from "@/lib/locale";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,7 +25,7 @@ export async function GET(_req: Request, { params }: { params: { orderId: string
       locale: order.locale ?? "en",
       product,
       paid,
-      amountCents: paid ? order.amountCents ?? 949 : 0,
+      amountCents: paid ? order.amountCents ?? PRICE.video : 0,
       ...(order.status === "ready" ? { downloadUrl: `/api/orders/${order.id}/download` } : {}),
       ...(paid ? { bonusUrl: await bonusLink(order) } : {}),
       ...(product === "photo" && order.status === "ready" ? { upgradeAvailable: !upgradedTo, upgradedTo } : {}),

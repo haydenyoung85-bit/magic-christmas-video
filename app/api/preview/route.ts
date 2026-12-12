@@ -120,7 +120,7 @@ export async function POST(req: Request) {
         addRandomSuffix: false,
       });
 
-      // Same greeting, no watermark: the $4.55 photo-only product. Random URL suffix, never sent to the browser.
+      // Same greeting, no watermark: the $14.99 photo-only product. Random URL suffix, never sent to the browser.
       let cleanGreetingUrl: string | undefined;
       try {
         const cgPath = path.join(dir, "clean-greeting.jpg");

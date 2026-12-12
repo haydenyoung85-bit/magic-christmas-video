@@ -13,7 +13,7 @@ export interface Preview {
   names: string[];
   createdAt: number;
   locale?: "en" | "es";
-  /** Greeting + cartoon with NO watermark (sold as the $4.55 photo). Never sent to the browser. */
+  /** Greeting + cartoon with NO watermark (sold as the $14.99 photo). Never sent to the browser. */
   cleanGreetingUrl?: string;
 }
 

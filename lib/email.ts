@@ -86,12 +86,12 @@ export async function sendPhotoReadyMail(o: { to: string; locale?: Locale; order
         ? h1("¡Tu foto de Navidad está lista!") + img + button(o.downloadUrl, "Descargar mi foto") +
             `<hr style="border:0;border-top:2px dashed #E0A526;margin:24px 0">` +
             p("¿Quieres verla cobrar vida? Tu foto se convierte en un video animado con música y nieve.") +
-            button(page, "Mejóralo al video animado por solo $4.94 más", "#1F6B3A") +
+            button(page, "Mejóralo al video animado por solo $25.00 más", "#1F6B3A") +
             p("¡Feliz Navidad!")
         : h1("Your Christmas photo is ready!") + img + button(o.downloadUrl, "Download My Photo") +
             `<hr style="border:0;border-top:2px dashed #E0A526;margin:24px 0">` +
             p("Want to see it come alive? Your photo becomes an animated video with music and falling snow.") +
-            button(page, "Upgrade to the animated video for just $4.94 more", "#1F6B3A") +
+            button(page, "Upgrade to the animated video for just $25.00 more", "#1F6B3A") +
             p("Merry Christmas!"),
     ),
   });
@@ -116,11 +116,11 @@ export async function scheduleAbandonedMail(o: { to: string; locale?: Locale; im
       (es
         ? h1("Tu video de Navidad te está esperando") +
           img +
-          p("Tu video de Navidad te está esperando — termínalo por $9.49 y llegará a tu correo en unos minutos.") +
+          p("Tu video de Navidad te está esperando — termínalo por $39.99 y llegará a tu correo en unos minutos.") +
           button(create, "Terminar mi video")
         : h1("Your Christmas video is waiting") +
           img +
-          p("Your Christmas video is waiting — finish it for $9.49 and it will be in your inbox in a few minutes.") +
+          p("Your Christmas video is waiting — finish it for $39.99 and it will be in your inbox in a few minutes.") +
           button(create, "Finish My Video")) + optOut,
     ),
   });

@@ -37,20 +37,20 @@ export interface Order {
   startedAt?: number;
   /** Language of the order: Spanish orders say "Feliz Navidad, {name}!". */
   locale?: Locale;
-  /** "photo" = clean unwatermarked cartoon photo only ($4.55). Default "video". */
+  /** "photo" = clean unwatermarked cartoon photo only ($14.99). Default "video". */
   product?: "video" | "photo";
   /** What Stripe charged, in cents (0 for a redeemed second video). */
   amountCents?: number;
   /** Clean (no watermark) greeting photo delivered for photo-only orders. */
   cleanPhotoUrl?: string;
-  /** Bought the "second video for $4.99" add-on. bonusToken unlocks it once. */
+  /** Bought the "second video for $19.99" add-on. bonusToken unlocks it once. */
   bundle?: boolean;
   bonusToken?: string;
   /** On the parent: the second video's order id once redeemed. */
   bonusOrderId?: string;
   /** On a second video: the order that paid for it. */
   bonusOf?: string;
-  /** On a $4.94 upgrade order: the photo-only order it animates. */
+  /** On a $25.00 upgrade order: the photo-only order it animates. */
   upgradeOf?: string;
   /** On a photo-only order: the upgrade order once paid. */
   upgradedTo?: string;

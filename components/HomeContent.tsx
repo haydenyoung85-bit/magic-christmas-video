@@ -16,12 +16,13 @@ const T = {
     from: ["From this", "photo →"],
     sub: "For couples, families, and grandmas — pick a photo, type the names, see your free preview first.",
     cta: "See My Free Preview",
-    price: "Free preview first — pay only if you love it · Christmas sale: $9.49 one time",
+    price: "Free preview first — pay only if you love it · $39.99 one time",
+    movie: "Your own Christmas movie, ready tonight",
     trust: "Delivered to your email in a few minutes · Secure checkout with Stripe · Your photo is only used to make your video",
     guarantee: "Love it or your money back.",
     see: "See what you get",
     how: "How it works",
-    steps: ["Choose a photo.", "Type the names.", "See your free preview first — pay $9.49 only if you love it.", "Receive your video by email in a few minutes."],
+    steps: ["Choose a photo.", "Type the names.", "See your free preview first — pay $39.99 only if you love it.", "Receive your video by email in a few minutes."],
     qa: "Questions and answers",
     sticky: "Create My Video",
     faqs: [
@@ -42,12 +43,13 @@ const T = {
     from: ["De esta", "foto →"],
     sub: "Para parejas, familias y abuelas — elige una foto, escribe los nombres y mira tu vista previa gratis primero.",
     cta: "Ver mi vista previa gratis",
-    price: "Primero tu vista previa gratis — paga solo si te encanta · Oferta de Navidad: $9.49 pago único",
+    price: "Primero tu vista previa gratis — paga solo si te encanta · $39.99 pago único",
+    movie: "Tu propia película de Navidad, lista esta noche",
     trust: "Llega a tu correo en unos minutos · Pago seguro con Stripe · Tu foto solo se usa para hacer tu video",
     guarantee: "Si no te encanta, te devolvemos tu dinero.",
     see: "Mira lo que recibes",
     how: "Cómo funciona",
-    steps: ["Elige una foto.", "Escribe los nombres.", "Mira tu vista previa gratis — paga $9.49 solo si te encanta.", "Recibe tu video por correo en unos minutos."],
+    steps: ["Elige una foto.", "Escribe los nombres.", "Mira tu vista previa gratis — paga $39.99 solo si te encanta.", "Recibe tu video por correo en unos minutos."],
     qa: "Preguntas frecuentes",
     sticky: "Crear mi video",
     faqs: [
@@ -86,6 +88,7 @@ export default function HomeContent({ locale }: { locale: Locale }) {
         </Link>
 
         <p className="text-base font-bold leading-snug text-pine sm:text-lg">{t.price}</p>
+        <p className="text-base font-bold leading-snug text-berry sm:text-lg">{t.movie}</p>
       </section>
 
       <section className="space-y-2 text-center">

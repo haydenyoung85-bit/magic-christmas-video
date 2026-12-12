@@ -6,7 +6,7 @@ import FunnelTracker, { trackFunnel } from "@/components/FunnelTracker";
 import ChristmasLoader from "@/components/ChristmasLoader";
 import ExitReminder from "@/components/ExitReminder";
 import { pixelTrack, pixelTrackCustom } from "@/lib/pixel";
-import type { Locale } from "@/lib/locale";
+import { PRICE, type Locale } from "@/lib/locale";
 
 const MAX_NAMES = 3;
 const MAX_MESSAGE = 120;
@@ -24,11 +24,11 @@ const T = {
     bonusSubmit: "Make My Second Video",
     previewTitle: "Here is your free preview!",
     previewAlt: "Your free storybook Christmas preview",
-    buy: "Get My Video — $9.49",
-    buyBundle: "Get Both Videos — $14.48",
-    bundle: "Add a second video for $4.99 (total $14.48)",
+    buy: "Get My Video — $39.99",
+    buyBundle: "Get Both Videos — $59.98",
+    bundle: "Add a second video for $19.99 (total $59.98)",
     trust: "Secure Stripe checkout · 100% satisfaction guarantee",
-    photoOnly: "Just want the photo? $4.55",
+    photoOnly: "Just want the photo? $14.99",
     payNote: "Next you will pay on a safe Stripe page. Love it or your money back.",
     change: "Change my photo or names",
     s1: "1. Your photo",
@@ -51,13 +51,14 @@ const T = {
     s3: "3. Where should we send it?",
     email: "Your email",
     oneMoment: "One moment...",
-    fallbackBuy: "Continue to checkout — Christmas sale: $9.49",
-    fallbackBuyBundle: "Continue to checkout — both videos $14.48",
+    fallbackBuy: "Continue to checkout — $39.99",
+    fallbackBuyBundle: "Continue to checkout — both videos $59.98",
     painting: "Painting...",
     seePreview: "See My Free Preview",
     freeFirst: "See your free preview first — pay only if you love it.",
     skip: "Skip preview and go straight to checkout",
-    sale: "Christmas sale: $9.49 one time.",
+    sale: "$39.99 one time",
+    movie: "Your own Christmas movie, ready tonight",
     errPhoto: "Please choose a photo first.",
     errName: "Please type at least one name.",
     errEmail: "Please check your email address. It should look like name@example.com.",
@@ -76,11 +77,11 @@ const T = {
     bonusSubmit: "Hacer mi segundo video",
     previewTitle: "¡Aquí está tu vista previa gratis!",
     previewAlt: "Tu vista previa gratis de Navidad",
-    buy: "Quiero mi video — $9.49",
-    buyBundle: "Quiero los dos videos — $14.48",
-    bundle: "Agrega un segundo video por $4.99 (total $14.48)",
+    buy: "Quiero mi video — $39.99",
+    buyBundle: "Quiero los dos videos — $59.98",
+    bundle: "Agrega un segundo video por $19.99 (total $59.98)",
     trust: "Pago seguro con Stripe · Garantía de satisfacción del 100%",
-    photoOnly: "¿Solo quieres la foto? $4.55",
+    photoOnly: "¿Solo quieres la foto? $14.99",
     payNote: "Después pagarás en una página segura de Stripe. Si no te encanta, te devolvemos tu dinero.",
     change: "Cambiar mi foto o los nombres",
     s1: "1. Tu foto",
@@ -103,13 +104,14 @@ const T = {
     s3: "3. ¿A dónde te lo enviamos?",
     email: "Tu correo electrónico",
     oneMoment: "Un momento...",
-    fallbackBuy: "Continuar al pago — Oferta de Navidad: $9.49",
-    fallbackBuyBundle: "Continuar al pago — los dos videos $14.48",
+    fallbackBuy: "Continuar al pago — $39.99",
+    fallbackBuyBundle: "Continuar al pago — los dos videos $59.98",
     painting: "Pintando...",
     seePreview: "Ver mi vista previa gratis",
     freeFirst: "Primero mira tu vista previa gratis — paga solo si te encanta.",
     skip: "Saltar la vista previa e ir directo al pago",
-    sale: "Oferta de Navidad: $9.49 pago único",
+    sale: "$39.99 pago único",
+    movie: "Tu propia película de Navidad, lista esta noche",
     errPhoto: "Primero elige una foto.",
     errName: "Escribe al menos un nombre.",
     errEmail: "Revisa tu correo electrónico. Debe verse así: nombre@ejemplo.com.",
@@ -366,7 +368,7 @@ export default function CreateForm({ locale }: { locale: Locale }) {
         setBusy(false);
         return;
       }
-      const value = typeof data.value === "number" ? data.value : product === "photo" ? 4.55 : bundle ? 14.48 : 9.49;
+      const value = typeof data.value === "number" ? data.value : product === "photo" ? PRICE.photo / 100 : (PRICE.video + (bundle ? PRICE.bundleAddOn : 0)) / 100;
       pixelTrack("InitiateCheckout", { value, currency: "USD", content_name: product === "photo" ? "Photo" : bundle ? "Video bundle" : "Video", language: locale });
       // Give the pixel a moment to send before leaving the page.
       setTimeout(() => {
@@ -677,7 +679,11 @@ export default function CreateForm({ locale }: { locale: Locale }) {
           </button>
         </div>
       )}
-      {!bonus && showForm && !fallbackNote && <p className="text-center text-lg">{t.sale}</p>}
+      {!bonus && showForm && !fallbackNote && (
+        <p className="text-center text-lg">
+          {t.sale} · {t.movie}
+        </p>
+      )}
     </form>
   );
 }

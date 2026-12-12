@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
-/** $4.94 upgrade: animate the photo-only order's exact cartoon into the full video ($9.49 total). */
+/** $25.00 upgrade: animate the photo-only order's exact cartoon into the full video ($39.99 total). */
 export async function POST(req: Request) {
   try {
     const limiter = getLimiter();

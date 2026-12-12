@@ -1,6 +1,6 @@
 # Magic Christmas Video
 
-A mobile-first web shop. A customer uploads a photo, types 1–3 names and an optional message, pays $14.99 once through Stripe, and gets a short vertical Christmas video (made by an image-to-video AI model) by download link and email.
+A mobile-first web shop. A customer uploads a photo, types 1–3 names and an optional message, pays $39.99 once through Stripe, and gets a short vertical Christmas video (made by an image-to-video AI model) by download link and email.
 
 Stack: Next.js 14 (App Router, TypeScript, Tailwind), Stripe Checkout, Vercel Blob, Upstash Redis, Replicate, Resend.
 
