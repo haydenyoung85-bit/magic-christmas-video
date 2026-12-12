@@ -2,6 +2,7 @@ import Link from "next/link";
 import ChristmasUrgency from "@/components/ChristmasUrgency";
 import ExampleCard from "@/components/ExampleCard";
 import StickyCreateButton from "@/components/StickyCreateButton";
+import FunnelTracker from "@/components/FunnelTracker";
 import { examples } from "@/lib/examples";
 
 const faqs = [
@@ -17,6 +18,7 @@ const faqs = [
 export default function Home() {
   return (
     <div className="space-y-6 pb-24 md:pb-0">
+      <FunnelTracker event="homepage_view" />
       <section className="space-y-4 text-center">
         <h1 className="font-heading text-4xl font-semibold leading-tight text-berry">
           Send The Grandkids A Video Christmas Card!

@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { getStripe } from "@/lib/clients";
-import { lockOnce, markPaidAndStart, unlock } from "@/lib/orders";
+import { getOrder, lockOnce, markPaidAndStart, unlock } from "@/lib/orders";
+import { logFunnelEvent } from "@/lib/funnel";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,7 +29,18 @@ export async function POST(req: Request) {
   try {
     const session = event.data.object as Stripe.Checkout.Session;
     const orderId = session.metadata?.orderId;
-    if (orderId && session.payment_status === "paid") await markPaidAndStart(orderId);
+    if (orderId && session.payment_status === "paid") {
+      await markPaidAndStart(orderId);
+      // Count each paid order once, even if Stripe sends a different event for the same order.
+      try {
+        if (await lockOnce(`funnel:paid:${orderId}`)) {
+          const paidOrder = await getOrder(orderId);
+          await logFunnelEvent("payment_completed", { email: paidOrder?.email ?? session.customer_details?.email ?? undefined, orderId });
+        }
+      } catch (e) {
+        console.error("[funnel] payment_completed log failed", e);
+      }
+    }
   } catch (e) {
     console.error("webhook processing failed", e);
     await unlock(`event:${event.id}`); // let Stripe retry

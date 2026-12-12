@@ -1,0 +1,186 @@
+import type { Metadata } from "next";
+import { cookies } from "next/headers";
+import { isAdmin } from "@/lib/admin";
+import {
+  FUNNEL_EVENTS,
+  FUNNEL_LABELS,
+  getFunnelDays,
+  getRecentFunnelEvents,
+  lastChicagoDates,
+  type FunnelEvent,
+} from "@/lib/funnel";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = {
+  title: "Funnel admin · Magic Christmas Video",
+  robots: { index: false, follow: false },
+};
+
+const fmtTime = (ts: number) =>
+  new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Chicago",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+  }).format(new Date(ts));
+
+const pct = (a: number, b: number) => (b > 0 ? `${Math.round((a / b) * 1000) / 10}%` : "—");
+
+function Login({ error }: { error: boolean }) {
+  return (
+    <div className="mx-auto max-w-sm space-y-4 text-base">
+      <h1 className="font-heading text-2xl font-semibold text-berry">Admin</h1>
+      {error && (
+        <p role="alert" className="rounded-xl border-2 border-berry bg-white p-3 font-bold text-berry-dark">
+          Wrong password.
+        </p>
+      )}
+      <form method="POST" action="/api/admin/auth" className="space-y-3">
+        <label htmlFor="password" className="block font-bold">
+          Password
+        </label>
+        <input id="password" name="password" type="password" autoComplete="current-password" required className="field !min-h-[48px] !text-base" />
+        <button type="submit" className="btn btn-green !min-h-[48px] !text-lg">
+          Sign in
+        </button>
+      </form>
+    </div>
+  );
+}
+
+export default async function AdminPage({ searchParams }: { searchParams?: { key?: string | string[]; error?: string } }) {
+  const key = typeof searchParams?.key === "string" ? searchParams.key : null;
+  const cookie = cookies().get("mcv_admin")?.value ?? null;
+  const authed = (key !== null && isAdmin(key)) || (cookie !== null && isAdmin(cookie));
+  if (!authed) return <Login error={searchParams?.error === "1"} />;
+
+  const dates = lastChicagoDates(7);
+  const [days, recent] = await Promise.all([getFunnelDays(dates), getRecentFunnelEvents(50)]);
+  const today = days[dates[0]];
+
+  const highlights: { label: string; event: FunnelEvent }[] = [
+    { label: "Previews requested today", event: "preview_requested" },
+    { label: "Checkouts started today", event: "checkout_started" },
+    { label: "Sales today", event: "payment_completed" },
+  ];
+
+  return (
+    <div className="relative left-1/2 w-screen max-w-[1100px] -translate-x-1/2 space-y-6 px-4 text-base">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-heading text-2xl font-semibold text-berry">Funnel dashboard</h1>
+          <p className="text-sm text-ink/70">
+            Today: {dates[0]} (Central time). Counts are events, not unique people.
+          </p>
+        </div>
+        <form method="POST" action="/api/admin/auth">
+          <input type="hidden" name="action" value="logout" />
+          <button type="submit" className="rounded-xl border-2 border-pine bg-white px-4 py-2 font-bold text-pine">
+            Sign out
+          </button>
+        </form>
+      </div>
+
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {highlights.map((h) => (
+          <div key={h.event} className="card !p-4 text-center">
+            <p className="font-bold text-pine">{h.label}</p>
+            <p className="font-heading text-4xl font-semibold text-berry">{today[h.event]}</p>
+          </div>
+        ))}
+      </section>
+
+      <section className="card !p-4 space-y-2">
+        <h2 className="font-heading text-xl font-semibold text-pine">Today&apos;s funnel</h2>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm sm:text-base">
+            <thead>
+              <tr className="border-b-2 border-gold">
+                <th className="py-2 pr-2">Step</th>
+                <th className="py-2 pr-2 text-right">Count</th>
+                <th className="py-2 pr-2 text-right">From previous step</th>
+                <th className="py-2 text-right">From homepage</th>
+              </tr>
+            </thead>
+            <tbody>
+              {FUNNEL_EVENTS.map((e, i) => {
+                const prev = i > 0 ? today[FUNNEL_EVENTS[i - 1]] : null;
+                return (
+                  <tr key={e} className="border-b border-gold/40">
+                    <td className="py-2 pr-2">
+                      {i + 1}. {FUNNEL_LABELS[e]}
+                    </td>
+                    <td className="py-2 pr-2 text-right font-bold">{today[e]}</td>
+                    <td className="py-2 pr-2 text-right">{prev === null ? "—" : pct(today[e], prev)}</td>
+                    <td className="py-2 text-right">{i === 0 ? "—" : pct(today[e], today.homepage_view)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="card !p-4 space-y-2">
+        <h2 className="font-heading text-xl font-semibold text-pine">Last 7 days</h2>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm sm:text-base">
+            <thead>
+              <tr className="border-b-2 border-gold">
+                <th className="py-2 pr-2">Date</th>
+                {FUNNEL_EVENTS.map((e) => (
+                  <th key={e} className="whitespace-nowrap px-2 py-2 text-right">
+                    {FUNNEL_LABELS[e]}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {dates.map((d) => (
+                <tr key={d} className="border-b border-gold/40">
+                  <td className="whitespace-nowrap py-2 pr-2 font-bold">{d}</td>
+                  {FUNNEL_EVENTS.map((e) => (
+                    <td key={e} className="px-2 py-2 text-right">
+                      {days[d][e]}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="card !p-4 space-y-2">
+        <h2 className="font-heading text-xl font-semibold text-pine">Recent events (latest {recent.length})</h2>
+        {recent.length === 0 ? (
+          <p>No events logged yet.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm sm:text-base">
+              <thead>
+                <tr className="border-b-2 border-gold">
+                  <th className="py-2 pr-2">Time (Central)</th>
+                  <th className="py-2 pr-2">Event</th>
+                  <th className="py-2">Email</th>
+                </tr>
+              </thead>
+              <tbody>
+                {recent.map((r, i) => (
+                  <tr key={`${r.ts}-${i}`} className="border-b border-gold/40">
+                    <td className="whitespace-nowrap py-1.5 pr-2">{fmtTime(r.ts)}</td>
+                    <td className="py-1.5 pr-2">{FUNNEL_LABELS[r.event] ?? r.event}</td>
+                    <td className="break-all py-1.5">{r.email ?? ""}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

@@ -5,6 +5,7 @@ import path from "node:path";
 import { NextResponse } from "next/server";
 import { put } from "@vercel/blob";
 import { isAdmin } from "@/lib/admin";
+import { logFunnelEvent } from "@/lib/funnel";
 import { getRedis } from "@/lib/clients";
 import { cacheKeyFor, getPreview, getPreviewLimiters, PREVIEW_TTL, savePreview } from "@/lib/preview";
 import { cleanText, MAX_NAME_LENGTH, MAX_NAMES } from "@/lib/prompt";
@@ -45,6 +46,7 @@ export async function POST(req: Request) {
   const normEmail = email.toLowerCase();
   const admin = isAdmin(form.get("admin"));
   const sample = admin && form.get("sample") === "1";
+  if (!admin) await logFunnelEvent("preview_requested", { email: normEmail });
 
   try {
     // 1. Cache: same email + names + photo returns the preview we already made (no limit, no cost).

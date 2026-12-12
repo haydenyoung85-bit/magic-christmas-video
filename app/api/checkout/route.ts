@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { put } from "@vercel/blob";
 import { isAdmin } from "@/lib/admin";
+import { logFunnelEvent } from "@/lib/funnel";
 import { getLimiter, getStripe } from "@/lib/clients";
 import { getPreview } from "@/lib/preview";
 import { markPaidAndStart, saveOrder, type Order } from "@/lib/orders";
@@ -108,6 +109,7 @@ export async function POST(req: Request) {
       cancel_url: `${base}/cancel`,
     });
     if (!session.url) throw new Error("No checkout URL");
+    await logFunnelEvent("checkout_started", { email, orderId: id });
     return NextResponse.json({ url: session.url });
   } catch (e) {
     console.error("checkout error", e);

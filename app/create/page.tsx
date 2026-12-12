@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { checkPhotoClient, isEmail } from "@/lib/validate";
+import FunnelTracker, { trackFunnel } from "@/components/FunnelTracker";
 
 const MAX_NAMES = 3;
 const MAX_MESSAGE = 120;
@@ -99,6 +100,7 @@ export default function CreatePage() {
     setError(null);
     setPhoto(f);
     clearCartoon();
+    trackFunnel("photo_uploaded");
   }
 
   function checkDetails(needPhoto: boolean): string[] | null {
@@ -206,6 +208,7 @@ export default function CreatePage() {
 
   return (
     <form onSubmit={submit} className="space-y-5" noValidate>
+      <FunnelTracker event="create_view" />
       <h1 className="font-heading text-3xl font-semibold text-berry">Make Your Video</h1>
 
       {cartoon && (
@@ -218,6 +221,7 @@ export default function CreatePage() {
               alt="Your free storybook Christmas preview"
               draggable={false}
               onContextMenu={(e) => e.preventDefault()}
+              onLoad={() => trackFunnel("preview_shown")}
               onError={() => {
                 clearCartoon();
                 setFallbackNote("We could not show your preview. You can still make your full video now.");
