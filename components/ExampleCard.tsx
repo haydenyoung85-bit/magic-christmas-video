@@ -55,6 +55,8 @@ export default function ExampleCard({ ex, locale = "en" }: { ex: Example; locale
             <img src={ex.poster ?? ex.photo} alt={"Video: " + ex.title} className="aspect-[9/16] w-full rounded-xl object-cover" />
           ) : (
             <div className="relative">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={ex.poster ?? ex.photo} alt="" aria-hidden className="absolute inset-0 h-full w-full rounded-xl object-cover" />
               <video
                 ref={ref}
                 src={ex.video}
@@ -63,9 +65,9 @@ export default function ExampleCard({ ex, locale = "en" }: { ex: Example; locale
                 muted
                 loop
                 playsInline
-                preload="metadata"
+                preload="auto"
                 onError={() => setBroken(true)}
-                className="aspect-[9/16] w-full rounded-xl bg-pine object-cover"
+                className="relative aspect-[9/16] w-full rounded-xl bg-transparent object-cover"
               />
               <button
                 type="button"

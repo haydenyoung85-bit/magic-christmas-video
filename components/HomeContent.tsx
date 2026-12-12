@@ -1,5 +1,6 @@
 import Link from "next/link";
 import ChristmasUrgency from "@/components/ChristmasUrgency";
+import HeroBeforeAfter from "@/components/HeroBeforeAfter";
 import ExampleCard from "@/components/ExampleCard";
 import StickyCreateButton from "@/components/StickyCreateButton";
 import FunnelTracker from "@/components/FunnelTracker";
@@ -13,6 +14,7 @@ const T = {
     alt: "Example Christmas video card made from a family photo",
     photoAlt: "Original family photo",
     from: ["From this", "photo →"],
+    sub: "🎄 Watch your photo turn into a Christmas card",
     cta: "See My Free Preview",
     price: "Free preview first — pay only if you love it · Christmas sale: $9.49 one time",
     trust: "Delivered to your email in a few minutes · Secure checkout with Stripe · Your photo is only used to make your video",
@@ -38,6 +40,7 @@ const T = {
     alt: "Ejemplo de tarjeta de Navidad en video hecha con una foto familiar",
     photoAlt: "Foto familiar original",
     from: ["De esta", "foto →"],
+    sub: "🎄 Mira cómo tu foto se vuelve una tarjeta de Navidad",
     cta: "Ver mi vista previa gratis",
     price: "Primero tu vista previa gratis — paga solo si te encanta · Oferta de Navidad: $9.49 pago único",
     trust: "Llega a tu correo en unos minutos · Pago seguro con Stripe · Tu foto solo se usa para hacer tu video",
@@ -74,30 +77,9 @@ export default function HomeContent({ locale }: { locale: Locale }) {
       <section className="space-y-3 text-center">
         <h1 className="font-heading text-[1.75rem] font-semibold leading-tight text-berry sm:text-4xl">{t.title}</h1>
 
-        <div className="relative mx-auto flex justify-center">
-          <div className="relative h-[300px] aspect-[9/16] overflow-hidden rounded-2xl border-4 border-pine/20 bg-black shadow-lg sm:h-[360px]">
-            <video
-              src={heroExample.video}
-              poster={heroExample.poster}
-              autoPlay
-              muted
-              loop
-              playsInline
-              preload="auto"
-              aria-label={t.alt}
-              className="h-full w-full object-cover"
-            />
-            <div className="pointer-events-none absolute bottom-2 left-2 flex items-center gap-1.5 rounded-xl border-2 border-white bg-white/95 p-1 shadow-md">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={heroExample.photo} alt={t.photoAlt} className="h-12 w-12 rounded-lg object-cover" />
-              <span className="pr-1.5 text-left text-xs font-extrabold leading-tight text-pine">
-                {t.from[0]}
-                <br />
-                {t.from[1]}
-              </span>
-            </div>
-          </div>
-        </div>
+        <p className="text-lg font-bold leading-snug text-pine">{t.sub}</p>
+
+        <HeroBeforeAfter ex={heroExample} locale={locale} />
 
         <Link id="hero-cta" href={create} className="btn btn-red !min-h-[66px] !text-2xl">
           {t.cta}
