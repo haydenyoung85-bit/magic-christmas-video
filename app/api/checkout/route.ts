@@ -7,6 +7,7 @@ import { getPreview } from "@/lib/preview";
 import { handlePaid, saveOrder, type Order } from "@/lib/orders";
 import { markEmailPaid } from "@/lib/abandon";
 import { siteUrl } from "@/lib/env";
+import { createCheckoutSession } from "@/lib/stripeCheckout";
 import { currencyFor, pricesFor, stripeLocale, toLocale, tr } from "@/lib/locale";
 import { cleanText, MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH, MAX_NAMES } from "@/lib/prompt";
 import { isEmail, MAX_PHOTO_BYTES, MIME_FOR, sniffImage } from "@/lib/validate";
@@ -118,7 +119,7 @@ export async function POST(req: Request) {
     const base = siteUrl(req);
     // No payment_method_types: Stripe shows the dynamic payment methods enabled in the Dashboard
     // (Apple Pay, Google Pay and Link appear automatically on phones).
-    const session = await getStripe().checkout.sessions.create({
+    const session = await createCheckoutSession({
       mode: "payment",
       branding_settings: { display_name: "Magic Christmas Video" },
       customer_email: email,
@@ -129,7 +130,7 @@ export async function POST(req: Request) {
       line_items,
       success_url: `${base}/processing/${id}?paid=1${langQ}`,
       cancel_url: `${base}${tr(LOC, "/cancel", "/cancel?lang=es", "/cancel?lang=pt-br")}`,
-    });
+    }, locale);
     if (!session.url) throw new Error("No checkout URL");
     await logFunnelEvent("checkout_started", { email, orderId: id, lang: locale });
     return NextResponse.json({ url: session.url, value: amountCents / 100 });

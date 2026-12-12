@@ -22,7 +22,11 @@ export async function POST(req: Request) {
     return new NextResponse("Invalid signature", { status: 400 });
   }
 
-  if (event.type !== "checkout.session.completed") return NextResponse.json({ received: true });
+  // Card payments arrive as completed+paid. Pix (async) arrives as completed+unpaid, then
+  // checkout.session.async_payment_succeeded once the bank confirms: both paths fulfill here (idempotent).
+  if (event.type !== "checkout.session.completed" && event.type !== "checkout.session.async_payment_succeeded") {
+    return NextResponse.json({ received: true });
+  }
 
   // Duplicate delivery of the same event: acknowledge and do nothing.
   if (!(await lockOnce(`event:${event.id}`))) return NextResponse.json({ received: true, duplicate: true });

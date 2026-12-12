@@ -3,6 +3,7 @@ import { getLimiter, getStripe } from "@/lib/clients";
 import { logFunnelEvent } from "@/lib/funnel";
 import { getOrder, saveOrder, type Order } from "@/lib/orders";
 import { siteUrl } from "@/lib/env";
+import { createCheckoutSession } from "@/lib/stripeCheckout";
 import { currencyFor, pricesFor, stripeLocale, toLocale, tr } from "@/lib/locale";
 
 export const runtime = "nodejs";
@@ -47,7 +48,7 @@ export async function POST(req: Request) {
     await saveOrder(order);
 
     const base = siteUrl(req);
-    const session = await getStripe().checkout.sessions.create({
+    const session = await createCheckoutSession({
       mode: "payment",
       branding_settings: { display_name: "Magic Christmas Video" },
       customer_email: photo.email,
@@ -67,7 +68,7 @@ export async function POST(req: Request) {
       ],
       success_url: `${base}/processing/${id}?paid=1${tr(LOC, "", "&lang=es", "&lang=pt-br")}`,
       cancel_url: `${base}/processing/${photo.id}${tr(LOC, "", "?lang=es", "?lang=pt-br")}`,
-    });
+    }, LOC);
     if (!session.url) throw new Error("No checkout URL");
     await logFunnelEvent("checkout_started", { email: photo.email, orderId: id, lang: photo.locale });
     return NextResponse.json({ url: session.url, value: PRICE.upgrade / 100 });
