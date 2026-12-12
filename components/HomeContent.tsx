@@ -4,7 +4,7 @@ import ExampleCard from "@/components/ExampleCard";
 import StickyCreateButton from "@/components/StickyCreateButton";
 import FunnelTracker from "@/components/FunnelTracker";
 import PixelEvent from "@/components/PixelEvent";
-import { examples } from "@/lib/examples";
+import { examples as examplesEn, examplesEs } from "@/lib/examples";
 import type { Locale } from "@/lib/locale";
 
 const T = {
@@ -62,6 +62,7 @@ const T = {
 
 export default function HomeContent({ locale }: { locale: Locale }) {
   const t = T[locale];
+  const examples = locale === "es" ? examplesEs : examplesEn;
   const heroExample = examples[0];
   const create = locale === "es" ? "/es/create" : "/create";
 

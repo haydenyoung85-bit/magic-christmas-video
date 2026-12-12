@@ -12,3 +12,10 @@ export const examples: Example[] = [
   { title: "A little Christmas wish", photo: "/examples/example-3-photo.jpg", video: "/examples/example-3.mp4", poster: "/examples/example-3-poster.jpg" },
   { title: "Merry Christmas, Grandma!", photo: "/examples/example-1-photo.jpg", video: "/examples/example-1.mp4", poster: "/examples/example-1-poster.jpg" },
 ];
+
+/** Spanish /es versions: same Pixar scenes with "Feliz Navidad, {name}!" burned in (titles are localized in HomeContent). */
+export const examplesEs: Example[] = [
+  { title: "Toda la familia", photo: "/examples/example-2-photo.jpg", video: "/examples/example-2-es.mp4", poster: "/examples/example-2-es-poster.jpg" },
+  { title: "Un pequeño deseo de Navidad", photo: "/examples/example-3-photo.jpg", video: "/examples/example-3-es.mp4", poster: "/examples/example-3-es-poster.jpg" },
+  { title: "¡Feliz Navidad, abuela!", photo: "/examples/example-1-photo.jpg", video: "/examples/example-1-es.mp4", poster: "/examples/example-1-es-poster.jpg" },
+];
