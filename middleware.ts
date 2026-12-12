@@ -1,14 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 /**
- * Explicit-choice language memory. The header toggle sets cookie mcv_lang=es|en on click.
- * Only when mcv_lang === "es" do we send "/" -> "/es" and "/create" -> "/es/create"
- * (query string preserved). Never based on Accept-Language / browser locale.
+ * Explicit-choice language memory. The header toggle sets cookie mcv_lang=en|es|pt-br on click.
+ * Only when mcv_lang is "es" or "pt-br" do we send "/" -> "/es" | "/pt-br" and "/create" -> ".../create"
+ * (query string, UTMs and fbclid preserved). Never based on Accept-Language / browser locale.
  */
 export function middleware(req: NextRequest) {
-  if (req.cookies.get("mcv_lang")?.value !== "es") return NextResponse.next();
+  const v = req.cookies.get("mcv_lang")?.value;
+  if (v !== "es" && v !== "pt-br") return NextResponse.next();
   const url = req.nextUrl.clone();
-  url.pathname = req.nextUrl.pathname === "/create" ? "/es/create" : "/es";
+  url.pathname = req.nextUrl.pathname === "/create" ? `/${v}/create` : `/${v}`;
   return NextResponse.redirect(url, 307);
 }
 

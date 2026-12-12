@@ -11,6 +11,8 @@ import {
   lastChicagoDates,
   type FunnelEvent,
 } from "@/lib/funnel";
+import { getRevenue } from "@/lib/revenue";
+import { money } from "@/lib/locale";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -60,7 +62,7 @@ export default async function AdminPage({ searchParams }: { searchParams?: { key
   if (!authed) return <Login error={searchParams?.error === "1"} />;
 
   const dates = lastChicagoDates(7);
-  const [days, recent, langToday] = await Promise.all([getFunnelDays(dates), getRecentFunnelEvents(50), getFunnelLangDay(dates[0])]);
+  const [days, recent, langToday, revenue] = await Promise.all([getFunnelDays(dates), getRecentFunnelEvents(50), getFunnelLangDay(dates[0]), getRevenue(dates[0])]);
   const today = days[dates[0]];
   const copySummary = [
     `Magic Christmas Video Funnel (${dates[0]}, Central Time)`,
@@ -71,7 +73,8 @@ export default async function AdminPage({ searchParams }: { searchParams?: { key
     `- Preview shown: ${today.preview_shown}`,
     `- Checkout started: ${today.checkout_started} (${pct(today.checkout_started, today.preview_requested)} of previews)`,
     `- Payment completed: ${today.payment_completed} (${pct(today.payment_completed, today.checkout_started)} of checkouts)`,
-    `- By language (EN / ES): previews ${langToday.en.preview_requested} / ${langToday.es.preview_requested}, checkouts ${langToday.en.checkout_started} / ${langToday.es.checkout_started}, sales ${langToday.en.payment_completed} / ${langToday.es.payment_completed}`,
+    `- Revenue today: ${money(revenue.today.usdCents, "usd")} USD (EN+ES) · ${money(revenue.today.brlCents, "brl")} BRL (PT-BR, kept separate)`,
+    `- By language (EN / ES / PT-BR): previews ${langToday.en.preview_requested} / ${langToday.es.preview_requested} / ${langToday["pt-br"].preview_requested}, checkouts ${langToday.en.checkout_started} / ${langToday.es.checkout_started} / ${langToday["pt-br"].checkout_started}, sales ${langToday.en.payment_completed} / ${langToday.es.payment_completed} / ${langToday["pt-br"].payment_completed}`,
   ].join("\n");
 
   const highlights: { label: string; event: FunnelEvent }[] = [
@@ -107,6 +110,19 @@ export default async function AdminPage({ searchParams }: { searchParams?: { key
             <p className="font-heading text-4xl font-semibold text-berry">{today[h.event]}</p>
           </div>
         ))}
+      </section>
+
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="card !p-4 text-center">
+          <p className="font-bold text-pine">Revenue today · USD (EN + ES)</p>
+          <p className="font-heading text-3xl font-semibold text-berry">{money(revenue.today.usdCents, "usd")}</p>
+          <p className="text-sm text-ink/70">All stored orders: {money(revenue.all.usdCents, "usd")} · {revenue.all.orders.en + revenue.all.orders.es} paid</p>
+        </div>
+        <div className="card !p-4 text-center">
+          <p className="font-bold text-pine">Revenue today · R$ BRL (PT-BR)</p>
+          <p className="font-heading text-3xl font-semibold text-berry">{money(revenue.today.brlCents, "brl")}</p>
+          <p className="text-sm text-ink/70">All stored orders: {money(revenue.all.brlCents, "brl")} · {revenue.all.orders["pt-br"]} paid · never added to USD</p>
+        </div>
       </section>
 
       <section className="card !p-4 space-y-2">
@@ -148,7 +164,8 @@ export default async function AdminPage({ searchParams }: { searchParams?: { key
               <tr className="border-b-2 border-gold">
                 <th className="py-2 pr-2">Step</th>
                 <th className="py-2 pr-2 text-right">English</th>
-                <th className="py-2 text-right">Español</th>
+                <th className="py-2 pr-2 text-right">Español</th>
+                <th className="py-2 text-right">PT-BR</th>
               </tr>
             </thead>
             <tbody>
@@ -156,7 +173,8 @@ export default async function AdminPage({ searchParams }: { searchParams?: { key
                 <tr key={e} className="border-b border-gold/40">
                   <td className="py-2 pr-2">{FUNNEL_LABELS[e]}</td>
                   <td className="py-2 pr-2 text-right font-bold">{langToday.en[e]}</td>
-                  <td className="py-2 text-right font-bold">{langToday.es[e]}</td>
+                  <td className="py-2 pr-2 text-right font-bold">{langToday.es[e]}</td>
+                  <td className="py-2 text-right font-bold">{langToday["pt-br"][e]}</td>
                 </tr>
               ))}
             </tbody>

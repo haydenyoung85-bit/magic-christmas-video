@@ -19,6 +19,7 @@ const MESSAGE_LEAD = 0.3;
 const MESSAGE_FADE_IN = 0.6;
 const DEFAULT_MESSAGE = "Merry Christmas! We love you";
 const DEFAULT_MESSAGE_ES = "¡Feliz Navidad! Te queremos";
+const DEFAULT_MESSAGE_PT = "Feliz Natal! Amamos você";
 
 export const FONT_DIR = path.join(process.cwd(), "assets", "fonts");
 export const FONT_FAMILY = "Mountains of Christmas";
@@ -32,7 +33,7 @@ export interface ComposeOptions {
   names: string[];
   message: string;
   /** "es" writes "Feliz Navidad, {names}!" instead of "Merry Christmas, {names}!". */
-  locale?: "en" | "es";
+  locale?: "en" | "es" | "pt-br";
   ffmpegPath?: string;
 }
 
@@ -54,9 +55,10 @@ export function joinNames(names: string[]): string {
   return `${list.slice(0, -1).join(", ")} & ${list[list.length - 1]}`;
 }
 
-export function greetingText(names: string[], locale: "en" | "es" = "en"): string {
+export function greetingText(names: string[], locale: "en" | "es" | "pt-br" = "en"): string {
   const who = joinNames(names);
   if (locale === "es") return who ? `Feliz Navidad, ${who}!` : "Feliz Navidad!";
+  if (locale === "pt-br") return who ? `Feliz Natal, ${who}!` : "Feliz Natal!";
   return who ? `Merry Christmas, ${who}!` : "Merry Christmas!";
 }
 
@@ -239,8 +241,8 @@ export async function composeGiftVideo(opts: ComposeOptions): Promise<void> {
   const total = clip + HOLD_SECONDS;
 
   const es = opts.locale === "es";
-  const greeting = layoutText(sanitizeOverlayText(greetingText(opts.names, opts.locale)) || (es ? "Feliz Navidad!" : "Merry Christmas!"), GREETING_TIERS);
-  const message = layoutText(sanitizeOverlayText(opts.message) || (es ? DEFAULT_MESSAGE_ES : DEFAULT_MESSAGE), MESSAGE_TIERS);
+  const greeting = layoutText(sanitizeOverlayText(greetingText(opts.names, opts.locale)) || (es ? "Feliz Navidad!" : opts.locale === "pt-br" ? "Feliz Natal!" : "Merry Christmas!"), GREETING_TIERS);
+  const message = layoutText(sanitizeOverlayText(opts.message) || (es ? DEFAULT_MESSAGE_ES : opts.locale === "pt-br" ? DEFAULT_MESSAGE_PT : DEFAULT_MESSAGE), MESSAGE_TIERS);
 
   const dir = await mkdtemp(path.join(os.tmpdir(), "mcv-compose-"));
   try {

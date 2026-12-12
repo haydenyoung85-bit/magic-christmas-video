@@ -34,8 +34,8 @@ export async function downscalePhoto(inputPath: string, outputPath: string, max 
   if (code !== 0) throw new Error(`ffmpeg downscale failed (${code}): ${stderr.trim().split("\n").slice(-4).join("\n")}`);
 }
 
-function buildPreviewAss(names: string[], locale: "en" | "es" = "en", watermark = true): string {
-  const greeting = layoutText(sanitizeOverlayText(greetingText(names, locale)) || (locale === "es" ? "Feliz Navidad!" : "Merry Christmas!"), GREETING_TIERS);
+function buildPreviewAss(names: string[], locale: "en" | "es" | "pt-br" = "en", watermark = true): string {
+  const greeting = layoutText(sanitizeOverlayText(greetingText(names, locale)) || (locale === "es" ? "Feliz Navidad!" : locale === "pt-br" ? "Feliz Natal!" : "Merry Christmas!"), GREETING_TIERS);
   const head = [
     "[Script Info]",
     "ScriptType: v4.00+",
@@ -74,7 +74,7 @@ function buildPreviewAss(names: string[], locale: "en" | "es" = "en", watermark 
 }
 
 /** Cartoon still -> 720x1280 JPEG with "Merry Christmas, {names}!" and a diagonal PREVIEW watermark. */
-export async function renderWatermarkedPreview(opts: { inputPath: string; outputPath: string; names: string[]; locale?: "en" | "es"; /** false = clean greeting photo (paid photo-only product). */ watermark?: boolean; ffmpegPath?: string }): Promise<void> {
+export async function renderWatermarkedPreview(opts: { inputPath: string; outputPath: string; names: string[]; locale?: "en" | "es" | "pt-br"; /** false = clean greeting photo (paid photo-only product). */ watermark?: boolean; ffmpegPath?: string }): Promise<void> {
   const bin = opts.ffmpegPath || defaultFfmpeg();
   const dir = await mkdtemp(path.join(os.tmpdir(), "mcv-preview-"));
   try {

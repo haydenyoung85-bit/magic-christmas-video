@@ -6,7 +6,7 @@ import StickyCreateButton from "@/components/StickyCreateButton";
 import FunnelTracker from "@/components/FunnelTracker";
 import PixelEvent from "@/components/PixelEvent";
 import { examples as examplesEn, examplesEs } from "@/lib/examples";
-import type { Locale } from "@/lib/locale";
+import { localePath, type Locale } from "@/lib/locale";
 
 const T = {
   en: {
@@ -63,13 +63,41 @@ const T = {
     ],
     titles: ["Para tu pareja", "La película de Navidad de tu perro", "Toda la familia", "Un pequeño deseo de Navidad", "¡Feliz Navidad, abuela!"],
   },
+  "pt-br": {
+    title: "Transforme sua foto no seu próprio filme de Natal",
+    alt: "Exemplo de cartão de Natal em vídeo feito com uma foto de família",
+    photoAlt: "Foto original da família",
+    from: ["Desta", "foto →"],
+    sub: "Para casais, famílias, avós — e pets. Escolha uma foto, escreva os nomes e veja a prévia grátis primeiro.",
+    cta: "Ver minha prévia grátis",
+    price: "Prévia grátis primeiro — pague só se amar · Pronto hoje à noite",
+    trust: "Chega no seu e-mail em poucos minutos · Pagamento seguro com Stripe · Sua foto só é usada para fazer o seu vídeo",
+    guarantee: "Amou ou seu dinheiro de volta.",
+    see: "Veja o que você recebe",
+    how: "Como funciona",
+    steps: ["Escolha uma foto.", "Escreva os nomes.", "Veja sua prévia grátis primeiro — pague R$ 99,90 só se amar.", "Receba seu vídeo por e-mail em poucos minutos."],
+    qa: "Perguntas frequentes",
+    sticky: "Criar meu vídeo",
+    faqs: [
+      { q: "Como eu recebo meu vídeo?", a: "Ele chega no seu e-mail em poucos minutos, pronto para compartilhar." },
+      { q: "Quanto tempo demora?", a: "Poucos minutos depois do pagamento." },
+      { q: "Posso usar uma foto do meu cachorro ou gato?", a: "Pode sim — pets são ótimas estrelas de filme de Natal. Uma foto nítida do rostinho deles funciona melhor." },
+      { q: "Qual foto funciona melhor?", a: "Uma foto nítida das pessoas que você quer no vídeo. Com os rostos bem visíveis fica melhor." },
+      { q: "Posso mandar para a minha família?", a: "Claro! Encaminhe o e-mail ou compartilhe o vídeo como quiser." },
+      { q: "Posso ver antes de pagar?", a: "Sim — primeiro fazemos uma prévia grátis com a sua foto. Você só paga se amar." },
+      { q: "E se eu não amar?", a: "Devolvemos seu dinheiro, sem perguntas." },
+      { q: "É uma assinatura?", a: "Não. Um pagamento, um vídeo, nada mais para comprar." },
+    ],
+    titles: ["Para o seu amor", "O filme de Natal do seu cachorro", "A família toda", "Um pequeno desejo de Natal", "Feliz Natal, vovó!"],
+  },
 };
 
 export default function HomeContent({ locale }: { locale: Locale }) {
   const t = T[locale];
+  // pt-br reuses the English example clips (greeting burned in) with Portuguese titles.
   const examples = locale === "es" ? examplesEs : examplesEn;
   const heroExample = examples[0];
-  const create = locale === "es" ? "/es/create" : "/create";
+  const create = localePath(locale, "/create");
 
   return (
     <div className="space-y-6 pb-24 md:pb-0">

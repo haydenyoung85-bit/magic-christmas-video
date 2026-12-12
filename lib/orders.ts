@@ -11,7 +11,7 @@ import { buildPrompt } from "./prompt";
 import { getVideoProvider } from "./video";
 import { requireEnv, siteUrl } from "./env";
 import { emailEnabled, sendPaidMail, sendPhotoReadyMail, sendVideoReadyMail } from "./email";
-import type { Locale } from "./locale";
+import { localePath, qLang, type Currency, type Locale } from "./locale";
 
 export const ORDER_TTL = 60 * 60 * 24 * 30; // 30 days
 const MAX_PROCESSING_MS = 30 * 60 * 1000;
@@ -41,6 +41,8 @@ export interface Order {
   product?: "video" | "photo";
   /** What Stripe charged, in cents (0 for a redeemed second video). */
   amountCents?: number;
+  /** "brl" for /pt-br orders (amountCents is then centavos). Missing = "usd". */
+  currency?: Currency;
   /** Clean (no watermark) greeting photo delivered for photo-only orders. */
   cleanPhotoUrl?: string;
   /** Bought the "second video for $19.99" add-on. bonusToken unlocks it once. */
@@ -83,14 +85,14 @@ export async function lockOnce(name: string, ttl = ORDER_TTL): Promise<boolean> 
 }
 export const unlock = (name: string) => getRedis().del(`mcv:lock:${name}`);
 
-const pageQuery = (o: Pick<Order, "locale">) => (o.locale === "es" ? "?lang=es" : "");
+const pageQuery = (o: Pick<Order, "locale">) => qLang(o.locale);
 
 /** Link to redeem the paid second video, or null when there is none left. */
 export async function bonusLink(order: Order, absolute = false): Promise<string | null> {
   if (!order.bundle || !order.bonusToken || order.bonusOrderId) return null;
   const active = await getRedis().get<string>(bonusKey(order.id));
   if (!active) return null;
-  const p = `${order.locale === "es" ? "/es/create" : "/create"}?bonus=${order.id}&token=${order.bonusToken}`;
+  const p = `${localePath(order.locale ?? "en", "/create")}?bonus=${order.id}&token=${order.bonusToken}`;
   return absolute ? `${siteUrl()}${p}` : p;
 }
 

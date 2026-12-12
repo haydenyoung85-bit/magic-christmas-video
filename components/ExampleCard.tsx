@@ -1,13 +1,14 @@
 "use client";
 
+import { tr, type Locale } from "@/lib/locale";
 import { useEffect, useRef, useState } from "react";
 import type { Example } from "@/lib/examples";
 
 // Only one demo plays with sound at a time: unmuting one tells the others to mute.
 const UNMUTE_EVENT = "example-unmuted";
 
-export default function ExampleCard({ ex, locale = "en" }: { ex: Example; locale?: "en" | "es" }) {
-  const es = locale === "es";
+export default function ExampleCard({ ex, locale = "en" }: { ex: Example; locale?: Locale }) {
+  const LOC = locale;
   const ref = useRef<HTMLVideoElement>(null);
   const [broken, setBroken] = useState(false);
   const [sound, setSound] = useState(false);
@@ -47,7 +48,7 @@ export default function ExampleCard({ ex, locale = "en" }: { ex: Example; locale
         <figure>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={ex.photo} alt={`Photo: ${ex.title}`} className="aspect-[9/16] w-full rounded-xl object-cover" />
-          <figcaption className="mt-1 text-center text-lg font-bold">{es ? "Tu foto" : "Your photo"}</figcaption>
+          <figcaption className="mt-1 text-center text-lg font-bold">{tr(LOC, "Your photo", "Tu foto", "Sua foto")}</figcaption>
         </figure>
         <figure>
           {broken ? (
@@ -75,11 +76,11 @@ export default function ExampleCard({ ex, locale = "en" }: { ex: Example; locale
                 aria-pressed={sound}
                 className="absolute inset-x-2 bottom-2 min-h-[48px] rounded-full bg-black/70 px-3 text-lg font-bold text-white shadow-lg active:bg-black/90"
               >
-                {es ? (sound ? "🔇 Silenciar" : "🔊 Sonido") : sound ? "🔇 Mute" : "🔊 Sound"}
+                {sound ? tr(LOC, "🔇 Mute", "🔇 Silenciar", "🔇 Sem som") : tr(LOC, "🔊 Sound", "🔊 Sonido", "🔊 Som")}
               </button>
             </div>
           )}
-          <figcaption className="mt-1 text-center text-lg font-bold">{es ? "Tu video" : "Your video"}</figcaption>
+          <figcaption className="mt-1 text-center text-lg font-bold">{tr(LOC, "Your video", "Tu video", "Seu vídeo")}</figcaption>
         </figure>
       </div>
     </div>

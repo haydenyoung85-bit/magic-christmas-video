@@ -2,20 +2,20 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import type { Locale } from "@/lib/locale";
+import { localeFromPath, toLocale, type Locale } from "@/lib/locale";
 
-/** Spanish when the path is under /es, or when ?lang=es is on the URL (processing pages). */
+/** Language from the path (/es, /pt-br), or from ?lang=es|pt-br on pages without a prefix (processing, cancel). */
 export function useLocale(): Locale {
   const pathname = usePathname() || "/";
-  const byPath: Locale = pathname === "/es" || pathname.startsWith("/es/") ? "es" : "en";
-  const [lang, setLang] = useState<Locale>(byPath);
+  const byPath = localeFromPath(pathname);
+  const [lang, setLang] = useState<Locale>(byPath ?? "en");
   useEffect(() => {
-    if (byPath === "es") return setLang("es");
+    if (byPath) return setLang(byPath);
     try {
-      setLang(new URLSearchParams(window.location.search).get("lang") === "es" ? "es" : "en");
+      setLang(toLocale(new URLSearchParams(window.location.search).get("lang")));
     } catch {
       setLang("en");
     }
   }, [pathname, byPath]);
-  return byPath === "es" ? "es" : lang;
+  return byPath ?? lang;
 }

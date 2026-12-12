@@ -77,7 +77,7 @@ export function pixelPurchaseOnce(orderId: string, valueCents: number, language:
     } catch {
       // storage blocked: still fire once for this page view
     }
-    pixelTrack("Purchase", { value: Number((valueCents / 100).toFixed(2)), currency: "USD", content_ids: [orderId], language });
+    pixelTrack("Purchase", { value: Number((valueCents / 100).toFixed(2)), currency: language === "pt-br" ? "BRL" : "USD", content_ids: [orderId], language });
   } catch {
     // ignore
   }

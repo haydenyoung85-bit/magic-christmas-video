@@ -1,15 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import type { Locale } from "@/lib/locale";
+import { tr, type Locale } from "@/lib/locale";
 
 /** One-tap share (iMessage, WhatsApp, Messenger...) with a copy-link fallback. */
 export default function ShareButton({ url, locale, kind }: { url: string; locale: Locale; kind: "video" | "photo" }) {
   const [copied, setCopied] = useState(false);
-  const es = locale === "es";
-  const text = es
-    ? kind === "video" ? "¡Mira nuestro video mágico de Navidad! 🎄" : "¡Mira nuestra foto mágica de Navidad! 🎄"
-    : kind === "video" ? "Look at our Magic Christmas Video! 🎄" : "Look at our Magic Christmas photo! 🎄";
+  const LOC = locale;
+  const text =
+    kind === "video"
+      ? tr(LOC, "Look at our Magic Christmas Video! 🎄", "¡Mira nuestro video mágico de Navidad! 🎄", "Olha nosso Vídeo Mágico de Natal! 🎄")
+      : tr(LOC, "Look at our Magic Christmas photo! 🎄", "¡Mira nuestra foto mágica de Navidad! 🎄", "Olha nossa Foto Mágica de Natal! 🎄");
 
   async function share() {
     const abs = new URL(url, window.location.origin).toString();
@@ -26,13 +27,13 @@ export default function ShareButton({ url, locale, kind }: { url: string; locale
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
     } catch {
-      window.prompt(es ? "Copia este enlace:" : "Copy this link:", abs);
+      window.prompt(tr(LOC, "Copy this link:", "Copia este enlace:", "Copie este link:"), abs);
     }
   }
 
   return (
     <button type="button" onClick={() => void share()} className="btn btn-green !min-h-[80px] !px-3 !text-xl">
-      {copied ? (es ? "¡Enlace copiado!" : "Link copied!") : es ? "📤 Compartir" : "📤 Share"}
+      {copied ? (tr(LOC, "Link copied!", "¡Enlace copiado!", "Link copiado!")) : tr(LOC, "📤 Share", "📤 Compartir", "📤 Compartilhar")}
     </button>
   );
 }

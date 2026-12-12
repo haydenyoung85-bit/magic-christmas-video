@@ -3,7 +3,7 @@ import { getLimiter, getStripe } from "@/lib/clients";
 import { logFunnelEvent } from "@/lib/funnel";
 import { getOrder, saveOrder, type Order } from "@/lib/orders";
 import { siteUrl } from "@/lib/env";
-import { PRICE } from "@/lib/locale";
+import { currencyFor, pricesFor, stripeLocale, toLocale, tr } from "@/lib/locale";
 
 export const runtime = "nodejs";
 
@@ -21,8 +21,10 @@ export async function POST(req: Request) {
     const body = (await req.json().catch(() => ({}))) as { orderId?: unknown };
     const photo = await getOrder(String(body.orderId ?? ""));
     if (!photo || photo.product !== "photo" || photo.status !== "ready") return fail("This upgrade is not available.", 404);
-    const es = photo.locale === "es";
-    if (photo.upgradedTo) return NextResponse.json({ url: `/processing/${photo.upgradedTo}${es ? "?lang=es" : ""}` });
+    const LOC = toLocale(photo.locale);
+    const PRICE = pricesFor(LOC);
+    const currency = currencyFor(LOC);
+    if (photo.upgradedTo) return NextResponse.json({ url: `/processing/${photo.upgradedTo}${tr(LOC, "", "?lang=es", "?lang=pt-br")}` });
 
     const id = crypto.randomUUID();
     const order: Order = {
@@ -38,6 +40,7 @@ export async function POST(req: Request) {
       locale: photo.locale,
       product: "video",
       amountCents: PRICE.upgrade,
+      currency,
       upgradeOf: photo.id,
       createdAt: Date.now(),
     };
@@ -49,20 +52,21 @@ export async function POST(req: Request) {
       branding_settings: { display_name: "Magic Christmas Video" },
       customer_email: photo.email,
       client_reference_id: id,
-      metadata: { orderId: id, product: "upgrade", upgradeOf: photo.id, locale: photo.locale ?? "en" },
-      ...(es ? { locale: "es" as const } : {}),
+      metadata: { orderId: id, product: "upgrade", upgradeOf: photo.id, locale: LOC, app: "magic-christmas-video", market: LOC, lang: LOC, currency },
+      payment_intent_data: { metadata: { orderId: id, product: "upgrade", app: "magic-christmas-video", market: LOC, lang: LOC, currency } },
+      ...(stripeLocale(LOC) ? { locale: stripeLocale(LOC) } : {}),
       line_items: [
         {
           quantity: 1,
           price_data: {
-            currency: "usd",
+            currency,
             unit_amount: PRICE.upgrade,
-            product_data: { name: es ? "Mejora a video animado de Navidad" : "Upgrade to Magic Christmas Video" },
+            product_data: { name: tr(LOC, "Upgrade to Magic Christmas Video", "Mejora a video animado de Navidad", "Upgrade para o Vídeo Mágico de Natal animado") },
           },
         },
       ],
-      success_url: `${base}/processing/${id}?paid=1${es ? "&lang=es" : ""}`,
-      cancel_url: `${base}/processing/${photo.id}${es ? "?lang=es" : ""}`,
+      success_url: `${base}/processing/${id}?paid=1${tr(LOC, "", "&lang=es", "&lang=pt-br")}`,
+      cancel_url: `${base}/processing/${photo.id}${tr(LOC, "", "?lang=es", "?lang=pt-br")}`,
     });
     if (!session.url) throw new Error("No checkout URL");
     await logFunnelEvent("checkout_started", { email: photo.email, orderId: id, lang: photo.locale });

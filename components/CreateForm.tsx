@@ -6,7 +6,7 @@ import FunnelTracker, { trackFunnel } from "@/components/FunnelTracker";
 import ChristmasLoader from "@/components/ChristmasLoader";
 import ExitReminder from "@/components/ExitReminder";
 import { pixelTrack, pixelTrackCustom } from "@/lib/pixel";
-import { PRICE, type Locale } from "@/lib/locale";
+import { currencyFor, pricesFor, qLang, type Locale } from "@/lib/locale";
 
 const MAX_NAMES = 3;
 const MAX_MESSAGE = 120;
@@ -122,6 +122,60 @@ const T = {
     noPreview: "No pudimos hacer tu vista previa ahora. Todavía puedes hacer tu video completo.",
     noShow: "No pudimos mostrar tu vista previa. Todavía puedes hacer tu video completo.",
   },
+  "pt-br": {
+    title: "Faça seu vídeo",
+    bonusTitle: "Faça seu segundo vídeo",
+    bonusIntro: "Seu segundo vídeo já está pago. Escolha outra foto e escreva nomes novos.",
+    bonusUsed: "Este segundo vídeo já foi feito.",
+    bonusSee: "Ver meu segundo vídeo",
+    bonusInvalid: "Este link do segundo vídeo não é válido. Use o botão do seu e-mail.",
+    bonusSubmit: "Fazer meu segundo vídeo",
+    previewTitle: "Aqui está sua prévia grátis!",
+    previewAlt: "Sua prévia grátis de Natal",
+    buy: "Quero meu vídeo — R$ 99,90",
+    buyBundle: "Quero os dois vídeos — R$ 149,80",
+    bundle: "Adicione um segundo vídeo por R$ 49,90 (total R$ 149,80)",
+    trust: "Pagamento seguro com Stripe · Garantia de satisfação de 100%",
+    photoOnly: "Só quer a foto? R$ 49,90",
+    payNote: "Em seguida você paga numa página segura da Stripe. Amou ou seu dinheiro de volta.",
+    change: "Trocar minha foto ou os nomes",
+    s1: "1. Sua foto",
+    chosen: "Foto escolhida:",
+    chosenAlt: "Sua foto escolhida",
+    choose: "Escolher uma foto",
+    chooseOther: "Escolher outra foto",
+    take: "Tirar uma foto agora",
+    types: "JPG, PNG, HEIC ou WebP. Até 10 MB.",
+    s2: "2. Para quem é?",
+    name: "Nome",
+    nameHelp: "Nomes para o filme (pessoas ou pets)",
+    emailLabel: "Para qual e-mail mandamos seu vídeo?",
+    emailHelp: "Nada de spam. Só mandamos sua prévia e seu vídeo.",
+    reassure: "Prévia grátis · Sem pagamento ainda · Leva 30 segundos",
+    addMsg: "Adicionar uma mensagem pessoal (opcional)",
+    addName: "Adicionar outro nome",
+    msg: "Uma mensagem curta (opcional)",
+    msgPh: "Feliz Natal! Amamos você.",
+    letters: (n: number) => `${n} de ${MAX_MESSAGE} letras`,
+    s3: "3. Para onde mandamos?",
+    email: "Seu e-mail",
+    oneMoment: "Um momento...",
+    fallbackBuy: "Continuar para o pagamento — R$ 99,90",
+    fallbackBuyBundle: "Continuar para o pagamento — os dois vídeos R$ 149,80",
+    painting: "Pintando...",
+    seePreview: "Ver minha prévia grátis",
+    freeFirst: "Veja sua prévia grátis primeiro — pague só se amar.",
+    skip: "Pular a prévia e ir direto para o pagamento",
+    sale: "R$ 99,90 pagamento único",
+    movie: "Seu próprio filme de Natal, pronto hoje à noite",
+    errPhoto: "Primeiro escolha uma foto.",
+    errName: "Escreva pelo menos um nome.",
+    errEmail: "Confira seu e-mail. Ele deve ficar assim: nome@exemplo.com.",
+    errGeneric: "Algo deu errado. Tente de novo.",
+    errNet: "Não conseguimos conectar. Confira sua internet e tente de novo.",
+    noPreview: "Não conseguimos fazer sua prévia agora. Ainda dá para fazer seu vídeo completo.",
+    noShow: "Não conseguimos mostrar sua prévia. Ainda dá para fazer seu vídeo completo.",
+  },
 };
 
 /** Shrink the photo on the phone before upload (max 1024 px, JPEG). Falls back to the original file. */
@@ -147,7 +201,8 @@ async function shrinkPhoto(file: File): Promise<Blob> {
 
 export default function CreateForm({ locale }: { locale: Locale }) {
   const t = T[locale];
-  const STORE_KEY = locale === "es" ? "mcv:lastPreview:es" : "mcv:lastPreview";
+  const STORE_KEY = locale === "en" ? "mcv:lastPreview" : `mcv:lastPreview:${locale}`;
+  const PRICE = pricesFor(locale);
   const cameraRef = useRef<HTMLInputElement>(null);
   const libraryRef = useRef<HTMLInputElement>(null);
   const [photo, setPhoto] = useState<File | null>(null);
@@ -371,7 +426,7 @@ export default function CreateForm({ locale }: { locale: Locale }) {
         return;
       }
       const value = typeof data.value === "number" ? data.value : product === "photo" ? PRICE.photo / 100 : (PRICE.video + (bundle ? PRICE.bundleAddOn : 0)) / 100;
-      pixelTrack("InitiateCheckout", { value, currency: "USD", content_name: product === "photo" ? "Photo" : bundle ? "Video bundle" : "Video", language: locale });
+      pixelTrack("InitiateCheckout", { value, currency: currencyFor(locale).toUpperCase(), content_name: product === "photo" ? "Photo" : bundle ? "Video bundle" : "Video", language: locale });
       // Give the pixel a moment to send before leaving the page.
       setTimeout(() => {
         window.location.href = data.url;
@@ -428,7 +483,7 @@ export default function CreateForm({ locale }: { locale: Locale }) {
       <div className="space-y-5 pt-4 text-center">
         <h1 className="font-heading text-3xl font-semibold text-berry">{bonus.state === "used" ? t.bonusUsed : t.bonusInvalid}</h1>
         {bonus.orderId && (
-          <a href={`/processing/${bonus.orderId}${locale === "es" ? "?lang=es" : ""}`} className="btn btn-green">
+          <a href={`/processing/${bonus.orderId}${qLang(locale)}`} className="btn btn-green">
             {t.bonusSee}
           </a>
         )}

@@ -11,7 +11,7 @@ const nunito = Nunito({ subsets: ["latin"], variable: "--font-nunito", display: 
 export const metadata: Metadata = {
   title: "Magic Christmas Video",
   description: "Turn any photo into a magical Christmas video.",
-  alternates: { languages: { en: "/", es: "/es" } },
+  alternates: { languages: { en: "/", es: "/es", "pt-BR": "/pt-br" } },
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 

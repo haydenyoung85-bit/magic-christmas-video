@@ -13,7 +13,7 @@ import { isEmail, MAX_PHOTO_BYTES, sniffImage } from "@/lib/validate";
 import { cartoonize } from "@/lib/video/replicate";
 import { downscalePhoto, renderWatermarkedPreview } from "@/lib/video/previewImage";
 import { scheduleAbandoned } from "@/lib/abandon";
-import { toLocale } from "@/lib/locale";
+import { toLocale, tr } from "@/lib/locale";
 
 export const runtime = "nodejs";
 export const maxDuration = 60; // cartoonize (~5-15 s) + watermark render (~1 s)
@@ -31,22 +31,22 @@ export async function POST(req: Request) {
   }
 
   const locale = toLocale(form.get("locale"));
-  const es = locale === "es";
+  const LOC = locale;
   const photo = form.get("photo");
-  if (!(photo instanceof File) || photo.size === 0) return fail(es ? "Primero elige una foto." : "Please choose a photo first.");
-  if (photo.size > MAX_PHOTO_BYTES) return fail(es ? "Esa foto es muy grande. Elige una de menos de 10 MB." : "That photo is too big. Please choose one smaller than 10 MB.");
+  if (!(photo instanceof File) || photo.size === 0) return fail(tr(LOC, "Please choose a photo first.", "Primero elige una foto.", "Primeiro escolha uma foto."));
+  if (photo.size > MAX_PHOTO_BYTES) return fail(tr(LOC, "That photo is too big. Please choose one smaller than 10 MB.", "Esa foto es muy grande. Elige una de menos de 10 MB.", "Essa foto é muito grande. Escolha uma com menos de 10 MB."));
   const bytes = new Uint8Array(await photo.arrayBuffer());
   const kind = sniffImage(bytes);
-  if (!kind) return fail(es ? "Ese archivo no es una foto que podamos usar. Elige una foto JPG, PNG, HEIC o WebP." : "That file is not a photo we can use. Please choose a JPG, PNG, HEIC or WebP picture.");
+  if (!kind) return fail(tr(LOC, "That file is not a photo we can use. Please choose a JPG, PNG, HEIC or WebP picture.", "Ese archivo no es una foto que podamos usar. Elige una foto JPG, PNG, HEIC o WebP.", "Esse arquivo não é uma foto que possamos usar. Escolha uma foto JPG, PNG, HEIC ou WebP."));
 
   const names = form
     .getAll("names")
     .map((n) => cleanText(String(n)).slice(0, MAX_NAME_LENGTH))
     .filter(Boolean)
     .slice(0, MAX_NAMES);
-  if (names.length === 0) return fail(es ? "Escribe al menos un nombre." : "Please type at least one name.");
+  if (names.length === 0) return fail(tr(LOC, "Please type at least one name.", "Escribe al menos un nombre.", "Escreva pelo menos um nome."));
   const email = String(form.get("email") ?? "").trim();
-  if (!isEmail(email)) return fail(es ? "Revisa tu correo electrónico. Debe verse así: nombre@ejemplo.com." : "Please check your email address. It should look like name@example.com.");
+  if (!isEmail(email)) return fail(tr(LOC, "Please check your email address. It should look like name@example.com.", "Revisa tu correo electrónico. Debe verse así: nombre@ejemplo.com.", "Confira seu e-mail. Ele deve ficar assim: nome@exemplo.com."));
   const normEmail = email.toLowerCase();
   const admin = isAdmin(form.get("admin"));
   const sample = admin && form.get("sample") === "1";
@@ -55,7 +55,7 @@ export async function POST(req: Request) {
   try {
     // 1. Cache: same email + names + photo returns the preview we already made (no limit, no cost).
     const photoHash = createHash("sha256").update(bytes).digest("hex");
-    const cacheHash = createHash("sha256").update(`${normEmail}|${names.join("|").toLowerCase()}|${photoHash}${es ? "|es" : ""}`).digest("hex");
+    const cacheHash = createHash("sha256").update(`${normEmail}|${names.join("|").toLowerCase()}|${photoHash}${tr(LOC, "", "|es", "|pt-br")}`).digest("hex");
     const redis = getRedis();
     const cachedId = await redis.get<string>(cacheKeyFor(cacheHash));
     const cached = await getPreview(cachedId);
@@ -69,7 +69,7 @@ export async function POST(req: Request) {
         const byEmail = await limiters.email.limit(normEmail);
         const byIp = byEmail.success ? await limiters.ip.limit(ip) : null;
         if (!byEmail.success || !byIp?.success) {
-          return fallback(es ? "Ya hiciste tus 3 vistas previas gratis hoy. Todavía puedes hacer tu video completo ahora." : "You have already made your 3 free previews today. You can still make your full video now.", 429);
+          return fallback(tr(LOC, "You have already made your 3 free previews today. You can still make your full video now.", "Ya hiciste tus 3 vistas previas gratis hoy. Todavía puedes hacer tu video completo ahora.", "Você já fez suas 3 prévias grátis hoje. Ainda dá para fazer seu vídeo completo agora."), 429);
         }
       }
     }
@@ -150,6 +150,6 @@ export async function POST(req: Request) {
     }
   } catch (e) {
     console.error("preview error", e);
-    return fallback(es ? "No pudimos hacer tu vista previa ahora. Todavía puedes hacer tu video completo." : "We could not make your preview right now. You can still make your full video now.", 500);
+    return fallback(tr(LOC, "We could not make your preview right now. You can still make your full video now.", "No pudimos hacer tu vista previa ahora. Todavía puedes hacer tu video completo.", "Não conseguimos fazer sua prévia agora. Ainda dá para fazer seu vídeo completo."), 500);
   }
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Locale } from "@/lib/locale";
+import { tr, type Locale } from "@/lib/locale";
 
 const KEY = "mcv:exitReminderShown";
 
@@ -63,20 +63,20 @@ export default function ExitReminder({ locale, disabled, onPreview }: { locale: 
   }, [disabled]);
 
   if (!open) return null;
-  const es = locale === "es";
+  const LOC = locale;
   return (
-    <div className="fixed inset-x-0 bottom-0 z-50 px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]" role="dialog" aria-live="polite" aria-label={es ? "Recordatorio" : "Reminder"}>
+    <div className="fixed inset-x-0 bottom-0 z-50 px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]" role="dialog" aria-live="polite" aria-label={tr(LOC, "Reminder", "Recordatorio", "Lembrete")}>
       <div className="mx-auto max-w-md rounded-3xl border-2 border-gold bg-paper p-4 text-center shadow-[0_-4px_20px_rgba(0,0,0,0.18)]">
         <p className="text-3xl" aria-hidden>🎄</p>
         <p className="font-heading text-xl font-semibold text-pine">
-          {es ? "Tu vista previa gratis toma 30 segundos — mírala antes de decidir." : "Your free preview takes 30 seconds — see it before you decide."}
+          {tr(LOC, "Your free preview takes 30 seconds — see it before you decide.", "Tu vista previa gratis toma 30 segundos — mírala antes de decidir.", "Sua prévia grátis leva 30 segundos — veja antes de decidir.")}
         </p>
         <div className="mt-3 grid grid-cols-2 gap-2">
           <button type="button" onClick={() => { setOpen(false); onPreview(); }} className="btn btn-red !min-h-[52px] !text-lg">
-            {es ? "Ver mi vista previa" : "See my preview"}
+            {tr(LOC, "See my preview", "Ver mi vista previa", "Ver minha prévia")}
           </button>
           <button type="button" onClick={() => setOpen(false)} className="btn btn-light !min-h-[52px] !text-lg">
-            {es ? "Ahora no" : "Not now"}
+            {tr(LOC, "Not now", "Ahora no", "Agora não")}
           </button>
         </div>
       </div>

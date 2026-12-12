@@ -1,9 +1,10 @@
 "use client";
 
+import { tr } from "@/lib/locale";
 import { useEffect, useMemo, useState } from "react";
 
 type Mode = "preview" | "video" | "photo";
-type Locale = "en" | "es";
+type Locale = "en" | "es" | "pt-br";
 
 const EXPECTED_MS: Record<Mode, number> = { preview: 15000, video: 55000, photo: 10000 };
 const STAGE_MS: Record<Mode, number> = { preview: 3000, video: 8000, photo: 2500 };
@@ -12,7 +13,7 @@ const REASSURE_MS = 4500;
 const ICONS = ["⭐", "🎄", "🔔", "✨", "🎁", "⭐"];
 
 function formatNames(input?: string | string[] | null, locale: Locale = "en"): string {
-  const and = locale === "es" ? "y" : "and";
+  const and = locale === "es" ? "y" : locale === "pt-br" ? "e" : "and";
   const list = (Array.isArray(input) ? input : (input ?? "").split(/\s*\|\s*|,|\s+&\s+/))
     .map((n) => n.trim())
     .filter(Boolean);
@@ -51,7 +52,9 @@ const CSS = `
 `;
 
 export default function ChristmasLoader({ mode, names, locale = "en" }: { mode: Mode; names?: string | string[] | null; locale?: Locale }) {
-  const es = locale === "es";
+  const LOC = locale;
+  const es = LOC === "es";
+  const pt = LOC === "pt-br";
   const [elapsed, setElapsed] = useState(0);
   const [caught, setCaught] = useState(0);
   const [popped, setPopped] = useState<Record<number, number>>({});
@@ -77,7 +80,15 @@ export default function ChristmasLoader({ mode, names, locale = "en" }: { mode: 
 
   const stages = useMemo(
     () =>
-      es
+      pt
+        ? [
+            "Encontrando sua foto…",
+            "Pintando seu desenho…",
+            "Colocando a neve…",
+            name ? `Escrevendo Feliz Natal, ${name}…` : "Escrevendo Feliz Natal…",
+            "Quase pronto…",
+          ]
+        : es
         ? [
             "Buscando tu foto…",
             "Pintando tu caricatura…",
@@ -92,14 +103,20 @@ export default function ChristmasLoader({ mode, names, locale = "en" }: { mode: 
             name ? `Writing Merry Christmas, ${name}…` : "Writing Merry Christmas…",
             "Almost there…",
           ],
-    [name, es],
+    [name, es, pt],
   );
   const stageMs = STAGE_MS[mode];
   const stageIndex = Math.floor(elapsed / stageMs);
   const overtime = stageIndex >= stages.length || elapsed > expected * 1.15;
   const stage = overtime ? stages[stageIndex % stages.length] : stages[stageIndex];
 
-  const reassurances = es
+  const reassurances = pt
+    ? mode === "preview"
+      ? ["Normalmente leva menos de um minuto", "Sua prévia é grátis — você só paga se amar"]
+      : mode === "photo"
+        ? ["Só mais alguns segundos", "Também vamos mandar sua foto por e-mail"]
+        : ["Normalmente leva menos de um minuto", "Também vamos mandar seu vídeo por e-mail assim que ficar pronto"]
+    : es
     ? mode === "preview"
       ? ["Normalmente toma menos de un minuto", "Tu vista previa es gratis — solo pagas si te encanta"]
       : mode === "photo"
@@ -159,7 +176,9 @@ export default function ChristmasLoader({ mode, names, locale = "en" }: { mode: 
 
       <div className="mcv-content">
         <h2 className="font-heading text-2xl font-semibold text-berry">
-          {es
+          {pt
+            ? mode === "preview" ? "Fazendo sua prévia grátis" : mode === "photo" ? "Preparando sua foto de Natal" : "Fazendo seu vídeo de Natal"
+            : es
             ? mode === "preview" ? "Haciendo tu vista previa gratis" : mode === "photo" ? "Preparando tu foto de Navidad" : "Haciendo tu video de Navidad"
             : mode === "preview" ? "Making your free preview" : mode === "photo" ? "Getting your Christmas photo ready" : "Making your Christmas video"}
         </h2>
@@ -169,7 +188,7 @@ export default function ChristmasLoader({ mode, names, locale = "en" }: { mode: 
             <button
               key={i}
               type="button"
-              aria-label={es ? "Atrapa una estrella" : "Catch a star"}
+              aria-label={tr(LOC, "Catch a star", "Atrapa una estrella", "Pegue uma estrela")}
               className={`mcv-drifter${popped[i] ? " pop" : ""}`}
               style={{ top: d.top, animationDuration: d.dur, animationDelay: d.delay }}
               onClick={() => tap(i)}
@@ -188,7 +207,9 @@ export default function ChristmasLoader({ mode, names, locale = "en" }: { mode: 
         </div>
 
         <p className="text-lg font-bold text-pine">
-          {es
+          {pt
+            ? caught === 0 ? "Toque nas estrelas enquanto espera!" : `Você pegou ${caught} estrela${caught === 1 ? "" : "s"}!`
+            : es
             ? caught === 0 ? "¡Toca las estrellas mientras esperas!" : `¡Atrapaste ${caught} estrella${caught === 1 ? "" : "s"}!`
             : caught === 0 ? "Tap the falling stars while you wait!" : `You caught ${caught} star${caught === 1 ? "" : "s"}!`}
         </p>
@@ -202,7 +223,7 @@ export default function ChristmasLoader({ mode, names, locale = "en" }: { mode: 
         </div>
         <p className="mt-1 text-base font-bold text-ink">{Math.round(progress)}%</p>
 
-        {overtime && <p className="mt-2 text-lg font-bold text-berry">{es ? "Seguimos trabajando — el buen arte toma un momento" : "Still working — great art takes a moment"}</p>}
+        {overtime && <p className="mt-2 text-lg font-bold text-berry">{tr(LOC, "Still working — great art takes a moment", "Seguimos trabajando — el buen arte toma un momento", "Ainda trabalhando — arte boa leva um tempinho")}</p>}
 
         <p key={reassurance} className="mcv-stage mt-2 text-lg">{reassurance}</p>
       </div>

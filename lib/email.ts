@@ -1,6 +1,6 @@
 import { getResend } from "./clients";
 import { requireEnv, siteUrl } from "./env";
-import type { Locale } from "./locale";
+import { localePath, moneyFor, pricesFor, qLang, tr, type Locale } from "./locale";
 
 // All customer emails. Big text and big buttons (many buyers are grandparents on phones).
 
@@ -31,97 +31,120 @@ async function send(opts: { to: string; subject: string; html: string; headers?:
 export const emailEnabled = () => !!process.env.RESEND_API_KEY;
 
 export async function sendPaidMail(o: { to: string; locale?: Locale; orderId: string; upgrade?: boolean }): Promise<void> {
-  const es = o.locale === "es";
-  const link = `${siteUrl()}/processing/${o.orderId}${es ? "?lang=es" : ""}`;
+  const L = o.locale;
+  const link = `${siteUrl()}/processing/${o.orderId}${qLang(L)}`;
   await send({
     to: o.to,
-    subject: es ? "¡Recibimos tu pedido! Estamos haciendo tu video 🎁" : "We got your order! Your video is being made 🎁",
+    subject: tr(L, "We got your order! Your video is being made 🎁", "¡Recibimos tu pedido! Estamos haciendo tu video 🎁", "Recebemos seu pedido! Seu vídeo está sendo feito 🎁"),
     html: shell(
-      es
-        ? h1("¡Gracias! Estamos haciendo tu video.") +
-            p("Normalmente toma de 2 a 5 minutos. Te enviaremos otro correo en cuanto esté listo. También puedes ver cómo va aquí:") +
-            button(link, "Ver la página de mi video", "#1F6B3A") +
-            p("¡Feliz Navidad!")
-        : h1("Thank you! We are making your video.") +
-            p("It usually takes 2 to 5 minutes. We will email you again the moment it is ready. You can also watch its progress here:") +
-            button(link, "See My Video Page", "#1F6B3A") +
-            p("Merry Christmas!"),
+      tr(
+        L,
+        h1("Thank you! We are making your video.") +
+          p("It usually takes 2 to 5 minutes. We will email you again the moment it is ready. You can also watch its progress here:") +
+          button(link, "See My Video Page", "#1F6B3A") +
+          p("Merry Christmas!"),
+        h1("¡Gracias! Estamos haciendo tu video.") +
+          p("Normalmente toma de 2 a 5 minutos. Te enviaremos otro correo en cuanto esté listo. También puedes ver cómo va aquí:") +
+          button(link, "Ver la página de mi video", "#1F6B3A") +
+          p("¡Feliz Navidad!"),
+        h1("Obrigado! Estamos fazendo seu vídeo.") +
+          p("Normalmente leva de 2 a 5 minutos. Vamos te mandar outro e-mail assim que ficar pronto. Você também pode acompanhar aqui:") +
+          button(link, "Ver a página do meu vídeo", "#1F6B3A") +
+          p("Feliz Natal!"),
+      ),
     ),
   });
 }
 
 export async function sendVideoReadyMail(o: { to: string; locale?: Locale; downloadUrl: string; bonusUrl?: string | null }): Promise<void> {
-  const es = o.locale === "es";
+  const L = o.locale;
+  const hr = `<hr style="border:0;border-top:2px dashed #E0A526;margin:24px 0">`;
   const bonus = o.bonusUrl
-    ? es
-      ? `<hr style="border:0;border-top:2px dashed #E0A526;margin:24px 0">` +
-        p("También pagaste por un segundo video. Usa otra foto y otros nombres:") +
-        button(o.bonusUrl, "Crear mi segundo video (¡ya está pagado!)", "#1F6B3A")
-      : `<hr style="border:0;border-top:2px dashed #E0A526;margin:24px 0">` +
-        p("You also have a second video included. Use a different photo and names:") +
-        button(o.bonusUrl, "Create Your Second Video (Already Paid!)", "#1F6B3A")
+    ? hr +
+      tr(
+        L,
+        p("You also have a second video included. Use a different photo and names:") + button(o.bonusUrl, "Create Your Second Video (Already Paid!)", "#1F6B3A"),
+        p("También pagaste por un segundo video. Usa otra foto y otros nombres:") + button(o.bonusUrl, "Crear mi segundo video (¡ya está pagado!)", "#1F6B3A"),
+        p("Você também tem um segundo vídeo incluído. Use outra foto e outros nomes:") + button(o.bonusUrl, "Criar meu segundo vídeo (já está pago!)", "#1F6B3A"),
+      )
     : "";
   await send({
     to: o.to,
-    subject: es ? "Tu video de Navidad está listo 🎄" : "Your Christmas video is ready 🎄",
+    subject: tr(L, "Your Christmas video is ready 🎄", "Tu video de Navidad está listo 🎄", "Seu vídeo de Natal está pronto 🎄"),
     html: shell(
-      (es
-        ? h1("¡Tu video de Navidad está listo!") + p("Toca el botón para descargarlo y compartirlo con tu familia.") + button(o.downloadUrl, "Descargar mi video")
-        : h1("Your Christmas video is ready!") + p("Tap the button below to download it and share it with your family.") + button(o.downloadUrl, "Download My Video")) +
+      tr(
+        L,
+        h1("Your Christmas video is ready!") + p("Tap the button below to download it and share it with your family.") + button(o.downloadUrl, "Download My Video"),
+        h1("¡Tu video de Navidad está listo!") + p("Toca el botón para descargarlo y compartirlo con tu familia.") + button(o.downloadUrl, "Descargar mi video"),
+        h1("Seu vídeo de Natal está pronto!") + p("Toque no botão abaixo para baixar e compartilhar com sua família.") + button(o.downloadUrl, "Baixar meu vídeo"),
+      ) +
         bonus +
-        p(es ? "¡Feliz Navidad!" : "Merry Christmas!"),
+        p(tr(L, "Merry Christmas!", "¡Feliz Navidad!", "Feliz Natal!")),
     ),
   });
 }
 
 export async function sendPhotoReadyMail(o: { to: string; locale?: Locale; orderId: string; downloadUrl: string; imageUrl: string }): Promise<void> {
-  const es = o.locale === "es";
-  const page = `${siteUrl()}/processing/${o.orderId}${es ? "?lang=es" : ""}#upgrade`;
+  const L = o.locale;
+  const page = `${siteUrl()}/processing/${o.orderId}${qLang(L)}#upgrade`;
   const img = `<p style="text-align:center"><img src="${esc(o.imageUrl)}" alt="" width="300" style="max-width:100%;border-radius:14px;border:3px solid #E0A526"></p>`;
+  const hr = `<hr style="border:0;border-top:2px dashed #E0A526;margin:24px 0">`;
+  const up = moneyFor(L, pricesFor(L).upgrade);
   await send({
     to: o.to,
-    subject: es ? "Tu foto de Navidad está lista 🎄" : "Your Christmas photo is ready 🎄",
+    subject: tr(L, "Your Christmas photo is ready 🎄", "Tu foto de Navidad está lista 🎄", "Sua foto de Natal está pronta 🎄"),
     html: shell(
-      es
-        ? h1("¡Tu foto de Navidad está lista!") + img + button(o.downloadUrl, "Descargar mi foto") +
-            `<hr style="border:0;border-top:2px dashed #E0A526;margin:24px 0">` +
-            p("¿Quieres verla cobrar vida? Tu foto se convierte en un video animado con música y nieve.") +
-            button(page, "Mejóralo al video animado por solo $25.00 más", "#1F6B3A") +
-            p("¡Feliz Navidad!")
-        : h1("Your Christmas photo is ready!") + img + button(o.downloadUrl, "Download My Photo") +
-            `<hr style="border:0;border-top:2px dashed #E0A526;margin:24px 0">` +
-            p("Want to see it come alive? Your photo becomes an animated video with music and falling snow.") +
-            button(page, "Upgrade to the animated video for just $25.00 more", "#1F6B3A") +
-            p("Merry Christmas!"),
+      tr(
+        L,
+        h1("Your Christmas photo is ready!") + img + button(o.downloadUrl, "Download My Photo") + hr +
+          p("Want to see it come alive? Your photo becomes an animated video with music and falling snow.") +
+          button(page, `Upgrade to the animated video for just ${up} more`, "#1F6B3A") +
+          p("Merry Christmas!"),
+        h1("¡Tu foto de Navidad está lista!") + img + button(o.downloadUrl, "Descargar mi foto") + hr +
+          p("¿Quieres verla cobrar vida? Tu foto se convierte en un video animado con música y nieve.") +
+          button(page, `Mejóralo al video animado por solo ${up} más`, "#1F6B3A") +
+          p("¡Feliz Navidad!"),
+        h1("Sua foto de Natal está pronta!") + img + button(o.downloadUrl, "Baixar minha foto") + hr +
+          p("Quer ver ela ganhar vida? Sua foto vira um vídeo animado com música e neve caindo.") +
+          button(page, `Transformar em vídeo animado por só mais ${up}`, "#1F6B3A") +
+          p("Feliz Natal!"),
+      ),
     ),
   });
 }
 
 /** Scheduled 1 hour ahead with Resend scheduledAt; cancelled with resend.emails.cancel(id) if they pay. */
 export async function scheduleAbandonedMail(o: { to: string; locale?: Locale; imageUrl: string; unsubscribeUrl: string; sendAt: Date }): Promise<string | null> {
-  const es = o.locale === "es";
-  const create = `${siteUrl()}${es ? "/es/create" : "/create"}`;
-  const img = `<p style="text-align:center"><a href="${esc(create)}"><img src="${esc(o.imageUrl)}" alt="${es ? "Tu vista previa de Navidad" : "Your Christmas preview"}" width="300" style="max-width:100%;border-radius:14px;border:3px solid #E0A526"></a></p>`;
-  const optOut = `<p style="font-size:14px;color:#6b5a50;margin-top:28px">${
-    es
-      ? `Este es el único recordatorio que te enviaremos. Si no quieres recibir más correos, <a href="${esc(o.unsubscribeUrl)}" style="color:#6b5a50">cancela la suscripción aquí</a>.`
-      : `This is the only reminder we will send. If you would rather not get emails from us, <a href="${esc(o.unsubscribeUrl)}" style="color:#6b5a50">unsubscribe here</a>.`
-  }</p>`;
+  const L = o.locale;
+  const create = `${siteUrl()}${localePath(L ?? "en", "/create")}`;
+  const alt = tr(L, "Your Christmas preview", "Tu vista previa de Navidad", "Sua prévia de Natal");
+  const img = `<p style="text-align:center"><a href="${esc(create)}"><img src="${esc(o.imageUrl)}" alt="${alt}" width="300" style="max-width:100%;border-radius:14px;border:3px solid #E0A526"></a></p>`;
+  const unsub = `<a href="${esc(o.unsubscribeUrl)}" style="color:#6b5a50">`;
+  const optOut = `<p style="font-size:14px;color:#6b5a50;margin-top:28px">${tr(
+    L,
+    `This is the only reminder we will send. If you would rather not get emails from us, ${unsub}unsubscribe here</a>.`,
+    `Este es el único recordatorio que te enviaremos. Si no quieres recibir más correos, ${unsub}cancela la suscripción aquí</a>.`,
+    `Este é o único lembrete que vamos enviar. Se preferir não receber nossos e-mails, ${unsub}cancele a inscrição aqui</a>.`,
+  )}</p>`;
+  const price = moneyFor(L, pricesFor(L).video);
   return send({
     to: o.to,
     scheduledAt: o.sendAt.toISOString(),
     headers: { "List-Unsubscribe": `<${o.unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
-    subject: es ? "Tu video de Navidad te está esperando 🎄" : "Your Christmas video is waiting 🎄",
+    subject: tr(L, "Your Christmas video is waiting 🎄", "Tu video de Navidad te está esperando 🎄", "Seu vídeo de Natal está esperando por você 🎄"),
     html: shell(
-      (es
-        ? h1("Tu video de Navidad te está esperando") +
-          img +
-          p("Tu video de Navidad te está esperando — termínalo por $39.99 y llegará a tu correo en unos minutos.") +
-          button(create, "Terminar mi video")
-        : h1("Your Christmas video is waiting") +
-          img +
-          p("Your Christmas video is waiting — finish it for $39.99 and it will be in your inbox in a few minutes.") +
-          button(create, "Finish My Video")) + optOut,
+      tr(
+        L,
+        h1("Your Christmas video is waiting") + img +
+          p(`Your Christmas video is waiting — finish it for ${price} and it will be in your inbox in a few minutes.`) +
+          button(create, "Finish My Video"),
+        h1("Tu video de Navidad te está esperando") + img +
+          p(`Tu video de Navidad te está esperando — termínalo por ${price} y llegará a tu correo en unos minutos.`) +
+          button(create, "Terminar mi video"),
+        h1("Seu vídeo de Natal está esperando por você") + img +
+          p(`Seu vídeo de Natal está esperando — finalize por ${price} e ele chega no seu e-mail em poucos minutos.`) +
+          button(create, "Finalizar meu vídeo"),
+      ) + optOut,
     ),
   });
 }

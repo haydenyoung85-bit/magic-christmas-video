@@ -7,7 +7,7 @@ import { getPreview } from "@/lib/preview";
 import { handlePaid, saveOrder, type Order } from "@/lib/orders";
 import { markEmailPaid } from "@/lib/abandon";
 import { siteUrl } from "@/lib/env";
-import { PRICE, toLocale } from "@/lib/locale";
+import { currencyFor, pricesFor, stripeLocale, toLocale, tr } from "@/lib/locale";
 import { cleanText, MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH, MAX_NAMES } from "@/lib/prompt";
 import { isEmail, MAX_PHOTO_BYTES, MIME_FOR, sniffImage } from "@/lib/validate";
 
@@ -32,25 +32,25 @@ export async function POST(req: Request) {
       return fail("We could not read your form. Please try again.");
     }
     const locale = toLocale(form.get("locale"));
-    const es = locale === "es";
+    const LOC = locale;
     const product: "video" | "photo" = form.get("product") === "photo" ? "photo" : "video";
     const bundle = product === "video" && form.get("bundle") === "1";
 
     // A free preview (if any) gives us the photo and the exact cartoon they saw, so the video matches it.
     const preview = await getPreview(String(form.get("previewId") ?? ""));
     if (product === "photo" && !preview) {
-      return fail(es ? "Primero haz tu vista previa gratis para comprar la foto." : "Please make your free preview first to buy the photo.");
+      return fail(tr(LOC, "Please make your free preview first to buy the photo.", "Primero haz tu vista previa gratis para comprar la foto.", "Primeiro faça sua prévia grátis para comprar a foto."));
     }
     const photo = form.get("photo");
     const hasPhoto = photo instanceof File && photo.size > 0;
-    if (!hasPhoto && !preview) return fail(es ? "Primero elige una foto." : "Please choose a photo first.");
+    if (!hasPhoto && !preview) return fail(tr(LOC, "Please choose a photo first.", "Primero elige una foto.", "Primeiro escolha uma foto."));
     let bytes: Uint8Array | null = null;
     let kind: ReturnType<typeof sniffImage> = null;
     if (hasPhoto && !preview) {
-      if (photo.size > MAX_PHOTO_BYTES) return fail(es ? "Esa foto es muy grande. Elige una de menos de 10 MB." : "That photo is too big. Please choose one smaller than 10 MB.");
+      if (photo.size > MAX_PHOTO_BYTES) return fail(tr(LOC, "That photo is too big. Please choose one smaller than 10 MB.", "Esa foto es muy grande. Elige una de menos de 10 MB.", "Essa foto é muito grande. Escolha uma com menos de 10 MB."));
       bytes = new Uint8Array(await photo.arrayBuffer());
       kind = sniffImage(bytes);
-      if (!kind) return fail(es ? "Ese archivo no es una foto que podamos usar. Elige una foto JPG, PNG, HEIC o WebP." : "That file is not a photo we can use. Please choose a JPG, PNG, HEIC or WebP picture.");
+      if (!kind) return fail(tr(LOC, "That file is not a photo we can use. Please choose a JPG, PNG, HEIC or WebP picture.", "Ese archivo no es una foto que podamos usar. Elige una foto JPG, PNG, HEIC o WebP.", "Esse arquivo não é uma foto que possamos usar. Escolha uma foto JPG, PNG, HEIC ou WebP."));
     }
 
     const names = form
@@ -58,11 +58,11 @@ export async function POST(req: Request) {
       .map((n) => cleanText(String(n)).slice(0, MAX_NAME_LENGTH))
       .filter(Boolean)
       .slice(0, MAX_NAMES);
-    if (names.length === 0) return fail(es ? "Escribe al menos un nombre." : "Please type at least one name.");
+    if (names.length === 0) return fail(tr(LOC, "Please type at least one name.", "Escribe al menos un nombre.", "Escreva pelo menos um nome."));
     const message = cleanText(String(form.get("message") ?? ""));
-    if (message.length > MAX_MESSAGE_LENGTH) return fail(es ? `Escribe un mensaje de menos de ${MAX_MESSAGE_LENGTH} letras.` : `Please keep your message under ${MAX_MESSAGE_LENGTH} letters.`);
+    if (message.length > MAX_MESSAGE_LENGTH) return fail(tr(LOC, `Please keep your message under ${MAX_MESSAGE_LENGTH} letters.`, `Escribe un mensaje de menos de ${MAX_MESSAGE_LENGTH} letras.`, `Escreva uma mensagem com menos de ${MAX_MESSAGE_LENGTH} letras.`));
     const email = String(form.get("email") ?? "").trim();
-    if (!isEmail(email)) return fail(es ? "Revisa tu correo electrónico. Debe verse así: nombre@ejemplo.com." : "Please check your email address. It should look like name@example.com.");
+    if (!isEmail(email)) return fail(tr(LOC, "Please check your email address. It should look like name@example.com.", "Revisa tu correo electrónico. Debe verse así: nombre@ejemplo.com.", "Confira seu e-mail. Ele deve ficar assim: nome@exemplo.com."));
 
     const id = crypto.randomUUID();
     let photoUrl = preview?.photoUrl ?? "";
@@ -75,6 +75,8 @@ export async function POST(req: Request) {
       photoUrl = blob.url;
     }
 
+    const PRICE = pricesFor(locale);
+    const currency = currencyFor(locale);
     const amountCents = product === "photo" ? PRICE.photo : PRICE.video + (bundle ? PRICE.bundleAddOn : 0);
     const order: Order = {
       id,
@@ -85,6 +87,7 @@ export async function POST(req: Request) {
       message,
       email,
       locale,
+      currency,
       product,
       amountCents,
       ...(product === "photo" && preview ? { cleanPhotoUrl: preview.cleanGreetingUrl || preview.cleanCartoonUrl } : {}),
@@ -93,7 +96,7 @@ export async function POST(req: Request) {
     };
     await saveOrder(order);
 
-    const langQ = es ? "&lang=es" : "";
+    const langQ = tr(LOC, "", "&lang=es", "&lang=pt-br");
     if (isAdmin(form.get("admin"))) {
       // &sample=1 on the admin link uses a bundled clip instead of the AI model (free pipeline test).
       if (form.get("sample") === "1") await saveOrder({ ...order, sample: true });
@@ -104,11 +107,11 @@ export async function POST(req: Request) {
 
     const line_items =
       product === "photo"
-        ? [{ quantity: 1, price_data: { currency: "usd", unit_amount: PRICE.photo, product_data: { name: es ? "Foto mágica de Navidad (sin marca de agua)" : "Magic Christmas Photo (no watermark)" } } }]
+        ? [{ quantity: 1, price_data: { currency, unit_amount: PRICE.photo, product_data: { name: tr(LOC, "Magic Christmas Photo (no watermark)", "Foto mágica de Navidad (sin marca de agua)", "Foto Mágica de Natal (sem marca d'água)") } } }]
         : [
-            { quantity: 1, price_data: { currency: "usd", unit_amount: PRICE.video, product_data: { name: "Magic Christmas Video" } } },
+            { quantity: 1, price_data: { currency, unit_amount: PRICE.video, product_data: { name: tr(LOC, "Magic Christmas Video", "Magic Christmas Video", "Vídeo Mágico de Natal") } } },
             ...(bundle
-              ? [{ quantity: 1, price_data: { currency: "usd", unit_amount: PRICE.bundleAddOn, product_data: { name: es ? "Segundo video de Navidad" : "Second Magic Christmas Video" } } }]
+              ? [{ quantity: 1, price_data: { currency, unit_amount: PRICE.bundleAddOn, product_data: { name: tr(LOC, "Second Magic Christmas Video", "Segundo video de Navidad", "Segundo Vídeo Mágico de Natal") } } }]
               : []),
           ];
 
@@ -120,11 +123,12 @@ export async function POST(req: Request) {
       branding_settings: { display_name: "Magic Christmas Video" },
       customer_email: email,
       client_reference_id: id,
-      metadata: { orderId: id, product, locale, ...(bundle ? { bundle: "1" } : {}) },
-      ...(es ? { locale: "es" as const } : {}),
+      metadata: { orderId: id, product, locale, app: "magic-christmas-video", market: locale, lang: locale, currency, ...(bundle ? { bundle: "1" } : {}) },
+      payment_intent_data: { metadata: { orderId: id, product, app: "magic-christmas-video", market: locale, lang: locale, currency } },
+      ...(stripeLocale(locale) ? { locale: stripeLocale(locale) } : {}),
       line_items,
       success_url: `${base}/processing/${id}?paid=1${langQ}`,
-      cancel_url: `${base}${es ? "/cancel?lang=es" : "/cancel"}`,
+      cancel_url: `${base}${tr(LOC, "/cancel", "/cancel?lang=es", "/cancel?lang=pt-br")}`,
     });
     if (!session.url) throw new Error("No checkout URL");
     await logFunnelEvent("checkout_started", { email, orderId: id, lang: locale });

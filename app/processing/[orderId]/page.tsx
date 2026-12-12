@@ -5,8 +5,7 @@ import { useEffect, useState } from "react";
 import ChristmasLoader from "@/components/ChristmasLoader";
 import ShareButton from "@/components/ShareButton";
 import { pixelPurchaseOnce, pixelTrack } from "@/lib/pixel";
-import { PRICE } from "@/lib/locale";
-import type { Locale } from "@/lib/locale";
+import { currencyFor, localePath, pricesFor, qLang, toLocale, type Locale } from "@/lib/locale";
 
 type Status = "awaiting_payment" | "paid" | "processing" | "ready" | "failed" | "missing";
 
@@ -63,6 +62,32 @@ const T = {
     photoAlt: "Tu foto de Navidad",
     err: "Algo salió mal. Inténtalo de nuevo.",
   },
+  "pt-br": {
+    ready: "Seu vídeo está pronto!",
+    photoReady: "Sua foto de Natal está pronta!",
+    download: "Baixar meu vídeo",
+    downloadPhoto: "Baixar minha foto",
+    emailed: "Também mandamos para o seu e-mail.",
+    bonusTitle: "Você tem um segundo vídeo incluído",
+    bonusText: "Use outra foto e nomes novos.",
+    bonusBtn: "Criar meu segundo vídeo (já está pago!)",
+    upTitle: "Veja ganhar vida!",
+    upText: "Transforme esta mesma foto em um vídeo de Natal animado, com música e neve caindo.",
+    upBtn: "Transformar em vídeo animado por só mais R$ 50,00",
+    upDone: "Seu vídeo animado já está a caminho!",
+    upSee: "Ver meu vídeo",
+    trust: "Pagamento seguro com Stripe · Garantia de satisfação de 100%",
+    failed: "Desculpe, algo deu errado",
+    missing: "Não encontramos seu pedido",
+    help1: "Mande um e-mail para nós",
+    help2: "e a gente resolve ou devolve seu dinheiro. Guarde o endereço desta página para encontrarmos seu pedido.",
+    at: "em",
+    home: "Voltar ao início",
+    keepOpen: "Deixe esta página aberta. Também vamos te mandar um e-mail.",
+    oneMoment: "Um momento...",
+    photoAlt: "Sua foto de Natal",
+    err: "Algo deu errado. Tente de novo.",
+  },
 };
 
 export default function Processing({ params }: { params: { orderId: string } }) {
@@ -80,7 +105,8 @@ export default function Processing({ params }: { params: { orderId: string } }) 
 
   useEffect(() => {
     try {
-      if (new URLSearchParams(window.location.search).get("lang") === "es") setLocale("es");
+      const ql = new URLSearchParams(window.location.search).get("lang");
+      if (ql) setLocale(toLocale(ql));
     } catch {
       // ignore
     }
@@ -96,7 +122,7 @@ export default function Processing({ params }: { params: { orderId: string } }) 
         const data = await res.json();
         if (stop) return;
         setStatus(data.status);
-        if (data.locale === "es" || data.locale === "en") setLocale(data.locale);
+        if (data.locale === "es" || data.locale === "en" || data.locale === "pt-br") setLocale(data.locale);
         if (data.product === "photo") setProduct("photo");
         if (Array.isArray(data.names)) setNames(data.names);
         if (data.downloadUrl) setDownloadUrl(data.downloadUrl);
@@ -118,7 +144,7 @@ export default function Processing({ params }: { params: { orderId: string } }) 
   }, [params.orderId]);
 
   const t = T[locale];
-  const q = locale === "es" ? "?lang=es" : "";
+  const q = qLang(locale);
 
   async function startUpgrade() {
     if (upBusy) return;
@@ -137,7 +163,7 @@ export default function Processing({ params }: { params: { orderId: string } }) 
         return;
       }
       if (String(data.url).startsWith("http")) {
-        pixelTrack("InitiateCheckout", { value: PRICE.upgrade / 100, currency: "USD", content_name: "Video upgrade", language: locale });
+        pixelTrack("InitiateCheckout", { value: pricesFor(locale).upgrade / 100, currency: currencyFor(locale).toUpperCase(), content_name: "Video upgrade", language: locale });
       }
       setTimeout(() => {
         window.location.href = data.url;
@@ -198,7 +224,7 @@ export default function Processing({ params }: { params: { orderId: string } }) 
         <p className="text-xl">
           {t.help1}{support ? <> {t.at} <strong>{support}</strong></> : ""} {t.help2}
         </p>
-        <Link href={locale === "es" ? "/es" : "/"} className="btn btn-green">{t.home}</Link>
+        <Link href={localePath(locale, "/")} className="btn btn-green">{t.home}</Link>
       </div>
     );
   }

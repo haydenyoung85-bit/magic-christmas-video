@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import type { Locale } from "@/lib/locale";
+import { localeFromPath, toLocale, type Locale } from "@/lib/locale";
 
 type ClientEvent = "homepage_view" | "create_view" | "photo_uploaded" | "preview_shown";
 
@@ -16,7 +16,7 @@ export function isAdminVisit(): boolean {
 function pageLocale(): Locale {
   try {
     const p = window.location.pathname;
-    return p === "/es" || p.startsWith("/es/") || new URLSearchParams(window.location.search).get("lang") === "es" ? "es" : "en";
+    return localeFromPath(p) ?? toLocale(new URLSearchParams(window.location.search).get("lang"));
   } catch {
     return "en";
   }

@@ -12,7 +12,7 @@ export interface Preview {
   email: string;
   names: string[];
   createdAt: number;
-  locale?: "en" | "es";
+  locale?: "en" | "es" | "pt-br";
   /** Greeting + cartoon with NO watermark (sold as the $14.99 photo). Never sent to the browser. */
   cleanGreetingUrl?: string;
 }
