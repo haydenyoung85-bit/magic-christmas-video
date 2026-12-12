@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import type { Example } from "@/lib/examples";
 
 export default function HeroBeforeAfter({ ex, locale }: { ex: Example; locale: "en" | "es" }) {
   const es = locale === "es";
   const ref = useRef<HTMLVideoElement>(null);
-  const [sound, setSound] = useState(false);
 
   useEffect(() => {
     const v = ref.current;
@@ -14,15 +13,6 @@ export default function HeroBeforeAfter({ ex, locale }: { ex: Example; locale: "
     v.muted = true;
     v.play().catch(() => {});
   }, []);
-
-  function toggleSound() {
-    const v = ref.current;
-    if (!v) return;
-    const next = !sound;
-    v.muted = !next;
-    setSound(next);
-    if (next) v.play().catch(() => {});
-  }
 
   return (
     <div className="mx-auto flex max-w-[360px] items-center justify-center gap-1.5">
@@ -52,14 +42,6 @@ export default function HeroBeforeAfter({ ex, locale }: { ex: Example; locale: "
             aria-label={es ? "Ejemplo de tarjeta de Navidad en video" : "Example Christmas video card made from a family photo"}
             className="relative h-full w-full object-cover"
           />
-          <button
-            type="button"
-            onClick={toggleSound}
-            aria-pressed={sound}
-            className="absolute inset-x-1.5 bottom-1.5 min-h-[40px] rounded-full bg-black/70 px-2 text-sm font-bold text-white active:bg-black/90"
-          >
-            {es ? (sound ? "🔇 Silenciar" : "🔊 Sonido") : sound ? "🔇 Mute" : "🔊 Sound"}
-          </button>
         </div>
         <figcaption className="mt-1 text-sm font-extrabold leading-tight text-berry">{es ? "Después · Tu video" : "After · Your video"}</figcaption>
       </figure>
