@@ -17,7 +17,6 @@ const T = {
     sub: "For couples, families, grandmas — and pets. Pick a photo, type the names, see your free preview first.",
     cta: "See My Free Preview",
     price: "Free preview first — pay only if you love it · Ready tonight",
-    movie: "Your own Christmas movie, ready tonight",
     trust: "Delivered to your email in a few minutes · Secure checkout with Stripe · Your photo is only used to make your video",
     guarantee: "Love it or your money back.",
     see: "See what you get",
@@ -45,7 +44,6 @@ const T = {
     sub: "Para parejas, familias, abuelas — y mascotas. Elige una foto, escribe los nombres y mira tu vista previa gratis primero.",
     cta: "Ver mi vista previa gratis",
     price: "Vista previa gratis primero — paga solo si te encanta · Lista esta noche",
-    movie: "Tu propia película de Navidad, lista esta noche",
     trust: "Llega a tu correo en unos minutos · Pago seguro con Stripe · Tu foto solo se usa para hacer tu video",
     guarantee: "Si no te encanta, te devolvemos tu dinero.",
     see: "Mira lo que recibes",
@@ -90,7 +88,6 @@ export default function HomeContent({ locale }: { locale: Locale }) {
         </Link>
 
         <p className="text-base font-bold leading-snug text-pine sm:text-lg">{t.price}</p>
-        <p className="text-base font-bold leading-snug text-berry sm:text-lg">{t.movie}</p>
       </section>
 
       <section className="space-y-2 text-center">
