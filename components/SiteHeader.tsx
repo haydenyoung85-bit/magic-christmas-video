@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useLocale } from "./useLocale";
 import { htmlLang, localeFromPath, tr, type Locale } from "@/lib/locale";
@@ -84,6 +84,7 @@ export default function SiteHeader() {
     setSearch(window.location.search.replace(/^\?/, ""));
   }, [pathname]);
   const locale = useLocale();
+  const router = useRouter();
   useEffect(() => {
     document.documentElement.lang = htmlLang(locale);
   }, [locale]);
@@ -110,11 +111,19 @@ export default function SiteHeader() {
           changed = true;
         }
       });
-      if (changed) a.href = url.pathname + url.search + url.hash;
+      if (!changed) return;
+      // Next <Link> navigates from its own href prop, so take over this click with the carried params.
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+        window.open(url.pathname + url.search + url.hash, "_blank");
+        return;
+      }
+      router.push(url.pathname + url.search + url.hash);
     }
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);
-  }, []);
+  }, [router]);
 
   if (pathname.startsWith("/admin")) {
     return <header className="border-b-4 border-berry bg-pine"><div className="mx-auto flex min-h-[56px] max-w-md items-center px-4 font-heading text-xl font-semibold text-white">🎄 Magic Christmas Video</div></header>;
@@ -123,12 +132,12 @@ export default function SiteHeader() {
   const home = otherPath(homeBase, search, locale);
   return (
     <header className="border-b-4 border-berry bg-pine">
-      <div className="mx-auto flex min-h-[56px] max-w-md flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 py-1.5">
-        <Link href={home} className="flex min-w-0 shrink items-center gap-1 whitespace-nowrap font-heading text-[15px] font-semibold leading-tight text-white sm:text-xl">
+      <div className="mx-auto flex min-h-[52px] max-w-md items-center justify-between gap-1.5 px-2">
+        <Link href={home} className="flex min-w-0 shrink items-center gap-1 whitespace-nowrap font-heading text-[13px] font-semibold leading-tight text-white sm:text-xl">
           <span aria-hidden>🎄</span>
           <span className="truncate">{tr(locale, "Magic Christmas Video", "Video Mágico de Navidad", "Vídeo Mágico de Natal")}</span>
         </Link>
-        <nav aria-label={tr(locale, "Language", "Idioma", "Idioma")} className="flex shrink-0 items-center rounded-full bg-white/15 p-0.5 text-[12px] font-bold sm:text-sm">
+        <nav aria-label={tr(locale, "Language", "Idioma", "Idioma")} className="flex shrink-0 items-center rounded-full bg-white/15 p-0.5 text-[11px] font-bold sm:text-sm">
           {LANGS.map((l) => {
             const href = otherPath(pathname, search, l.code);
             const on = locale === l.code;
@@ -142,7 +151,7 @@ export default function SiteHeader() {
                 prefetch={false}
                 data-no-carry=""
                 aria-current={on ? "true" : undefined}
-                className={`rounded-full px-1.5 py-1 ${on ? "bg-white text-pine" : "text-white"}`}
+                className={`rounded-full px-[7px] py-1 ${on ? "bg-white text-pine" : "text-white"}`}
               >
                 {l.label}
               </Link>
