@@ -2,32 +2,37 @@
 
 import { useEffect, useState } from "react";
 
-const DEFAULT_TEXT = "Christmas is almost here — order by December 23 to have it ready for Christmas.";
+const DEFAULT_TEXT = "Make your Christmas video tonight";
+const DEFAULT_TEXT_ES = "Haz tu video de Navidad hoy";
 
-/** Whole days from today until December 25, counted in the visitor's local time. */
+/** Whole days from today until December 25, counted on the America/Chicago calendar. */
 function daysUntilChristmas(now: Date): number {
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const christmas = new Date(now.getFullYear(), 11, 25);
-  return Math.round((christmas.getTime() - today.getTime()) / 86_400_000);
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", year: "numeric", month: "numeric", day: "numeric" }).formatToParts(now);
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
+  const today = Date.UTC(get("year"), get("month") - 1, get("day"));
+  const christmas = Date.UTC(get("year"), 11, 25);
+  return Math.round((christmas - today) / 86_400_000);
 }
 
-const DEFAULT_TEXT_ES = "¡Ya casi es Navidad! Pide antes del 23 de diciembre para tenerlo listo para Navidad.";
+function urgencyText(days: number, es: boolean): string {
+  if (es) {
+    if (days > 1) return `Faltan ${days} días para Navidad — haz el tuyo hoy`;
+    if (days === 1) return "Falta 1 día para Navidad — haz el tuyo hoy";
+    if (days === 0) return "¡Feliz Navidad! Haz el tuyo hoy";
+    return DEFAULT_TEXT_ES;
+  }
+  if (days > 1) return `${days} days to Christmas — make yours tonight`;
+  if (days === 1) return "1 day to Christmas — make yours tonight";
+  if (days === 0) return "Merry Christmas! Make yours today";
+  return DEFAULT_TEXT;
+}
 
 export default function ChristmasUrgency({ locale = "en" }: { locale?: "en" | "es" }) {
   const es = locale === "es";
   const [text, setText] = useState(es ? DEFAULT_TEXT_ES : DEFAULT_TEXT);
 
   useEffect(() => {
-    const days = daysUntilChristmas(new Date());
-    if (es) {
-      if (days === 1) setText("¡Mañana es Navidad! Pide ahora para tenerlo listo para Navidad.");
-      else if (days > 1) setText(`Solo faltan ${days} días para Navidad — pide antes del 23 de diciembre para tenerlo listo.`);
-      else setText(DEFAULT_TEXT_ES);
-      return;
-    }
-    if (days === 1) setText("Christmas is tomorrow — order now to have it ready for Christmas.");
-    else if (days > 1) setText(`Only ${days} days until Christmas — order by December 23 to have it ready for Christmas.`);
-    else setText(DEFAULT_TEXT);
+    setText(urgencyText(daysUntilChristmas(new Date()), es));
   }, [es]);
 
   return <p className="text-lg font-bold text-berry">{text}</p>;
