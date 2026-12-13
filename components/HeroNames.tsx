@@ -11,7 +11,7 @@ export default function HeroNames({ lead, names }: { lead: string; names: string
   }, [names.length]);
   if (!names.length) return null;
   return (
-    <p className="font-heading text-2xl font-semibold text-pine" data-testid="hero-names">
+    <p className="whitespace-nowrap font-heading text-xl font-semibold text-pine sm:text-2xl" data-testid="hero-names">
       {lead} <span key={i} className="mcv-name text-berry">{names[i]}</span>
     </p>
   );
