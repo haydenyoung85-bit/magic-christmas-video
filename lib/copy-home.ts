@@ -12,7 +12,7 @@ export const HOME_T = {
     guarantee: "Love it or your money back.",
     see: "See what you get",
     how: "How it works",
-    steps: ["Choose a photo.", "Type the names.", "See your free preview first — pay {video} only if you love it.", "Receive your video by email in a few minutes."],
+    steps: ["Tell us who it's for.", "Add your photo.", "See your free poster first.", "Your film arrives by email."],
     qa: "Questions and answers",
     sticky: "Create My Video",
     faqs: [

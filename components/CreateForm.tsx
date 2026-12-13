@@ -114,6 +114,14 @@ export default function CreateForm({ locale, config, variant = "default", startH
   const [bonus, setBonus] = useState<{ id: string; token: string; state: "checking" | "ok" | "used" | "invalid"; orderId?: string } | null>(null);
   const shownRef = useRef<string | null>(null);
   const [msgOpen, setMsgOpen] = useState(false);
+  // Short English quiz (max 6 taps) before the photo. Skip escape on screen 1; bonus/second/resume bypass it.
+  const quizEligible = locale === "en" && variant === "default";
+  const [quizActive, setQuizActive] = useState(quizEligible);
+  const [quizStep, setQuizStep] = useState(0);
+  const [quiz, setQuiz] = useState<Record<string, string>>({});
+  const [quizMemory, setQuizMemory] = useState("");
+  const quizStartedRef = useRef(false);
+  const quizDoneRef = useRef(false);
   const [pulse, setPulse] = useState(false);
   const pulsedRef = useRef(false);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -151,6 +159,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
         })
         .catch(() => {});
     }
+    if (q.get("bonus") || q.get("resume") || q.get("skip") === "1") setQuizActive(false);
     const b = q.get("bonus");
     const tok = q.get("token");
     if (b && tok) {
@@ -195,6 +204,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
     try {
       const saved = JSON.parse(sessionStorage.getItem(STORE_KEY) || "null") as SavedPreview | null;
       if (saved?.previewId && saved.previewUrl) {
+        setQuizActive(false);
         setCartoon(saved);
         if (saved.names) setNames(saved.names.split(" | ").slice(0, MAX_NAMES));
         if (saved.email) setEmail(saved.email);
@@ -203,6 +213,12 @@ export default function CreateForm({ locale, config, variant = "default", startH
       // ignore
     }
   }, [STORE_KEY, isStart]);
+
+  useEffect(() => {
+    if (!quizActive || quizStartedRef.current) return;
+    quizStartedRef.current = true;
+    trackFunnel("quiz_start", locale);
+  }, [quizActive, locale]);
 
   // Meta in-app browsers: a cancelled / silent file picker gets the "open in browser" tip.
   useEffect(() => {
@@ -299,8 +315,8 @@ export default function CreateForm({ locale, config, variant = "default", startH
       setTimeout(() => {
         if (seq === pickSeq.current) setPrep(null);
       }, 450);
-      // Zero extra taps: on the PT-BR and DE pages the free preview starts as soon as the photo is ready.
-      if ((isPt || isDe) && !bonus) void makePreview(ready);
+      // Zero extra taps: the free preview starts as soon as the photo is ready (PT-BR, DE and now English).
+      if ((isPt || isDe || locale === "en") && !bonus) void makePreview(ready);
     } catch (err) {
       if (seq !== pickSeq.current) return;
       const reason = err instanceof PhotoPrepError ? err.reason : "other";
@@ -396,11 +412,13 @@ export default function CreateForm({ locale, config, variant = "default", startH
           // ignore
         }
       } else if (data.retry || res.status >= 500 || res.status === 429) {
+        setQuizActive(false);
         setFallbackNote(data.error || U.retryNote);
       } else {
         setError(data.error || t.errGeneric);
       }
     } catch {
+      setQuizActive(false);
       setFallbackNote(U.errNet);
     } finally {
       previewingRef.current = false;
@@ -649,7 +667,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
   const enTiers: Tier[] = [
     { id: "photo", title: F.tierPhoto, price: m(PRICE.photo), desc: F.tierPhotoDesc },
     { id: "video", title: F.tierVideo, price: m(PRICE.video), desc: F.tierVideoDesc },
-    { id: "bundle", title: F.tierBundle, price: m(PRICE.video + PRICE.bundleAddOn), strike: m(PRICE.video * 2), desc: F.tierBundleDesc },
+    { id: "bundle", title: F.tierBundle, price: m(PRICE.video + PRICE.bundleAddOn), desc: F.tierBundleDesc },
   ];
   const enBuyText = product === "photo" ? fill(F.buyPhoto, { price: m(PRICE.photo) }) : bundle ? t.buyBundle : t.buy;
   // PT-BR (BRL): prices follow the chosen payment (Pix / card); /pt-br/start is Pix-first with its ad price.
@@ -739,7 +757,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
       <span>Ajuda no WhatsApp</span>
     </>
   );
-  const showSticky = !bonus && showForm && (!!photo || (demoPhoto && !samplePreview)) && !cartoon && !fallbackNote && !makingPreview && !isStart;
+  const showSticky = !bonus && showForm && (!!photo || (demoPhoto && !samplePreview)) && !cartoon && !fallbackNote && !makingPreview && !isStart && !quizActive;
   // ---- Photo picker (shared by /create, /es/create, /pt-br/create and /pt-br/start) ----
   const photoReady = !!photo || demoPhoto;
   const thumbSrc = photo ? (preview && !previewFailed ? preview : null) : demoPhoto ? "/samples/sample-family.jpg" : null;
@@ -832,8 +850,114 @@ export default function CreateForm({ locale, config, variant = "default", startH
   const namesSection = isStart && !namesOpen && !names.some((n) => n.trim()) ? (
     <button type="button" data-testid="names-toggle" onClick={() => setNamesOpen(true)} className="mx-auto block min-h-[40px] text-[15px] font-bold text-pine underline underline-offset-4">{U.namesToggle}</button>
   ) : namesBlock;
-  const stepPct = pixFor || bumpOpen || busy ? 100 : resultShowing || samplePreview ? 85 : photoReady ? 55 : 20;
-  const stepLabel = stepPct === 100 ? F.progress4 : stepPct === 85 ? F.progress3 : stepPct === 55 ? F.progress2 : F.progress1;
+
+  // ---- Short English quiz (original copy; commitment without 20 questions) ----
+  const showQuiz = quizActive && showForm && !bonus && !cartoon && !fallbackNote;
+  const QUIZ: { key: string; q: string; options: string[] }[] = [
+    { key: "who", q: "Who is this film for?", options: ["Mom", "Dad", "Grandma", "Partner", "Kids", "Whole family", "Pet"] },
+    { key: "occasion", q: "When will they watch it?", options: ["Christmas morning", "Christmas Eve", "Just because"] },
+    { key: "relationship", q: "They are your…", options: ["Parent", "Partner", "Grandparent", "Family", "Best friend"] },
+    { key: "memory", q: "A favorite memory together?", options: [] },
+    { key: "feeling", q: "How should they feel at the end?", options: ["Happy tears", "Loved", "Laughing", "Remembered"] },
+  ];
+  function quizAdvance(key: string, value: string) {
+    const next = { ...quiz, [key]: value };
+    setQuiz(next);
+    const step = quizStep + 1;
+    setQuizStep(step);
+    try { sessionStorage.setItem("mcv:quiz", JSON.stringify({ ...next, memory: quizMemory })); } catch { /* ignore */ }
+    if (step >= 5) {
+      if (!quizDoneRef.current) { quizDoneRef.current = true; trackFunnel("quiz_complete", locale); }
+      // Prefill the dedication (existing 120-char message field); the buyer can edit it on the photo screen.
+      if (!message.trim()) {
+        const who = next.who && next.who !== "Whole family" && next.who !== "Pet" ? next.who : "";
+        const dedication = (quizMemory.trim() || ("Merry Christmas" + (who ? ", " + who : "") + "!")).slice(0, MAX_MESSAGE);
+        setMessage(dedication);
+      }
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  function quizSkip() {
+    trackFunnel("quiz_skip", locale);
+    setQuizActive(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  const quizBlock = showQuiz ? (
+    <section className="space-y-4" data-testid="quiz" data-step={quizStep}>
+      <div className="space-y-1" role="progressbar" aria-valuemin={0} aria-valuemax={6} aria-valuenow={quizStep + 1} aria-label={"Step " + (quizStep + 1) + " of 6"}>
+        <div className="flex items-center justify-between text-[13px] font-extrabold text-pine">
+          <span>{quizStep < 5 ? "Step " + (quizStep + 1) + " of 6" : "Last step — your photo"}</span>
+          <span>Free preview · no card needed</span>
+        </div>
+        <div className="h-2 w-full overflow-hidden rounded-full bg-pine/15">
+          <div className="h-full rounded-full bg-gradient-to-r from-pine to-[#2E8B57] transition-[width] duration-500" style={{ width: ((quizStep + 1) / 6) * 100 + "%" }} />
+        </div>
+      </div>
+      {quizStep < 5 ? (
+        <>
+          <h1 className="text-center font-heading text-[28px] font-semibold leading-tight text-berry">{QUIZ[quizStep].q}</h1>
+          {quizStep === 3 ? (
+            <div className="space-y-3">
+              <input
+                type="text"
+                value={quizMemory}
+                maxLength={MAX_MESSAGE}
+                placeholder="Optional — e.g. baking cookies at her house"
+                aria-label="A favorite memory together (optional)"
+                className="field !min-h-[56px] !text-lg"
+                onChange={(e) => setQuizMemory(e.target.value)}
+              />
+              <button type="button" data-testid="quiz-memory-continue" onClick={() => quizAdvance("memory", quizMemory.trim())} className="btn btn-red !min-h-[60px] !text-xl">
+                {quizMemory.trim() ? "Continue" : "Skip this one"}
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2" data-testid="quiz-options">
+              {QUIZ[quizStep].options.map((opt) => (
+                <button
+                  key={opt}
+                  type="button"
+                  data-quiz-option={opt}
+                  onClick={() => quizAdvance(QUIZ[quizStep].key, opt)}
+                  className={"flex min-h-[64px] items-center justify-center rounded-2xl border-[3px] px-3 text-center text-[18px] font-extrabold leading-tight shadow-sm active:scale-[0.98] " + (quiz[QUIZ[quizStep].key] === opt ? "border-berry bg-white text-berry" : "border-pine/30 bg-paper text-pine")}
+                >
+                  {opt}
+                </button>
+              ))}
+            </div>
+          )}
+          {quizStep === 0 ? (
+            <button type="button" data-testid="quiz-skip" onClick={quizSkip} className="mx-auto block min-h-[48px] px-4 text-[16px] font-bold text-pine underline underline-offset-4">
+              Skip — just upload a photo
+            </button>
+          ) : null}
+        </>
+      ) : (
+        <>
+          <h1 className="text-center font-heading text-[28px] font-semibold leading-tight text-berry">Add their photo</h1>
+          <p className="text-center text-[16px] font-bold leading-snug text-ink/80">
+            We will make your free poster right away. Pay only if you love it.
+          </p>
+          {pickerBlock}
+          {namesBlock}
+          {messageBlock}
+          {!samplePreview && (
+            <button type="submit" data-testid="quiz-preview-cta" disabled={busy || makingPreview || !!prep || !photoReady} className="btn btn-red !min-h-[64px] !text-2xl disabled:opacity-50">
+              {makingPreview ? t.painting : t.seePreview}
+            </button>
+          )}
+          {!photoReady && <p className="text-center text-base font-bold text-ink/70">{U.needPhotoHint}</p>}
+        </>
+      )}
+      {quizStep > 0 && !makingPreview ? (
+        <button type="button" data-testid="quiz-back" onClick={() => setQuizStep(quizStep - 1)} className="mx-auto block min-h-[44px] px-4 text-[15px] font-bold text-pine underline underline-offset-4">
+          ← Back
+        </button>
+      ) : null}
+    </section>
+  ) : null;
+  const stepPct = showQuiz ? 15 + quizStep * 12 : pixFor || bumpOpen || busy ? 100 : resultShowing || samplePreview ? 85 : photoReady ? 55 : 20;
+  const stepLabel = showQuiz ? "Making their Christmas film" : stepPct === 100 ? F.progress4 : stepPct === 85 ? F.progress3 : stepPct === 55 ? F.progress2 : F.progress1;
   const nameDisplay = names.map((n) => n.trim()).filter(Boolean).join(" & ") || U.defaultName;
   const ownTitle = fill(F.ownershipTitle, { names: nameDisplay });
   const sampleView = samplePreview && !cartoon && !bonus ? (
@@ -869,23 +993,23 @@ export default function CreateForm({ locale, config, variant = "default", startH
       {!bonus && (
         <ExitReminder
           locale={locale}
-          disabled={makingPreview || !!cartoon || !!fallbackNote || busy}
+          disabled={makingPreview || !!cartoon || !!fallbackNote || busy || quizActive}
           onPreview={() => {
             window.scrollTo({ top: 0, behavior: "smooth" });
             if (!photo) libraryRef.current?.click();
           }}
         />
       )}
-      {!bonus && <HeadStartBar pct={stepPct} label={stepLabel} />}
+      {!bonus && !showQuiz && <HeadStartBar pct={stepPct} label={stepLabel} />}
       {resultShowing ? (
         <div className="space-y-1 text-center">
           <h1 className="font-heading text-[26px] font-semibold leading-tight text-pine sm:text-3xl" data-testid="ownership-title">{ownTitle}</h1>
           <p className="text-[14px] font-bold leading-snug text-ink/80" data-testid="ownership-sub">{F.ownershipSub}</p>
         </div>
       ) : (
-        isStart && !bonus ? null : <h1 className="font-heading text-3xl font-semibold text-berry">{bonus ? t.bonusTitle : t.title}</h1>
+        (isStart && !bonus) || showQuiz ? null : <h1 className="font-heading text-3xl font-semibold text-berry">{bonus ? t.bonusTitle : t.title}</h1>
       )}
-      {!bonus && !isStart && !resultShowing && <ProofLine text={F.proofLine} className="-mt-3" />}
+      {!bonus && !isStart && !resultShowing && !showQuiz && <ProofLine text={F.proofLine} className="-mt-3" />}
       {second && !bonus && (
         <p data-testid="second-banner" className="rounded-2xl border-2 border-pine bg-white px-3 py-2 text-center text-[16px] font-extrabold leading-snug text-pine">🎁 Seu 2º filme pela metade do preço: {money(second.cents, "brl")} no Pix</p>
       )}
@@ -949,7 +1073,9 @@ export default function CreateForm({ locale, config, variant = "default", startH
         </section>
       )}
 
-      {showForm && !isStart && (
+      {quizBlock}
+
+      {showForm && !isStart && !showQuiz && (
         <section className="space-y-3" data-testid="create-photo">
           <h2 className="font-heading text-2xl font-semibold text-pine">{t.s1}</h2>
           {pickerBlock}
@@ -990,7 +1116,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
         </div>
       )}
 
-      {!bonus && showForm && !fallbackNote && (
+      {!bonus && showForm && !fallbackNote && !showQuiz && (
         <>
           {!isStart && !samplePreview && (
             <>
@@ -1044,7 +1170,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
           </button>
         </div>
       )}
-      {!bonus && showForm && !fallbackNote && (
+      {!bonus && showForm && !fallbackNote && !showQuiz && (
         <p className="text-center text-lg">
           {t.sale} · {t.movie}
         </p>

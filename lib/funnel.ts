@@ -19,10 +19,13 @@ export const FUNNEL_EVENTS = [
   "payment_completed",
   "pick_tap",
   "engaged",
+  "quiz_start",
+  "quiz_complete",
+  "quiz_skip",
 ] as const;
 export type FunnelEvent = (typeof FUNNEL_EVENTS)[number];
 
-export const CLIENT_FUNNEL_EVENTS = ["homepage_view", "create_view", "photo_uploaded", "preview_shown", "pix_copied", "upload_start", "upload_success", "upload_fail", "sample_used", "pick_tap", "engaged"] as const;
+export const CLIENT_FUNNEL_EVENTS = ["homepage_view", "create_view", "photo_uploaded", "preview_shown", "pix_copied", "upload_start", "upload_success", "upload_fail", "sample_used", "pick_tap", "engaged", "quiz_start", "quiz_complete", "quiz_skip"] as const;
 
 /** Why a phone upload failed (client photo prep). Stored as upload_fail:r:<reason> and upload_fail:d:<device>:r:<reason>. */
 export const UPLOAD_FAIL_REASONS = ["heic_convert_fail", "decode_fail", "bad_type", "too_large", "read_fail", "empty_file", "other"] as const;
@@ -47,6 +50,9 @@ export const FUNNEL_LABELS: Record<FunnelEvent, string> = {
   payment_completed: "Payment completed",
   pick_tap: "Photo button tapped",
   engaged: "Visitor touched / scrolled (real human)",
+  quiz_start: "Quiz started",
+  quiz_complete: "Quiz completed (reached photo)",
+  quiz_skip: "Quiz skipped to photo",
 };
 /** Short names Hayden uses: upload / generate / preview / buy / pix. */
 export const FUNNEL_SHORT: Partial<Record<FunnelEvent, string>> = {

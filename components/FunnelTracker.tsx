@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { localeFromPath, toLocale, type Locale } from "@/lib/locale";
 import { isMetaInApp } from "@/lib/inapp";
 
-type ClientEvent = "homepage_view" | "create_view" | "photo_uploaded" | "preview_shown" | "pix_copied" | "upload_start" | "upload_success" | "upload_fail" | "sample_used" | "pick_tap" | "engaged";
+type ClientEvent = "homepage_view" | "create_view" | "photo_uploaded" | "preview_shown" | "pix_copied" | "upload_start" | "upload_success" | "upload_fail" | "sample_used" | "pick_tap" | "engaged" | "quiz_start" | "quiz_complete" | "quiz_skip";
 
 const ATTRIB_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "fbclid"];
 /** Keeps UTM + fbclid from the ad landing for this tab session, so checkout / Pix can carry them. */
