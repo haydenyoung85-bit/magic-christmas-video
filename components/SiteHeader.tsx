@@ -135,7 +135,7 @@ export default function SiteHeader() {
       <div className="mx-auto flex min-h-[52px] max-w-md items-center justify-between gap-1.5 px-2">
         <Link href={home} className="flex min-w-0 shrink items-center gap-1 whitespace-nowrap font-heading text-[13px] font-semibold leading-tight text-white sm:text-xl">
           <span aria-hidden>🎄</span>
-          <span className="truncate">{tr(locale, "Magic Christmas Video", "Video Mágico de Navidad", "Vídeo Mágico de Natal")}</span>
+          <span className="truncate">{tr(locale, "Magic Christmas Video", "Video de Navidad", "Vídeo Mágico de Natal")}</span>
         </Link>
         <nav aria-label={tr(locale, "Language", "Idioma", "Idioma")} className="flex shrink-0 items-center rounded-full bg-white/15 p-0.5 text-[11px] font-bold sm:text-sm">
           {LANGS.map((l) => {
