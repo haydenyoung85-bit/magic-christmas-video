@@ -21,7 +21,7 @@ export default function PtBrHome({ config }: { config: SiteConfig }) {
   const pho = { reg: q("photo", false, "card"), pix: q("photo", false, "pix") };
   const upg = { reg: q("upgrade", false, "card"), pix: q("upgrade", false, "pix") };
   const absorb = config.prices.absorbPixIof;
-  const pixSub = (x: ReturnType<typeof q>) => x.label + " no Pix";
+  const pixSub = (x: ReturnType<typeof q>) => (x.label === pho.reg.label || x.cents === vid.reg.cents ? "Pix ou cartão" : x.label + " no Pix");
   const tiers: Tier[] = [
     ...(toggles.showPhotoEntry ? [{ id: "photo" as const, title: F.tierPhoto, price: pho.reg.label, sub: pixSub(pho.pix), desc: F.tierPhotoDesc }] : []),
     { id: "video", title: F.tierVideo, price: vid.reg.label, sub: pixSub(vid.pix), desc: F.tierVideoDesc },

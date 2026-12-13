@@ -81,7 +81,7 @@ export const DELIVERY_T = {
     waMsgVideo: "Feliz Natal! 🎄✨ Seu Vídeo Mágico de Natal ficou pronto! Baixe e compartilhe com a família aqui: {link}",
     waMsgPhoto: "Feliz Natal! 🎄✨ Sua Foto Mágica de Natal ficou pronta! Baixe aqui: {link}",
     upPix: "Upgrade para vídeo no Pix — {price}",
-    upPixNote: "{pixPct}% OFF no Pix · seu banco soma {iof} de IOF (total {total})",
+    upPixNote: "Pix: você paga exatamente o valor mostrado, o IOF já está incluído",
     upCard: "Upgrade no cartão / Apple Pay / Google Pay — {price}",
   },
 };

@@ -17,10 +17,12 @@ export const FUNNEL_EVENTS = [
   "pix_copied",
   "pix_paid",
   "payment_completed",
+  "pick_tap",
+  "engaged",
 ] as const;
 export type FunnelEvent = (typeof FUNNEL_EVENTS)[number];
 
-export const CLIENT_FUNNEL_EVENTS = ["homepage_view", "create_view", "photo_uploaded", "preview_shown", "pix_copied", "upload_start", "upload_success", "upload_fail", "sample_used"] as const;
+export const CLIENT_FUNNEL_EVENTS = ["homepage_view", "create_view", "photo_uploaded", "preview_shown", "pix_copied", "upload_start", "upload_success", "upload_fail", "sample_used", "pick_tap", "engaged"] as const;
 
 /** Why a phone upload failed (client photo prep). Stored as upload_fail:r:<reason> and upload_fail:d:<device>:r:<reason>. */
 export const UPLOAD_FAIL_REASONS = ["heic_convert_fail", "decode_fail", "bad_type", "too_large", "read_fail", "empty_file", "other"] as const;
@@ -43,6 +45,8 @@ export const FUNNEL_LABELS: Record<FunnelEvent, string> = {
   pix_copied: "Pix code copied",
   pix_paid: "Pix paid (inline)",
   payment_completed: "Payment completed",
+  pick_tap: "Photo button tapped",
+  engaged: "Visitor touched / scrolled (real human)",
 };
 /** Short names Hayden uses: upload / generate / preview / buy / pix. */
 export const FUNNEL_SHORT: Partial<Record<FunnelEvent, string>> = {
@@ -55,7 +59,7 @@ const KEEP_SECONDS = 90 * 24 * 60 * 60;
 const TZ = "America/Chicago";
 
 export type FunnelEntry = { ts: number; event: FunnelEvent; email?: string; orderId?: string; lang?: Locale; device?: Device; variant?: Variant; reason?: UploadFailReason };
-export type FunnelExtra = { email?: string; orderId?: string; lang?: Locale; device?: Device | null; variant?: Variant | null; reason?: UploadFailReason };
+export type FunnelExtra = { inapp?: boolean; email?: string; orderId?: string; lang?: Locale; device?: Device | null; variant?: Variant | null; reason?: UploadFailReason };
 export type DayCounts = Record<FunnelEvent, number>;
 /** Per-language daily counts, stored in the same day hash as "<event>:en" / "<event>:es". */
 export type LangDayCounts = Record<Locale, DayCounts>;
@@ -99,6 +103,8 @@ export async function logFunnelEvent(event: FunnelEvent, extra: FunnelExtra = {}
       p.hincrby(dk, `${event}:d:${extra.device}`, 1);
     }
     if (extra.variant) p.hincrby(dk, `${event}:v:${extra.variant}`, 1);
+    // Facebook / Instagram in-app browser split.
+    if (extra.inapp) p.hincrby(dk, `${event}:i:1`, 1);
     if (event === "upload_fail" && extra.reason) {
       entry.reason = extra.reason;
       p.hincrby(dk, `upload_fail:r:${extra.reason}`, 1);

@@ -2,8 +2,9 @@
 
 import { useEffect } from "react";
 import { localeFromPath, toLocale, type Locale } from "@/lib/locale";
+import { isMetaInApp } from "@/lib/inapp";
 
-type ClientEvent = "homepage_view" | "create_view" | "photo_uploaded" | "preview_shown" | "pix_copied" | "upload_start" | "upload_success" | "upload_fail" | "sample_used";
+type ClientEvent = "homepage_view" | "create_view" | "photo_uploaded" | "preview_shown" | "pix_copied" | "upload_start" | "upload_success" | "upload_fail" | "sample_used" | "pick_tap" | "engaged";
 
 const ATTRIB_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "fbclid"];
 /** Keeps UTM + fbclid from the ad landing for this tab session, so checkout / Pix can carry them. */
@@ -51,10 +52,10 @@ function pageLocale(): Locale {
 }
 
 /** Fire-and-forget funnel beacon. Never throws and never affects the page. */
-export function trackFunnel(event: ClientEvent, lang?: Locale, orderId?: string, reason?: string): void {
+export function trackFunnel(event: ClientEvent, lang?: Locale, orderId?: string, reason?: string, inapp?: boolean): void {
   try {
     if (typeof window === "undefined" || isAdminVisit()) return;
-    const body = JSON.stringify({ event, lang: lang ?? pageLocale(), variant: pageVariant(), ...(orderId ? { orderId } : {}), ...(reason ? { reason } : {}) });
+    const body = JSON.stringify({ event, lang: lang ?? pageLocale(), variant: pageVariant(), inapp: inapp ?? isMetaInApp(), ...(orderId ? { orderId } : {}), ...(reason ? { reason } : {}) });
     if (navigator.sendBeacon) {
       const ok = navigator.sendBeacon("/api/funnel", new Blob([body], { type: "application/json" }));
       if (ok) return;
@@ -70,11 +71,54 @@ export function trackFunnel(event: ClientEvent, lang?: Locale, orderId?: string,
   }
 }
 
-/** Logs a page view once per mount. Renders nothing. */
+/** Beacon for a client-side JS error on a funnel page (stored as a short list for debugging, never blocks anything). */
+function reportJsError(msg: string): void {
+  try {
+    const body = JSON.stringify({ event: "js_error", msg: msg.slice(0, 200), page: window.location.pathname });
+    if (navigator.sendBeacon && navigator.sendBeacon("/api/funnel", new Blob([body], { type: "application/json" }))) return;
+    void fetch("/api/funnel", { method: "POST", body, headers: { "Content-Type": "application/json" }, keepalive: true }).catch(() => {});
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * Logs a page view once per mount. Renders nothing.
+ * The view only counts once the page is visible to a person (pages loaded in the background or prerendered by an app do not count),
+ * and the first touch / scroll is logged as "engaged" so real humans can be told apart from ghost views.
+ */
 export default function FunnelTracker({ event, lang }: { event: "homepage_view" | "create_view"; lang?: Locale }) {
   useEffect(() => {
     captureAttrib();
-    trackFunnel(event, lang);
+    let counted = false;
+    const count = () => {
+      if (counted) return;
+      counted = true;
+      trackFunnel(event, lang);
+    };
+    if (document.visibilityState === "visible") count();
+    const onVis = () => {
+      if (document.visibilityState === "visible") count();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    let engaged = false;
+    const onTouch = () => {
+      if (engaged) return;
+      engaged = true;
+      trackFunnel("engaged", lang);
+    };
+    const evs = ["touchstart", "pointerdown", "scroll", "keydown"] as const;
+    evs.forEach((n) => window.addEventListener(n, onTouch, { passive: true, once: true }));
+    const onErr = (e: ErrorEvent) => reportJsError(e.message || "error");
+    const onRej = (e: PromiseRejectionEvent) => reportJsError("unhandled: " + String((e.reason && (e.reason.message || e.reason)) || ""));
+    window.addEventListener("error", onErr);
+    window.addEventListener("unhandledrejection", onRej);
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      evs.forEach((n) => window.removeEventListener(n, onTouch));
+      window.removeEventListener("error", onErr);
+      window.removeEventListener("unhandledrejection", onRej);
+    };
   }, [event, lang]);
   return null;
 }

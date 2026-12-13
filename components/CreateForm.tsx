@@ -17,6 +17,7 @@ import PtTrustLines from "@/components/PtTrustLines";
 import { preparePhoto, PhotoPrepError, type PrepStage } from "@/lib/photo-prep";
 import { UPLOAD_T } from "@/lib/copy-upload";
 import PreviewStage from "@/components/PreviewStage";
+import ProgressOverlay from "@/components/ProgressOverlay";
 import { IAB_TIP, isMetaInApp } from "@/lib/inapp";
 
 const MAX_NAMES = 3;
@@ -273,7 +274,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
     clearTimeout(tipTimer.current);
     setIabTip(false);
     const seq = ++pickSeq.current;
-    if (!bonus) trackFunnel("upload_start", locale);
+    if (!bonus) trackFunnel("upload_start", locale, undefined, undefined, inApp);
     setError(null);
     setUploadErr(null);
     setDemoPhoto(false);
@@ -289,8 +290,8 @@ export default function CreateForm({ locale, config, variant = "default", startH
       if (seq !== pickSeq.current) return;
       setPhoto(ready);
       if (!bonus) {
-        trackFunnel("upload_success", locale);
-        trackFunnel("photo_uploaded", locale);
+        trackFunnel("upload_success", locale, undefined, undefined, inApp);
+        trackFunnel("photo_uploaded", locale, undefined, undefined, inApp);
         pixelTrack("Lead", { content_name: "photo_upload", language: locale });
       }
       setTimeout(() => {
@@ -303,7 +304,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
       const reason = err instanceof PhotoPrepError ? err.reason : "other";
       setPrep(null);
       setUploadErr(U.err[reason]);
-      if (!bonus) trackFunnel("upload_fail", locale, undefined, reason);
+      if (!bonus) trackFunnel("upload_fail", locale, undefined, reason, inApp);
       if (inApp) setIabTip(true);
     }
   }
@@ -327,7 +328,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
     clearCartoon();
     setDemoPhoto(true);
     setSamplePreview(false);
-    if (!bonus) trackFunnel("sample_used", locale);
+    if (!bonus) trackFunnel("sample_used", locale, undefined, undefined, inApp);
   }
 
   function checkDetails(needPhoto: boolean, needEmail = false, hasPhoto = !!photo): string[] | null {
@@ -652,7 +653,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
   // PT-BR (BRL): prices follow the chosen payment (Pix / card); /pt-br/start is Pix-first with its ad price.
   const ptTiers = (pm: Pay): Tier[] => {
     const ph = ptQuote("photo", false, pm), v1 = ptQuote("video", false, pm), v2 = ptQuote("video", true, pm);
-    const sub = pm === "pix" ? "no Pix" : undefined;
+    const sub = pm === "pix" ? (ph.cents === ptQuote("photo", false, "card").cents ? "Pix ou cartão" : "no Pix") : undefined;
     return [
       { id: "photo", title: F.tierPhoto, price: ph.label, sub, desc: F.tierPhotoDesc },
       { id: "video", title: F.tierVideo, price: v1.label, sub, desc: F.tierVideoDesc },
@@ -722,7 +723,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
   const pickerBlock = (
     <div className="space-y-2" data-testid="photo-picker">
       {/* No capture attribute here: that would hide the gallery on Android / Meta in-app browsers. In the Facebook/Instagram browser `accept` is dropped too (its picker silently fails with it). */}
-      <input ref={libraryRef} id={pickId} data-testid="photo-input" type="file" accept={inApp ? undefined : "image/*,.heic,.heif"} onChange={onPick} className="sr-only" tabIndex={-1} />
+      {photoReady && !prep ? <input ref={libraryRef} id={pickId} data-testid="photo-input" type="file" accept={inApp ? undefined : "image/*,.heic,.heif"} onChange={onPick} className="sr-only" tabIndex={-1} /> : null}
       <input ref={cameraRef} id={camId} type="file" accept="image/*" capture="environment" onChange={onPick} className="sr-only" tabIndex={-1} />
       {photoReady && !prep ? (
         <div className="flex items-center gap-3 rounded-2xl border-2 border-pine bg-white p-2" data-testid="photo-ready">
@@ -739,19 +740,19 @@ export default function CreateForm({ locale, config, variant = "default", startH
           <label htmlFor={pickId} className="flex min-h-[48px] shrink-0 cursor-pointer items-center rounded-xl border-2 border-pine/50 px-3 text-[15px] font-bold text-pine">{U.change}</label>
         </div>
       ) : (
-        <label
-          htmlFor={pickId}
+        <div
           data-testid="pick-photo"
           aria-disabled={!!prep}
-          onClick={armIabTip}
-          className={"flex min-h-[72px] w-full cursor-pointer items-center justify-center gap-3 rounded-2xl border-4 border-berry-dark bg-berry px-3 py-2 text-white shadow-md active:scale-[0.99]" + (prep ? " pointer-events-none opacity-80" : "")}
+          className={"relative flex min-h-[72px] w-full cursor-pointer items-center justify-center gap-3 rounded-2xl border-4 border-berry-dark bg-berry px-3 py-2 text-white shadow-md active:scale-[0.99]" + (prep ? " pointer-events-none opacity-80" : "")}
         >
           <svg viewBox="0 0 24 24" width="34" height="34" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z" /><circle cx="12" cy="13.5" r="3.8" /></svg>
           <span className="text-left leading-tight">
             <b className="block text-[21px] leading-tight">{U.pick}</b>
             <span className="block text-[13px] font-semibold text-white/90">{U.pickSub}</span>
           </span>
-        </label>
+          {/* The real file input sits invisibly ON TOP of the big button: the finger taps the input itself (no label forwarding), the most reliable pattern in Facebook / Instagram / Android WebViews. */}
+          <input ref={libraryRef} id={pickId} data-testid="photo-input" type="file" accept={inApp ? undefined : "image/*,.heic,.heif"} onChange={onPick} onClick={() => { trackFunnel("pick_tap", locale, undefined, undefined, inApp); armIabTip(); }} disabled={!!prep} aria-label={U.pick} className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0" />
+        </div>
       )}
       {prep && (
         <div role="status" aria-live="polite" data-testid="photo-progress" className="space-y-1">
@@ -949,6 +950,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
         </>
       )}
 
+      <ProgressOverlay locale={locale} prep={prep ? { label: prep.label, pct: prep.pct } : null} making={makingPreview} />
       {!bonus && showForm && makingPreview && <ChristmasLoader mode="preview" names={names} locale={locale} title={t.loadingPreview} />}
 
       {!bonus && showForm && fallbackNote && (
@@ -975,21 +977,6 @@ export default function CreateForm({ locale, config, variant = "default", startH
             </>
           )}
           {messageBlock}
-          {isStart ? null : isPt ? (
-            <div className="text-center text-lg">
-              <p className="font-bold text-pine">{t.skipTitle}</p>
-              <button type="button" onClick={() => void goToCheckout("video", "pix")} disabled={busy || makingPreview} className="mx-1 min-h-[48px] underline">
-                {fill(t.skipPix, { ...vars, price: ptQuote("video", false, "pix").label })}
-              </button>
-              <button type="button" onClick={() => void goToCheckout("video", "card")} disabled={busy || makingPreview} className="mx-1 min-h-[48px] underline">
-                {fill(t.skipCard, { price: ptQuote("video", false, "card").label })}
-              </button>
-            </div>
-          ) : (
-            <button type="button" onClick={() => void goToCheckout("video")} disabled={busy || makingPreview} className="mx-auto block min-h-[48px] text-lg underline">
-              {t.skip}
-            </button>
-          )}
         </>
       )}
       {resultShowing && isPt && (
