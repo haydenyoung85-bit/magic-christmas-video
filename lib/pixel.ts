@@ -29,7 +29,7 @@ export function ensurePixel(): Fbq | null {
     }
     if (!window.__mcvPixelInit) {
       window.__mcvPixelInit = true;
-      window.fbq("init", META_PIXEL_ID);
+      window.fbq("init", (window as unknown as { __mcvPixelId?: string }).__mcvPixelId || META_PIXEL_ID);
     }
     return window.fbq;
   } catch {

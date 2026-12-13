@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
 import HomeContent from "@/components/HomeContent";
+import { getSiteConfig } from "@/lib/site-config";
+import { fill, priceVars } from "@/lib/site-config-shared";
 
-export const metadata: Metadata = {
-  title: "Video Mágico de Navidad — Video de Navidad con tu foto",
-  description: "Convierte cualquier foto en un video mágico de Navidad. $39.99 pago único.",
-};
+export const revalidate = 15;
 
-export default function HomeEs() {
-  return <HomeContent locale="es" />;
+export async function generateMetadata(): Promise<Metadata> {
+  const c = await getSiteConfig();
+  const v = priceVars(c, "es");
+  return { title: fill(c.copy["es"].seo.title, v), description: fill(c.copy["es"].seo.description, v) };
+}
+
+export default async function HomeEs() {
+  return <HomeContent locale="es" config={await getSiteConfig()} />;
 }

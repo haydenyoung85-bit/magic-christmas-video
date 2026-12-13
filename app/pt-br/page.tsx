@@ -1,17 +1,26 @@
 import type { Metadata } from "next";
 import PtBrHome from "@/components/PtBrHome";
+import { getSiteConfig } from "@/lib/site-config";
+import { fill, priceVars } from "@/lib/site-config-shared";
 
-export const metadata: Metadata = {
-  title: "Vídeo Mágico de Natal — Seu filme de Natal com a sua foto",
-  description: "Transforme sua foto no seu próprio filme de Natal. Veja a prévia grátis primeiro. 10% OFF no Pix.",
-  alternates: { languages: { en: "/", es: "/es", "pt-BR": "/pt-br" } },
-  openGraph: { locale: "pt_BR" },
-};
+export const revalidate = 15;
 
-export default function HomePtBr() {
+export async function generateMetadata(): Promise<Metadata> {
+  const c = await getSiteConfig();
+  const v = priceVars(c, "pt-br");
+  return {
+    title: fill(c.copy["pt-br"].seo.title, v),
+    description: fill(c.copy["pt-br"].seo.description, v),
+    alternates: { languages: { en: "/", es: "/es", "pt-BR": "/pt-br" } },
+    openGraph: { locale: "pt_BR" },
+  };
+}
+
+export default async function HomePtBr() {
+  const config = await getSiteConfig();
   return (
     <div lang="pt-BR">
-      <PtBrHome />
+      <PtBrHome config={config} />
     </div>
   );
 }

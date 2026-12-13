@@ -8,8 +8,11 @@ import { handlePaid, saveOrder, type Order } from "@/lib/orders";
 import { markEmailPaid } from "@/lib/abandon";
 import { siteUrl } from "@/lib/env";
 import { createCheckoutSession } from "@/lib/stripeCheckout";
-import { currencyFor, pricesFor, stripeLocale, toLocale, tr } from "@/lib/locale";
-import { PIX_DISCOUNT_TAG, PRICE_BRL_PIX, toPay } from "@/lib/ptbr";
+import { currencyFor, stripeLocale, toLocale, tr } from "@/lib/locale";
+import { toPay } from "@/lib/ptbr";
+import { getSiteConfig } from "@/lib/site-config";
+import { priceTable } from "@/lib/site-config-shared";
+import { scheduleAbandoned } from "@/lib/abandon";
 import { normalizeWhatsapp } from "@/lib/whatsapp";
 import { cleanText, MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH, MAX_NAMES } from "@/lib/prompt";
 import { isEmail, MAX_PHOTO_BYTES, MIME_FOR, sniffImage } from "@/lib/validate";
@@ -65,7 +68,7 @@ export async function POST(req: Request) {
     const message = cleanText(String(form.get("message") ?? ""));
     if (message.length > MAX_MESSAGE_LENGTH) return fail(tr(LOC, `Please keep your message under ${MAX_MESSAGE_LENGTH} letters.`, `Escribe un mensaje de menos de ${MAX_MESSAGE_LENGTH} letras.`, `Escreva uma mensagem com menos de ${MAX_MESSAGE_LENGTH} letras.`));
     const email = String(form.get("email") ?? "").trim();
-    if (!isEmail(email)) return fail(tr(LOC, "Please check your email address. It should look like name@example.com.", "Revisa tu correo electrónico. Debe verse así: nombre@ejemplo.com.", "Confira seu e-mail. Ele deve ficar assim: nome@exemplo.com."));
+    if (email && !isEmail(email)) return fail(tr(LOC, "Please check your email address. It should look like name@example.com.", "Revisa tu correo electrónico. Debe verse así: nombre@ejemplo.com.", "Confira seu e-mail. Ele deve ficar assim: nome@exemplo.com."));
 
     const id = crypto.randomUUID();
     let photoUrl = preview?.photoUrl ?? "";
@@ -81,7 +84,9 @@ export async function POST(req: Request) {
     // /pt-br only: Pix = separate 10%-off checkout; WhatsApp is optional.
     const isPt = locale === "pt-br";
     const pay = isPt ? toPay(form.get("pay")) : undefined;
-    const PRICE = isPt && pay === "pix" ? PRICE_BRL_PIX : pricesFor(locale);
+    const cfg = await getSiteConfig();
+    const PRICE = priceTable(cfg, locale, isPt && pay === "pix" ? "pix" : "card");
+    const PIX_DISCOUNT_TAG = cfg.prices.pixDiscountPct + "pct";
     const currency = currencyFor(locale);
     const rawWa = isPt ? String(form.get("whatsapp") ?? "").trim() : "";
     const whatsapp = rawWa ? normalizeWhatsapp(rawWa) : null;
@@ -112,7 +117,7 @@ export async function POST(req: Request) {
       // &sample=1 on the admin link uses a bundled clip instead of the AI model (free pipeline test).
       if (form.get("sample") === "1") await saveOrder({ ...order, sample: true });
       await handlePaid(id);
-      await markEmailPaid(email);
+      if (email) await markEmailPaid(email);
       return NextResponse.json({ url: `/processing/${id}?paid=1${langQ}` });
     }
 
@@ -132,7 +137,7 @@ export async function POST(req: Request) {
     const session = await createCheckoutSession({
       mode: "payment",
       branding_settings: { display_name: "Magic Christmas Video" },
-      customer_email: email,
+      ...(email ? { customer_email: email } : {}),
       client_reference_id: id,
       metadata: { orderId: id, product, locale, app: "magic-christmas-video", market: locale, lang: locale, currency, ...ptMeta, ...(bundle ? { bundle: "1" } : {}) },
       payment_intent_data: { metadata: { orderId: id, product, app: "magic-christmas-video", market: locale, lang: locale, currency, ...ptMeta } },
@@ -142,7 +147,9 @@ export async function POST(req: Request) {
       cancel_url: `${base}${tr(LOC, "/cancel", "/cancel?lang=es", "/cancel?lang=pt-br")}`,
     }, locale, pay);
     if (!session.url) throw new Error("No checkout URL");
-    await logFunnelEvent("checkout_started", { email, orderId: id, lang: locale });
+    await logFunnelEvent("checkout_started", { ...(email ? { email } : {}), orderId: id, lang: locale });
+    // Email typed on the preview card (not at the first step): now the one abandoned reminder can be scheduled.
+    if (email && preview && !preview.email) await scheduleAbandoned({ email, previewId: preview.previewId, locale }).catch((e) => console.error("[checkout] abandoned schedule failed", e));
     return NextResponse.json({ url: session.url, value: amountCents / 100 });
   } catch (e) {
     console.error("checkout error", e);

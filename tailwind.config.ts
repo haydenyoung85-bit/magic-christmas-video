@@ -5,12 +5,12 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        cream: "#FFF8EC",
+        cream: "rgb(var(--c-cream) / <alpha-value>)",
         paper: "#FFFDF7",
-        berry: { DEFAULT: "#B3121F", dark: "#8E0E19" },
-        pine: { DEFAULT: "#165B33", dark: "#0F4426" },
-        gold: { DEFAULT: "#E0A526", dark: "#9A6B00" },
-        ink: "#2B1A14",
+        berry: { DEFAULT: "rgb(var(--c-berry) / <alpha-value>)", dark: "rgb(var(--c-berry-dark) / <alpha-value>)" },
+        pine: { DEFAULT: "rgb(var(--c-pine) / <alpha-value>)", dark: "rgb(var(--c-pine-dark) / <alpha-value>)" },
+        gold: { DEFAULT: "rgb(var(--c-gold) / <alpha-value>)", dark: "rgb(var(--c-gold-dark) / <alpha-value>)" },
+        ink: "rgb(var(--c-ink) / <alpha-value>)",
       },
       fontFamily: {
         heading: ["var(--font-fredoka)", "system-ui", "sans-serif"],

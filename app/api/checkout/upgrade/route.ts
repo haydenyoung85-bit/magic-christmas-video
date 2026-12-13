@@ -4,8 +4,10 @@ import { logFunnelEvent } from "@/lib/funnel";
 import { getOrder, saveOrder, type Order } from "@/lib/orders";
 import { siteUrl } from "@/lib/env";
 import { createCheckoutSession } from "@/lib/stripeCheckout";
-import { PIX_DISCOUNT_TAG, PRICE_BRL_PIX, toPay } from "@/lib/ptbr";
-import { currencyFor, pricesFor, stripeLocale, toLocale, tr } from "@/lib/locale";
+import { toPay } from "@/lib/ptbr";
+import { getSiteConfig } from "@/lib/site-config";
+import { priceTable } from "@/lib/site-config-shared";
+import { currencyFor, stripeLocale, toLocale, tr } from "@/lib/locale";
 
 export const runtime = "nodejs";
 
@@ -26,7 +28,9 @@ export async function POST(req: Request) {
     const LOC = toLocale(photo.locale);
     const isPt = LOC === "pt-br";
     const pay = isPt ? toPay(body.pay) : undefined;
-    const PRICE = isPt && pay === "pix" ? PRICE_BRL_PIX : pricesFor(LOC);
+    const cfg = await getSiteConfig();
+    const PRICE = priceTable(cfg, LOC, isPt && pay === "pix" ? "pix" : "card");
+    const PIX_DISCOUNT_TAG = cfg.prices.pixDiscountPct + "pct";
     const ptMeta = isPt ? { payMethod: pay!, ...(pay === "pix" ? { pixDiscount: PIX_DISCOUNT_TAG } : {}), ...(photo.whatsapp ? { whatsapp: photo.whatsapp } : {}) } : {};
     const currency = currencyFor(LOC);
     if (photo.upgradedTo) return NextResponse.json({ url: `/processing/${photo.upgradedTo}${tr(LOC, "", "?lang=es", "?lang=pt-br")}` });
@@ -56,7 +60,7 @@ export async function POST(req: Request) {
     const session = await createCheckoutSession({
       mode: "payment",
       branding_settings: { display_name: "Magic Christmas Video" },
-      customer_email: photo.email,
+      ...(photo.email ? { customer_email: photo.email } : {}),
       client_reference_id: id,
       metadata: { orderId: id, product: "upgrade", upgradeOf: photo.id, locale: LOC, app: "magic-christmas-video", market: LOC, lang: LOC, currency, ...ptMeta },
       payment_intent_data: { metadata: { orderId: id, product: "upgrade", app: "magic-christmas-video", market: LOC, lang: LOC, currency, ...ptMeta } },

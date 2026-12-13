@@ -5,92 +5,13 @@ import { useEffect, useState } from "react";
 import ChristmasLoader from "@/components/ChristmasLoader";
 import ShareButton from "@/components/ShareButton";
 import { pixelPurchaseOnce, pixelTrack } from "@/lib/pixel";
-import { currencyFor, localePath, pricesFor, qLang, toLocale, type Locale } from "@/lib/locale";
-import { ptQuote } from "@/lib/ptbr";
-import { waLink, waMessage } from "@/lib/whatsapp";
+import { currencyFor, localePath, qLang, toLocale, type Locale } from "@/lib/locale";
+import { waLink } from "@/lib/whatsapp";
+import { DELIVERY_T } from "@/lib/copy-delivery";
+import { DEFAULT_CONFIG, fill, priceTable, priceVars, publicConfig, quote, type PublicConfig, type SiteConfig } from "@/lib/site-config-shared";
 
 type Status = "awaiting_payment" | "paid" | "processing" | "ready" | "failed" | "missing";
 
-const T = {
-  en: {
-    ready: "Your video is ready!",
-    photoReady: "Your Christmas photo is ready!",
-    download: "Download My Video",
-    downloadPhoto: "Download My Photo",
-    emailed: "We also emailed it to you.",
-    bonusTitle: "You have a second video included",
-    bonusText: "Use a different photo and new names.",
-    bonusBtn: "Create Your Second Video (Already Paid!)",
-    upTitle: "Watch it come alive!",
-    upText: "Turn this exact photo into an animated Christmas video with music and falling snow.",
-    upBtn: "Upgrade to the animated video for just $25.00 more",
-    upDone: "Your animated video is on its way!",
-    upSee: "See my video",
-    trust: "Secure Stripe checkout · 100% satisfaction guarantee",
-    failed: "Sorry, something went wrong",
-    missing: "We could not find your order",
-    help1: "Please email us",
-    help2: "and we will fix it or give your money back. Keep this web page address handy so we can find your order.",
-    at: "at",
-    home: "Back to Home",
-    keepOpen: "Please keep this page open. We will also email you.",
-    oneMoment: "One moment...",
-    photoAlt: "Your Christmas photo",
-    err: "Something went wrong. Please try again.",
-  },
-  es: {
-    ready: "¡Tu video está listo!",
-    photoReady: "¡Tu foto de Navidad está lista!",
-    download: "Descargar mi video",
-    downloadPhoto: "Descargar mi foto",
-    emailed: "También te lo enviamos por correo.",
-    bonusTitle: "Tienes un segundo video incluido",
-    bonusText: "Usa otra foto y nombres nuevos.",
-    bonusBtn: "Crear mi segundo video (¡ya está pagado!)",
-    upTitle: "¡Mira cómo cobra vida!",
-    upText: "Convierte esta misma foto en un video animado de Navidad con música y nieve.",
-    upBtn: "Mejóralo al video animado por solo $25.00 más",
-    upDone: "¡Tu video animado ya viene en camino!",
-    upSee: "Ver mi video",
-    trust: "Pago seguro con Stripe · Garantía de satisfacción del 100%",
-    failed: "Lo sentimos, algo salió mal",
-    missing: "No encontramos tu pedido",
-    help1: "Escríbenos",
-    help2: "y lo arreglamos o te devolvemos tu dinero. Guarda la dirección de esta página para que podamos encontrar tu pedido.",
-    at: "a",
-    home: "Volver al inicio",
-    keepOpen: "Mantén esta página abierta. También te enviaremos un correo.",
-    oneMoment: "Un momento...",
-    photoAlt: "Tu foto de Navidad",
-    err: "Algo salió mal. Inténtalo de nuevo.",
-  },
-  "pt-br": {
-    ready: "Seu vídeo está pronto!",
-    photoReady: "Sua foto de Natal está pronta!",
-    download: "Baixar meu vídeo",
-    downloadPhoto: "Baixar minha foto",
-    emailed: "Também mandamos para o seu e-mail.",
-    bonusTitle: "Você tem um segundo vídeo incluído",
-    bonusText: "Use outra foto e nomes novos.",
-    bonusBtn: "Criar meu segundo vídeo (já está pago!)",
-    upTitle: "Veja ganhar vida!",
-    upText: "Transforme esta mesma foto em um vídeo de Natal animado, com música e neve caindo.",
-    upBtn: "Transformar em vídeo animado por só mais R$ 50,00",
-    upDone: "Seu vídeo animado já está a caminho!",
-    upSee: "Ver meu vídeo",
-    trust: "Pagamento seguro com Stripe · Garantia de satisfação de 100%",
-    failed: "Desculpe, algo deu errado",
-    missing: "Não encontramos seu pedido",
-    help1: "Mande um e-mail para nós",
-    help2: "e a gente resolve ou devolve seu dinheiro. Guarde o endereço desta página para encontrarmos seu pedido.",
-    at: "em",
-    home: "Voltar ao início",
-    keepOpen: "Deixe esta página aberta. Também vamos te mandar um e-mail.",
-    oneMoment: "Um momento...",
-    photoAlt: "Sua foto de Natal",
-    err: "Algo deu errado. Tente de novo.",
-  },
-};
 
 export default function Processing({ params }: { params: { orderId: string } }) {
   const [status, setStatus] = useState<Status>("awaiting_payment");
@@ -147,7 +68,15 @@ export default function Processing({ params }: { params: { orderId: string } }) 
     };
   }, [params.orderId]);
 
-  const t = T[locale];
+  const [pc, setPc] = useState<PublicConfig | null>(null);
+  useEffect(() => {
+    fetch("/api/public-config?lang=" + locale).then((r) => (r.ok ? r.json() : null)).then((j) => j && setPc(j)).catch(() => {});
+  }, [locale]);
+  const cfgP = pc ?? publicConfig(DEFAULT_CONFIG, locale);
+  const cfgFull = { ...DEFAULT_CONFIG, prices: cfgP.prices, toggles: cfgP.toggles } as SiteConfig;
+  const vars = priceVars(cfgFull, locale);
+  const t = Object.fromEntries(Object.entries({ ...(DELIVERY_T[locale] as Record<string, string>), ...cfgP.copy.delivery }).map(([k, v]) => [k, fill(v, vars)])) as Record<string, string>;
+  const ptQuote = (p: "video" | "photo" | "upgrade", b: boolean, pay: "pix" | "card") => quote(cfgFull, p, b, pay);
   const q = qLang(locale);
 
   async function startUpgrade(pay: "pix" | "card" = "card") {
@@ -167,7 +96,7 @@ export default function Processing({ params }: { params: { orderId: string } }) 
         return;
       }
       if (String(data.url).startsWith("http")) {
-        pixelTrack("InitiateCheckout", { value: typeof data.value === "number" ? data.value : pricesFor(locale).upgrade / 100, currency: currencyFor(locale).toUpperCase(), content_name: "Video upgrade", language: locale });
+        pixelTrack("InitiateCheckout", { value: typeof data.value === "number" ? data.value : priceTable(cfgFull, locale).upgrade / 100, currency: currencyFor(locale).toUpperCase(), content_name: "Video upgrade", language: locale });
       }
       setTimeout(() => {
         window.location.href = data.url;
@@ -199,13 +128,13 @@ export default function Processing({ params }: { params: { orderId: string } }) 
         <p className="text-xl font-bold">{t.emailed}</p>
         {locale === "pt-br" && (
           <a
-            href={waLink(wa, waMessage(`${typeof window !== "undefined" ? window.location.origin : ""}${downloadUrl}`, isPhoto ? "photo" : "video"))}
+            href={waLink(wa, fill(isPhoto ? t.waMsgPhoto : t.waMsgVideo, { link: `${typeof window !== "undefined" ? window.location.origin : ""}${downloadUrl}` }))}
             target="_blank"
             rel="noopener noreferrer"
             data-testid="wa-save"
             className="btn !min-h-[72px] !bg-[#1F8F4A] !text-xl !text-white"
           >
-            💬 Abrir / Salvar no WhatsApp
+            {t.waSave}
           </a>
         )}
 
@@ -217,11 +146,11 @@ export default function Processing({ params }: { params: { orderId: string } }) 
             {locale === "pt-br" ? (
               <div className="space-y-2">
                 <button type="button" onClick={() => void startUpgrade("pix")} disabled={upBusy} className="btn btn-green !min-h-[76px] !text-xl disabled:opacity-70">
-                  {upBusy ? t.oneMoment : `Upgrade para vídeo no Pix — ${ptQuote("upgrade", false, "pix").label}`}
+                  {upBusy ? t.oneMoment : fill(t.upPix, { price: ptQuote("upgrade", false, "pix").label })}
                 </button>
-                <p className="text-base font-bold text-pine">10% OFF no Pix · seu banco soma {ptQuote("upgrade", false, "pix").iofLabel} de IOF (total {ptQuote("upgrade", false, "pix").totalLabel})</p>
+                <p className="text-base font-bold text-pine">{fill(t.upPixNote, { ...vars, iof: ptQuote("upgrade", false, "pix").iofLabel, total: ptQuote("upgrade", false, "pix").totalLabel })}</p>
                 <button type="button" onClick={() => void startUpgrade("card")} disabled={upBusy} className="btn btn-light !min-h-[64px] !text-xl disabled:opacity-70">
-                  {upBusy ? t.oneMoment : `Upgrade no cartão / Apple Pay / Google Pay — ${ptQuote("upgrade", false, "card").label}`}
+                  {upBusy ? t.oneMoment : fill(t.upCard, { price: ptQuote("upgrade", false, "card").label })}
                 </button>
               </div>
             ) : (
@@ -265,7 +194,7 @@ export default function Processing({ params }: { params: { orderId: string } }) 
   );
 }
 
-function BonusCard({ url, t }: { url: string; t: (typeof T)["en"] }) {
+function BonusCard({ url, t }: { url: string; t: Record<string, string> }) {
   return (
     <section className="card space-y-3 text-center">
       <p className="text-4xl" aria-hidden>🎄🎁</p>

@@ -6,8 +6,10 @@ import FunnelTracker, { trackFunnel } from "@/components/FunnelTracker";
 import ChristmasLoader from "@/components/ChristmasLoader";
 import ExitReminder from "@/components/ExitReminder";
 import { pixelTrack, pixelTrackCustom } from "@/lib/pixel";
-import { currencyFor, pricesFor, qLang, type Locale } from "@/lib/locale";
-import { ptQuote, type Pay } from "@/lib/ptbr";
+import { currencyFor, qLang, type Locale } from "@/lib/locale";
+import type { Pay } from "@/lib/ptbr";
+import { CREATE_T } from "@/lib/copy-create";
+import { DEFAULT_CONFIG, fill, priceTable, priceVars, publicConfig, quote, type PublicConfig, type SiteConfig } from "@/lib/site-config-shared";
 import { normalizeWhatsapp } from "@/lib/whatsapp";
 import PtTrustLines from "@/components/PtTrustLines";
 
@@ -16,170 +18,6 @@ const MAX_MESSAGE = 120;
 
 type SavedPreview = { previewId: string; previewUrl: string; names: string; email: string };
 
-const T = {
-  en: {
-    title: "Make Your Video",
-    bonusTitle: "Make Your Second Video",
-    bonusIntro: "Your second video is already paid for. Choose a different photo and type new names.",
-    bonusUsed: "This second video has already been made.",
-    bonusSee: "See my second video",
-    bonusInvalid: "This second video link is not valid. Please use the button in your email.",
-    bonusSubmit: "Make My Second Video",
-    previewTitle: "Here is your free preview!",
-    previewAlt: "Your free storybook Christmas preview",
-    buy: "Get My Video — $39.99",
-    buyBundle: "Get Both Videos — $59.98",
-    bundle: "Add a second video for $19.99 (total $59.98)",
-    trust: "Secure Stripe checkout · 100% satisfaction guarantee",
-    photoOnly: "Just want the photo? $14.99",
-    payNote: "Next you will pay on a safe Stripe page. Love it or your money back.",
-    change: "Change my photo or names",
-    s1: "1. Your photo",
-    chosen: "Photo chosen:",
-    chosenAlt: "Your chosen photo",
-    choose: "Choose a Photo",
-    chooseOther: "Choose a Different Photo",
-    take: "Take a Photo Now",
-    types: "JPG, PNG, HEIC or WebP. Up to 10 MB.",
-    s2: "2. Who is it for?",
-    name: "Name",
-    nameHelp: "Names for the movie (people or pets)",
-    emailLabel: "Where should we send your video?",
-    emailHelp: "No spam, ever. We only email your preview and video.",
-    reassure: "Free preview · No payment yet · Takes 30 seconds",
-    addMsg: "Add a personal message (optional)",
-    addName: "Add Another Name",
-    msg: "A short message (optional)",
-    msgPh: "Merry Christmas! We love you.",
-    letters: (n: number) => `${n} of ${MAX_MESSAGE} letters`,
-    s3: "3. Where should we send it?",
-    email: "Your email",
-    oneMoment: "One moment...",
-    fallbackBuy: "Continue to checkout — $39.99",
-    fallbackBuyBundle: "Continue to checkout — both videos $59.98",
-    painting: "Painting...",
-    seePreview: "See My Free Preview",
-    freeFirst: "See your free preview first — pay only if you love it.",
-    skip: "Skip preview and go straight to checkout",
-    sale: "$39.99 one time",
-    movie: "Your own Christmas movie, ready tonight",
-    errPhoto: "Please choose a photo first.",
-    errName: "Please type at least one name.",
-    errEmail: "Please check your email address. It should look like name@example.com.",
-    errGeneric: "Something went wrong. Please try again.",
-    errNet: "We could not connect. Please check your internet and try again.",
-    noPreview: "We could not make your preview right now. You can still make your full video now.",
-    noShow: "We could not show your preview. You can still make your full video now.",
-  },
-  es: {
-    title: "Haz tu video",
-    bonusTitle: "Haz tu segundo video",
-    bonusIntro: "Tu segundo video ya está pagado. Elige otra foto y escribe nombres nuevos.",
-    bonusUsed: "Este segundo video ya fue creado.",
-    bonusSee: "Ver mi segundo video",
-    bonusInvalid: "Este enlace del segundo video no es válido. Usa el botón de tu correo.",
-    bonusSubmit: "Hacer mi segundo video",
-    previewTitle: "¡Aquí está tu vista previa gratis!",
-    previewAlt: "Tu vista previa gratis de Navidad",
-    buy: "Quiero mi video — $39.99",
-    buyBundle: "Quiero los dos videos — $59.98",
-    bundle: "Agrega un segundo video por $19.99 (total $59.98)",
-    trust: "Pago seguro con Stripe · Garantía de satisfacción del 100%",
-    photoOnly: "¿Solo quieres la foto? $14.99",
-    payNote: "Después pagarás en una página segura de Stripe. Si no te encanta, te devolvemos tu dinero.",
-    change: "Cambiar mi foto o los nombres",
-    s1: "1. Tu foto",
-    chosen: "Foto elegida:",
-    chosenAlt: "Tu foto elegida",
-    choose: "Elegir una foto",
-    chooseOther: "Elegir otra foto",
-    take: "Tomar una foto ahora",
-    types: "JPG, PNG, HEIC o WebP. Hasta 10 MB.",
-    s2: "2. ¿Para quién es?",
-    name: "Nombre",
-    nameHelp: "Nombres para la película (personas o mascotas)",
-    emailLabel: "¿A qué correo enviamos tu video?",
-    emailHelp: "Sin spam. Solo te enviamos tu vista previa y tu video.",
-    reassure: "Vista previa gratis · Sin pago todavía · Toma 30 segundos",
-    addMsg: "Agregar un mensaje personal (opcional)",
-    addName: "Agregar otro nombre",
-    msg: "Un mensaje corto (opcional)",
-    msgPh: "¡Feliz Navidad! Te queremos.",
-    letters: (n: number) => `${n} de ${MAX_MESSAGE} letras`,
-    s3: "3. ¿A dónde te lo enviamos?",
-    email: "Tu correo electrónico",
-    oneMoment: "Un momento...",
-    fallbackBuy: "Continuar al pago — $39.99",
-    fallbackBuyBundle: "Continuar al pago — los dos videos $59.98",
-    painting: "Pintando...",
-    seePreview: "Ver mi vista previa gratis",
-    freeFirst: "Primero mira tu vista previa gratis — paga solo si te encanta.",
-    skip: "Saltar la vista previa e ir directo al pago",
-    sale: "$39.99 pago único",
-    movie: "Tu propia película de Navidad, lista esta noche",
-    errPhoto: "Primero elige una foto.",
-    errName: "Escribe al menos un nombre.",
-    errEmail: "Revisa tu correo electrónico. Debe verse así: nombre@ejemplo.com.",
-    errGeneric: "Algo salió mal. Inténtalo de nuevo.",
-    errNet: "No pudimos conectarnos. Revisa tu internet e inténtalo de nuevo.",
-    noPreview: "No pudimos hacer tu vista previa ahora. Todavía puedes hacer tu video completo.",
-    noShow: "No pudimos mostrar tu vista previa. Todavía puedes hacer tu video completo.",
-  },
-  "pt-br": {
-    title: "Faça seu vídeo",
-    bonusTitle: "Faça seu segundo vídeo",
-    bonusIntro: "Seu segundo vídeo já está pago. Escolha outra foto e escreva nomes novos.",
-    bonusUsed: "Este segundo vídeo já foi feito.",
-    bonusSee: "Ver meu segundo vídeo",
-    bonusInvalid: "Este link do segundo vídeo não é válido. Use o botão do seu e-mail.",
-    bonusSubmit: "Fazer meu segundo vídeo",
-    previewTitle: "Aqui está sua prévia grátis!",
-    previewAlt: "Sua prévia grátis de Natal",
-    buy: "Quero meu vídeo — R$ 99,90",
-    buyBundle: "Quero os dois vídeos — R$ 149,80",
-    bundle: "Adicione um segundo vídeo por R$ 49,90 (total R$ 149,80)",
-    trust: "Pagamento seguro com Stripe · Garantia de satisfação de 100%",
-    photoOnly: "Só quer a foto? R$ 49,90",
-    payNote: "Em seguida você paga numa página segura da Stripe. Amou ou seu dinheiro de volta.",
-    change: "Trocar minha foto ou os nomes",
-    s1: "1. Sua foto",
-    chosen: "Foto escolhida:",
-    chosenAlt: "Sua foto escolhida",
-    choose: "Escolher uma foto",
-    chooseOther: "Escolher outra foto",
-    take: "Tirar uma foto agora",
-    types: "JPG, PNG, HEIC ou WebP. Até 10 MB.",
-    s2: "2. Para quem é?",
-    name: "Nome",
-    nameHelp: "Nomes para o filme (pessoas ou pets)",
-    emailLabel: "Para qual e-mail mandamos seu vídeo?",
-    emailHelp: "Nada de spam. Só mandamos sua prévia e seu vídeo.",
-    reassure: "Prévia grátis · Sem pagamento ainda · Leva 30 segundos",
-    addMsg: "Adicionar uma mensagem pessoal (opcional)",
-    addName: "Adicionar outro nome",
-    msg: "Uma mensagem curta (opcional)",
-    msgPh: "Feliz Natal! Amamos você.",
-    letters: (n: number) => `${n} de ${MAX_MESSAGE} letras`,
-    s3: "3. Para onde mandamos?",
-    email: "Seu e-mail",
-    oneMoment: "Um momento...",
-    fallbackBuy: "Continuar para o pagamento — R$ 99,90",
-    fallbackBuyBundle: "Continuar para o pagamento — os dois vídeos R$ 149,80",
-    painting: "Pintando...",
-    seePreview: "Ver minha prévia grátis",
-    freeFirst: "Veja sua prévia grátis primeiro — pague só se amar.",
-    skip: "Pular a prévia e ir direto para o pagamento",
-    sale: "Foto a partir de R$ 49,90 · Vídeo R$ 99,90 · 10% OFF no Pix",
-    movie: "Seu próprio filme de Natal, pronto hoje à noite",
-    errPhoto: "Primeiro escolha uma foto.",
-    errName: "Escreva pelo menos um nome.",
-    errEmail: "Confira seu e-mail. Ele deve ficar assim: nome@exemplo.com.",
-    errGeneric: "Algo deu errado. Tente de novo.",
-    errNet: "Não conseguimos conectar. Confira sua internet e tente de novo.",
-    noPreview: "Não conseguimos fazer sua prévia agora. Ainda dá para fazer seu vídeo completo.",
-    noShow: "Não conseguimos mostrar sua prévia. Ainda dá para fazer seu vídeo completo.",
-  },
-};
 
 /** Shrink the photo on the phone before upload (max 1024 px, JPEG). Falls back to the original file. */
 async function shrinkPhoto(file: File): Promise<Blob> {
@@ -202,10 +40,19 @@ async function shrinkPhoto(file: File): Promise<Blob> {
   }
 }
 
-export default function CreateForm({ locale }: { locale: Locale }) {
-  const t = T[locale];
+export default function CreateForm({ locale, config }: { locale: Locale; config?: PublicConfig }) {
+  const cfgP = config ?? publicConfig(DEFAULT_CONFIG, locale);
+  // Pricing helpers only need prices; the rest of SiteConfig is not used here.
+  const cfgFull = { ...DEFAULT_CONFIG, prices: cfgP.prices, toggles: cfgP.toggles } as SiteConfig;
+  const vars = priceVars(cfgFull, locale);
+  const t = Object.fromEntries(Object.entries({ ...(CREATE_T[locale] as Record<string, string>), ...cfgP.copy.create }).map(([k, v]) => [k, fill(v, vars)])) as Record<string, string>;
+  const showWa = cfgP.toggles.showWhatsAppField;
+  const showPhotoEntry = cfgP.toggles.showPhotoEntry;
+  const ptQuote = (product: "video" | "photo" | "upgrade", b: boolean, p: Pay) => quote(cfgFull, product, b, p);
+  const pixTag = fill(t.pixBadge ?? "", vars);
+  const trustItems = cfgP.copy.trustLines.map((x) => fill(x, vars));
   const STORE_KEY = locale === "en" ? "mcv:lastPreview" : `mcv:lastPreview:${locale}`;
-  const PRICE = pricesFor(locale);
+  const PRICE = priceTable(cfgFull, locale);
   const cameraRef = useRef<HTMLInputElement>(null);
   const libraryRef = useRef<HTMLInputElement>(null);
   const [photo, setPhoto] = useState<File | null>(null);
@@ -340,7 +187,7 @@ export default function CreateForm({ locale }: { locale: Locale }) {
     if (!bonus) trackFunnel("photo_uploaded", locale);
   }
 
-  function checkDetails(needPhoto: boolean, needEmail = true): string[] | null {
+  function checkDetails(needPhoto: boolean, needEmail = false): string[] | null {
     const cleanNames = names.map((n) => n.trim()).filter(Boolean);
     if (needPhoto && !photo && !cartoon) {
       setError(t.errPhoto);
@@ -350,7 +197,7 @@ export default function CreateForm({ locale }: { locale: Locale }) {
       setError(t.errName);
       return null;
     }
-    if (needEmail && !isEmail(email.trim())) {
+    if ((needEmail || email.trim()) && !isEmail(email.trim())) {
       setError(t.errEmail);
       return null;
     }
@@ -363,7 +210,6 @@ export default function CreateForm({ locale }: { locale: Locale }) {
     const cleanNames = checkDetails(true);
     if (!cleanNames || !photo) {
       if (photo && names.every((n) => !n.trim())) focusField(nameRef.current);
-      else if (photo && !isEmail(email.trim())) focusField(emailRef.current);
       return;
     }
     setPulse(false);
@@ -374,7 +220,7 @@ export default function CreateForm({ locale }: { locale: Locale }) {
       const fd = new FormData();
       fd.append("photo", small, "photo.jpg");
       cleanNames.forEach((n) => fd.append("names", n));
-      fd.append("email", email.trim());
+      if (email.trim()) fd.append("email", email.trim());
       fd.append("locale", locale);
       if (admin) fd.append("admin", admin);
       if (admin && sample) fd.append("sample", "1");
@@ -411,7 +257,7 @@ export default function CreateForm({ locale }: { locale: Locale }) {
     const cleanNames = checkDetails(false);
     if (!cleanNames) return;
     if (isPt && whatsapp.trim() && !normalizeWhatsapp(whatsapp)) {
-      setError("Confira seu WhatsApp. Ex.: (11) 99999-9999.");
+      setError(t.waInvalid);
       return;
     }
     if (!photo && !cartoon) return setError(t.errPhoto);
@@ -509,13 +355,13 @@ export default function CreateForm({ locale }: { locale: Locale }) {
   const bundleBox = (
     <label className="flex min-h-[44px] cursor-pointer items-center justify-center gap-2 px-1 py-1 text-left text-base text-ink/80">
       <input type="checkbox" checked={bundle} onChange={(e) => setBundle(e.target.checked)} className="h-5 w-5 shrink-0 accent-[#165B33]" />
-      <span>{isPt ? `Adicionar 2º vídeo por +${pay === "pix" ? "R$ 44,91" : "R$ 49,90"} (total ${ptQuote("video", true, pay).label}${pay === "pix" ? " no Pix" : ""})` : t.bundle}</span>
+      <span>{isPt ? fill(t.bundlePitch, { ...vars, secondVideo: pay === "pix" ? vars.secondVideoPix : vars.secondVideo, bundleTotal: ptQuote("video", true, pay).label + (pay === "pix" ? " no Pix" : "") }) : t.bundle}</span>
     </label>
   );
 
   const emailBlock = (
     <div>
-      <label htmlFor="email" className="mb-1 block text-xl font-bold">{t.emailLabel}</label>
+      <label htmlFor="email" className="mb-1 block text-lg font-bold">{t.emailLabel}</label>
       <input
         ref={emailRef}
         id="email"
@@ -525,11 +371,12 @@ export default function CreateForm({ locale }: { locale: Locale }) {
         autoComplete="email"
         autoCapitalize="none"
         spellCheck={false}
-        className="field"
+        className="field !text-base"
+        placeholder="name@example.com"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
       />
-      <p className="mt-1 text-lg">{t.emailHelp}</p>
+      <p className="mt-1 text-base text-ink/75">{t.emailHelp}</p>
     </div>
   );
   const messageBlock = (
@@ -558,7 +405,7 @@ export default function CreateForm({ locale }: { locale: Locale }) {
             placeholder={t.msgPh}
             onChange={(e) => setMessage(e.target.value)}
           />
-          <p className="mt-1 text-lg">{t.letters(message.length)}</p>
+          <p className="mt-1 text-lg">{t.letters.replace("{n}", String(message.length)).replace("{max}", String(MAX_MESSAGE))}</p>
         </div>
       </div>
     </div>
@@ -570,14 +417,14 @@ export default function CreateForm({ locale }: { locale: Locale }) {
   const priceLine = (q: ReturnType<typeof ptQuote>) =>
     pay === "pix" ? (
       <>
-        <b className="text-pine">{q.label} no Pix</b> <span className="text-base text-ink/70">(+ {q.iofLabel} IOF = {q.totalLabel} total)</span>
+        <b className="text-pine">{q.label} no Pix</b> {q.iof > 0 ? <span className="text-base text-ink/70">(+ {q.iofLabel} IOF = {q.totalLabel} total)</span> : null}
       </>
     ) : (
       <b className="text-pine">{q.label}</b>
     );
-  const waBlock = isPt ? (
+  const waBlock = isPt && showWa ? (
     <div>
-      <label htmlFor="whatsapp" className="mb-1 block text-xl font-bold">Receba por e-mail e WhatsApp</label>
+      <label htmlFor="whatsapp" className="mb-1 block text-xl font-bold">{t.waLabel}</label>
       <input
         id="whatsapp"
         name="whatsapp"
@@ -586,41 +433,43 @@ export default function CreateForm({ locale }: { locale: Locale }) {
         autoComplete="tel-national"
         className="field !text-base"
         value={whatsapp}
-        placeholder="WhatsApp (opcional) — ex: (11) 99999-9999"
+        placeholder={t.waPlaceholder}
         onChange={(e) => setWhatsapp(e.target.value)}
       />
-      <p className="mt-1 text-lg">Opcional. Só usamos para te mandar o link do seu vídeo.</p>
+      <p className="mt-1 text-lg">{t.waHelp}</p>
     </div>
   ) : null;
   const payBlock = isPt ? (
     <fieldset className="space-y-2" data-testid="pay-choice">
-      <legend className="mb-1 text-xl font-bold">Como você quer pagar?</legend>
+      <legend className="mb-1 text-xl font-bold">{t.payTitle}</legend>
       <label className={`flex cursor-pointer items-start gap-3 rounded-2xl border-4 p-3 ${pay === "pix" ? "border-pine bg-white" : "border-pine/25 bg-white/60"}`}>
         <input type="radio" name="pay" checked={pay === "pix"} onChange={() => setPay("pix")} className="mt-1.5 h-5 w-5 shrink-0 accent-[#165B33]" />
         <span className="text-lg leading-snug">
-          <b>Pix</b> <span className="ml-1 inline-block rounded-full bg-pine px-2 py-0.5 text-sm font-extrabold uppercase text-white">10% OFF no Pix</span>
+          <b>{t.payPix}</b> {cfgP.prices.pixDiscountPct > 0 ? <span className="ml-1 inline-block rounded-full bg-pine px-2 py-0.5 text-sm font-extrabold uppercase text-white">{pixTag}</span> : null}
           <br />
-          <span className="text-base text-ink/75">Preço com desconto. Seu banco soma 3,5% de IOF (compra internacional).</span>
+          <span className="text-base text-ink/75">{cfgP.prices.absorbPixIof ? t.payPixNoteAbsorb : t.payPixNote}</span>
         </span>
       </label>
       <label className={`flex cursor-pointer items-start gap-3 rounded-2xl border-4 p-3 ${pay === "card" ? "border-pine bg-white" : "border-pine/25 bg-white/60"}`}>
         <input type="radio" name="pay" checked={pay === "card"} onChange={() => setPay("card")} className="mt-1.5 h-5 w-5 shrink-0 accent-[#165B33]" />
         <span className="text-lg leading-snug">
-          <b>Cartão / Apple Pay / Google Pay</b>
+          <b>{t.payCard}</b>
           <br />
-          <span className="text-base text-ink/75">Preço normal, sem IOF extra no valor mostrado.</span>
+          <span className="text-base text-ink/75">{t.payCardNote}</span>
         </span>
       </label>
     </fieldset>
   ) : null;
-  const ptVideoBtnText = bundle ? `Quero os dois vídeos — ${qVideo.label}` : `Quero meu vídeo — ${qVideo.label}`;
+  const ptVideoBtnText = fill(bundle ? t.videoBuyBundle : t.videoBuy, { price: qVideo.label });
   const ptBuyBlock = isPt ? (
     <div className="space-y-3" data-testid="pt-buy">
+      {emailBlock}
+      {waBlock}
       {payBlock}
-      <div className="rounded-3xl border-4 border-berry bg-paper p-3">
+      {showPhotoEntry ? <div className="rounded-3xl border-4 border-berry bg-paper p-3">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="font-heading text-2xl font-semibold text-berry">📸 Foto Mágica</h2>
-          <span className="rounded-full bg-berry px-2.5 py-0.5 text-sm font-extrabold text-white">Comece por aqui</span>
+          <h2 className="font-heading text-2xl font-semibold text-berry">{t.photoCardTitle}</h2>
+          <span className="rounded-full bg-berry px-2.5 py-0.5 text-sm font-extrabold text-white">{t.photoCardTag}</span>
         </div>
         <p className="text-xl">{priceLine(qPhoto)}</p>
         <button
@@ -631,20 +480,19 @@ export default function CreateForm({ locale }: { locale: Locale }) {
           disabled={busy}
           className="btn btn-red mt-2 !min-h-[58px] !px-3 !text-xl leading-tight disabled:opacity-70"
         >
-          {busy ? t.oneMoment : `Quero a foto — ${qPhoto.label}`}
+          {busy ? t.oneMoment : fill(t.photoBuy, { price: qPhoto.label })}
         </button>
-        <p className="mt-2 text-base font-bold text-pine">Depois, faça o upgrade para vídeo por +{ptQuote("upgrade", false, "card").label}{pay === "pix" ? ` (${qUpg.label} no Pix)` : ""}.</p>
-      </div>
+        <p className="mt-2 text-base font-bold text-pine">{fill(t.upgradeNote, { upgrade: ptQuote("upgrade", false, "card").label, upgradePix: pay === "pix" ? ` (${qUpg.label} no Pix)` : "" })}</p>
+      </div> : null}
       <div className="rounded-3xl border-4 border-pine bg-paper p-3">
-        <h2 className="font-heading text-2xl font-semibold text-pine">🎬 Vídeo Completo</h2>
+        <h2 className="font-heading text-2xl font-semibold text-pine">{t.videoCardTitle}</h2>
         <p className="text-xl">{priceLine(qVideo)}</p>
         {bundleBox}
         <button type="button" onClick={() => void goToCheckout("video")} disabled={busy} className="btn btn-green mt-1 !min-h-[58px] !px-3 !text-xl leading-tight disabled:opacity-70">
           {busy ? t.oneMoment : ptVideoBtnText}
         </button>
       </div>
-      {waBlock}
-      <PtTrustLines />
+      <PtTrustLines items={trustItems} />
     </div>
   ) : null;
   const showSticky = !bonus && showForm && !!photo && !cartoon && !fallbackNote && !makingPreview;
@@ -669,7 +517,7 @@ export default function CreateForm({ locale }: { locale: Locale }) {
         <h1 className="font-heading text-3xl font-semibold text-berry">{bonus ? t.bonusTitle : t.title}</h1>
       )}
       {bonus && <p className="text-xl font-bold text-pine">{t.bonusIntro}</p>}
-      {isPt && !bonus && !resultShowing && <PtTrustLines />}
+      {isPt && !bonus && !resultShowing && <PtTrustLines items={trustItems} />}
 
       {cartoon && !bonus && (
         <section className="space-y-3">
@@ -690,6 +538,7 @@ export default function CreateForm({ locale }: { locale: Locale }) {
             />
           </div>
           {isPt ? ptBuyBlock : <div className="space-y-1.5">
+            {emailBlock}
             <button
               ref={buyBtnRef}
               type="button"
@@ -763,8 +612,6 @@ export default function CreateForm({ locale }: { locale: Locale }) {
                 {t.addName}
               </button>
             )}
-            {!bonus && emailBlock}
-            {!bonus && waBlock}
           </section>
 
         </>
@@ -778,7 +625,7 @@ export default function CreateForm({ locale }: { locale: Locale }) {
 
       {bonus && (
         <>
-          {busy && <ChristmasLoader mode="video" names={names} locale={locale} />}
+          {busy && <ChristmasLoader mode="video" names={names} locale={locale} title={t.loadingVideo} />}
           <button type="submit" disabled={busy || bonus.state === "checking"} className="btn btn-red !min-h-[80px] !text-2xl disabled:opacity-70">
             {busy ? t.oneMoment : t.bonusSubmit}
           </button>
@@ -786,19 +633,21 @@ export default function CreateForm({ locale }: { locale: Locale }) {
         </>
       )}
 
-      {!bonus && showForm && makingPreview && <ChristmasLoader mode="preview" names={names} locale={locale} />}
+      {!bonus && showForm && makingPreview && <ChristmasLoader mode="preview" names={names} locale={locale} title={t.loadingPreview} />}
 
       {!bonus && showForm && fallbackNote && (
         <div className="space-y-2">
           <p role="status" className="px-1 text-center text-lg text-ink/80">
             {fallbackNote}
           </p>
+          {emailBlock}
+          {waBlock}
           {payBlock}
           {bundleBox}
           <button type="button" onClick={() => void goToCheckout("video")} disabled={busy} className="btn btn-red !min-h-[80px] !text-2xl disabled:opacity-70">
-            {busy ? t.oneMoment : isPt ? `Continuar para o pagamento — ${qVideo.label}` : bundle ? t.fallbackBuyBundle : t.fallbackBuy}
+            {busy ? t.oneMoment : isPt ? fill(bundle ? t.fallbackBuyBundle : t.fallbackBuy, { ...vars, video: qVideo.label, bundleTotal: qVideo.label }) : bundle ? t.fallbackBuyBundle : t.fallbackBuy}
           </button>
-          {isPt ? <PtTrustLines /> : <p className="text-center text-base font-bold text-pine">🔒 {t.trust}</p>}
+          {isPt ? <PtTrustLines items={trustItems} /> : <p className="text-center text-base font-bold text-pine">🔒 {t.trust}</p>}
         </div>
       )}
 
@@ -811,12 +660,12 @@ export default function CreateForm({ locale }: { locale: Locale }) {
           {messageBlock}
           {isPt ? (
             <div className="text-center text-lg">
-              <p className="font-bold text-pine">Pular a prévia e ir direto para o pagamento:</p>
+              <p className="font-bold text-pine">{t.skipTitle}</p>
               <button type="button" onClick={() => void goToCheckout("video", "pix")} disabled={busy || makingPreview} className="mx-1 min-h-[48px] underline">
-                Vídeo no Pix — {ptQuote("video", false, "pix").label} (10% OFF)
+                {fill(t.skipPix, { ...vars, price: ptQuote("video", false, "pix").label })}
               </button>
               <button type="button" onClick={() => void goToCheckout("video", "card")} disabled={busy || makingPreview} className="mx-1 min-h-[48px] underline">
-                Vídeo no cartão — {ptQuote("video", false, "card").label}
+                {fill(t.skipCard, { price: ptQuote("video", false, "card").label })}
               </button>
             </div>
           ) : (
@@ -839,7 +688,7 @@ export default function CreateForm({ locale }: { locale: Locale }) {
             disabled={busy}
             className="btn btn-red !min-h-[58px] whitespace-nowrap !px-3 !text-[26px] leading-tight disabled:opacity-70 sm:!text-2xl"
           >
-            {busy ? t.oneMoment : isPt ? "Escolher foto ou vídeo ↑" : bundle ? t.buyBundle : t.buy}
+            {busy ? t.oneMoment : isPt ? t.stickyChoose : bundle ? t.buyBundle : t.buy}
           </button>
         </div>
       )}

@@ -17,6 +17,7 @@ import { CopyButton } from "@/components/CopyButton";
 import { AD_REPLIES } from "@/lib/ptbr-replies";
 import { prettyWhatsapp, waLink, waMessage } from "@/lib/whatsapp";
 import { siteUrl } from "@/lib/env";
+import AdminConfigEditor from "@/components/AdminConfigEditor";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -106,6 +107,13 @@ export default async function AdminPage({ searchParams }: { searchParams?: { key
           </form>
         </div>
       </div>
+
+      <div className="flex flex-wrap gap-2 text-sm font-bold">
+        <a href={"/api/admin/export?type=orders" + (key ? "&key=" + encodeURIComponent(key) : "")} className="rounded-xl border-2 border-pine bg-white px-3 py-1.5 text-pine">⬇ Orders CSV</a>
+        <a href={"/api/admin/export?type=emails" + (key ? "&key=" + encodeURIComponent(key) : "")} className="rounded-xl border-2 border-pine bg-white px-3 py-1.5 text-pine">⬇ Emails CSV</a>
+      </div>
+
+      <AdminConfigEditor />
 
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {highlights.map((h) => (

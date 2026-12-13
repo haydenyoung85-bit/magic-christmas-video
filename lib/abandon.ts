@@ -3,6 +3,7 @@ import { emailEnabled, scheduleAbandonedMail } from "./email";
 import { siteUrl } from "./env";
 import type { Locale } from "./locale";
 import { lockOnce, unlock } from "./orders";
+import { getSiteConfig } from "./site-config";
 
 const PAID = "mcv:paid";
 const UNSUB = "mcv:unsub";
@@ -72,7 +73,7 @@ export async function scheduleAbandoned(o: { email: string; previewId: string; l
         locale: o.locale,
         imageUrl: `${base}/api/preview-image/${o.previewId}`,
         unsubscribeUrl,
-        sendAt: new Date(Date.now() + DELAY_MS),
+        sendAt: new Date(Date.now() + ((await getSiteConfig()).settings.abandonedDelayMinutes * 60 * 1000 || DELAY_MS)),
       });
       if (id) {
         await redis.set(idKey(e), id, { ex: 60 * 60 * 24 * 3 });

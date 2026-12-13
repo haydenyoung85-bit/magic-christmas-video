@@ -1,0 +1,256 @@
+// Live site config: types, defaults and pure helpers. Safe to import from client AND server code.
+// Stored in Upstash Redis under "mcv:config" and deep-merged over these defaults, so missing keys always fall back.
+import { CREATE_T } from "./copy-create";
+import { DELIVERY_T } from "./copy-delivery";
+import { HOME_T } from "./copy-home";
+import { money, type Locale } from "./locale";
+
+export interface Faq { q: string; a: string }
+export interface Testimonial { quote: string; who: string; approved: boolean }
+export interface ExampleMedia { title?: string; photo: string; video: string; poster?: string }
+
+export interface LangCopy {
+  seo: { title: string; description: string };
+  announcement: string;
+  footer: string;
+  home: Record<string, string>;
+  heroNames: string[];
+  exampleTitles: string[];
+  steps: string[];
+  faqs: Faq[];
+  trustLines: string[];
+  testimonials: Testimonial[];
+  create: Record<string, string>;
+  delivery: Record<string, string>;
+  email: { abandonedSubject: string; abandonedHeading: string; abandonedBody: string; abandonedButton: string };
+}
+
+export interface SiteConfig {
+  version: number;
+  prices: {
+    usd: { video: number; photo: number; upgrade: number; bundleAddOn: number };
+    brl: { video: number; photo: number; upgrade: number; bundleAddOn: number };
+    pixDiscountPct: number;
+    absorbPixIof: boolean;
+  };
+  toggles: {
+    showSnow: boolean; showAnnouncement: boolean; showTestimonials: boolean; showTicker: boolean;
+    showPhotoEntry: boolean; showWhatsAppField: boolean; showSlider: boolean; showCarousel: boolean;
+    showSteps: boolean; showFaq: boolean; showStickyCta: boolean; showHeroNames: boolean; showUrgency: boolean;
+  };
+  settings: { metaPixelId: string; previewLimitPer24h: number; watermarkText: string; abandonedDelayMinutes: number; tickerText: string };
+  theme: { pine: string; berry: string; gold: string; cream: string; ink: string; customCss: string };
+  media: { heroVideo: string; heroPoster: string; heroPhoto: string; sliderBefore: string; sliderAfter: string; examples: ExampleMedia[] };
+  copy: Record<Locale, LangCopy>;
+}
+
+const strings = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v === "string")) as Record<string, string>;
+const homeStrings = (l: "en" | "es") => { const h = HOME_T[l]; return { ...strings(h), fromA: h.from[0], fromB: h.from[1] }; };
+
+const PT_HOME: Record<string, string> = {
+  title: "Transforme sua foto no seu próprio filme de Natal",
+  sub: "Para casais, famílias, avós — e pets. Escolha uma foto, escreva os nomes e veja a prévia grátis primeiro.",
+  cta: "Ver minha prévia grátis",
+  price: "Prévia grátis primeiro — pague só se amar · Pronto hoje à noite",
+  guarantee: "Amou ou seu dinheiro de volta.",
+  heroNamesLead: "Feito para:",
+  swipeHint: "Arraste para ver mais →",
+  sliderTitle: "Veja a mágica acontecer",
+  sliderBefore: "Sua foto",
+  sliderAfter: "Seu filme",
+  sliderHint: "Arraste para ver antes e depois ↔",
+  heroLabel: "Seu filme",
+  heroPhotoLabel: "Sua foto",
+  pricingTitle: "Escolha como começar",
+  pixBadge: "{pixPct}% OFF no Pix",
+  photoTag: "Comece por aqui",
+  photoTitle: "📸 Foto Mágica",
+  photoText: "Sua foto vira um cartão de Natal de desenho animado, sem marca d’água. O jeito mais fácil de começar.",
+  photoUpgrade: "Gostou? Faça o upgrade para vídeo por +{upgrade}",
+  videoTitle: "🎬 Vídeo Completo",
+  videoText: "Vídeo animado com música e neve caindo, entregue no seu e-mail (e no WhatsApp, se quiser).",
+  videoBundle: "+ 2º vídeo por +{secondVideo}",
+  iofNote: "No Pix, a compra é internacional: o seu banco soma 3,5% de IOF ao valor. Cartão, Apple Pay e Google Pay no preço normal.",
+  iofNoteAbsorb: "No Pix o IOF já está incluído no preço. Cartão, Apple Pay e Google Pay no preço normal.",
+  pricingFoot: "Prévia grátis primeiro — pague só se amar.",
+  see: "Veja o que você recebe",
+  testimonialsTitle: "O que as famílias estão dizendo",
+  how: "Como funciona",
+  qa: "Perguntas frequentes",
+  sticky: "Ver minha prévia grátis",
+};
+const EN_EXTRA = { swipeHint: "Swipe to see more →", priceCardTitle: "One price. No subscription.", priceCardVideo: "{video}", priceCardText: "Your full Christmas movie with music and snow — free preview first.", priceCardPhoto: "Just the photo? {photo} · Second video +{secondVideo}", heroNamesLead: "Made for:", sliderTitle: "See the magic happen", sliderBefore: "Your photo", sliderAfter: "Your movie", sliderHint: "Drag to see before and after ↔", testimonialsTitle: "What families are saying" };
+const ES_EXTRA = { swipeHint: "Desliza para ver más →", priceCardTitle: "Un solo precio. Sin suscripción.", priceCardVideo: "{video}", priceCardText: "Tu película de Navidad completa con música y nieve — vista previa gratis primero.", priceCardPhoto: "¿Solo la foto? {photo} · Segundo video +{secondVideo}", heroNamesLead: "Hecho para:", sliderTitle: "Mira la magia", sliderBefore: "Tu foto", sliderAfter: "Tu película", sliderHint: "Desliza para ver el antes y después ↔", testimonialsTitle: "Lo que dicen las familias" };
+
+const PT_FAQS: Faq[] = [
+  { q: "Como eu recebo meu vídeo?", a: "Ele chega no seu e-mail em poucos minutos, pronto para compartilhar. Se quiser, também pode receber no WhatsApp." },
+  { q: "Quanto tempo demora?", a: "Poucos minutos depois do pagamento." },
+  { q: "Posso pagar no Pix?", a: "Pode! No Pix você tem {pixPct}% OFF. Como a compra é internacional, o seu banco soma 3,5% de IOF ao valor (ex.: vídeo no Pix {videoPix} + {videoPixIof} de IOF = {videoPixTotal}). Cartão, Apple Pay e Google Pay também funcionam, no preço normal." },
+  { q: "Posso usar uma foto do meu cachorro ou gato?", a: "Pode sim — pets são ótimas estrelas de filme de Natal. Uma foto nítida do rostinho deles funciona melhor." },
+  { q: "Qual foto funciona melhor?", a: "Uma foto nítida das pessoas que você quer no vídeo. Com os rostos bem visíveis fica melhor." },
+  { q: "Posso mandar para a minha família?", a: "Claro! Encaminhe o e-mail ou compartilhe o vídeo pelo WhatsApp como quiser." },
+  { q: "Posso ver antes de pagar?", a: "Sim — primeiro fazemos uma prévia grátis com a sua foto. Você só paga se amar." },
+  { q: "E se eu não amar?", a: "Devolvemos seu dinheiro, sem perguntas." },
+  { q: "É uma assinatura?", a: "Não. Um pagamento, nada de mensalidade." },
+];
+
+const placeholderTestimonials = (): Testimonial[] => [1, 2, 3].map((n) => ({ quote: "[Depoimento " + n + " — aguardando aprovação]", who: "[Nome — Cidade, UF]", approved: false }));
+
+export const DEFAULT_CONFIG: SiteConfig = {
+  version: 1,
+  prices: {
+    usd: { video: 3999, photo: 1499, upgrade: 2500, bundleAddOn: 1999 },
+    brl: { video: 9990, photo: 4990, upgrade: 5000, bundleAddOn: 4990 },
+    pixDiscountPct: 10,
+    absorbPixIof: false,
+  },
+  toggles: {
+    showSnow: false, showAnnouncement: false, showTestimonials: true, showTicker: false, showPhotoEntry: true, showWhatsAppField: true,
+    showSlider: true, showCarousel: true, showSteps: true, showFaq: true, showStickyCta: true, showHeroNames: true, showUrgency: true,
+  },
+  settings: { metaPixelId: "", previewLimitPer24h: 3, watermarkText: "PREVIEW  •  magicchristmasvideo.shop", abandonedDelayMinutes: 60, tickerText: "" },
+  theme: { pine: "#165B33", berry: "#B3121F", gold: "#E0A526", cream: "#FFF8EC", ink: "#2B1A14", customCss: "" },
+  media: { heroVideo: "", heroPoster: "", heroPhoto: "", sliderBefore: "", sliderAfter: "", examples: [] },
+  copy: {
+    en: {
+      seo: { title: "Magic Christmas Video — Turn your photo into a Christmas movie", description: "Turn any photo into a magical Christmas video. Free preview first. {video} one time." },
+      announcement: "🎄 Order by Dec 23 — ready tonight, in time for Christmas!",
+      footer: "Made with love in Oklahoma ❤️",
+      home: { ...homeStrings("en"), ...EN_EXTRA },
+      heroNames: ["Grandma", "Mom & Dad", "Max the dog", "My sweetheart", "The whole family"],
+      exampleTitles: [...HOME_T.en.titles],
+      steps: [...HOME_T.en.steps],
+      faqs: HOME_T.en.faqs.map((f) => ({ ...f })),
+      trustLines: ["Free preview", "Secure Stripe checkout", "Ready tonight", "Photo only used to make your video"],
+      testimonials: [],
+      create: strings(CREATE_T.en),
+      delivery: strings(DELIVERY_T.en),
+      email: { abandonedSubject: "Your Christmas video is waiting 🎄", abandonedHeading: "Your Christmas video is waiting", abandonedBody: "Your Christmas video is waiting — finish it for {video} and it will be in your inbox in a few minutes.", abandonedButton: "Finish My Video" },
+    },
+    es: {
+      seo: { title: "Video Mágico de Navidad — Video de Navidad con tu foto", description: "Convierte cualquier foto en un video mágico de Navidad. {video} pago único." },
+      announcement: "🎄 Pide antes del 23 de diciembre — ¡listo esta noche para Navidad!",
+      footer: "Hecho con cariño en Oklahoma ❤️",
+      home: { ...homeStrings("es"), ...ES_EXTRA },
+      heroNames: ["la abuela", "mamá y papá", "tu perrito", "tu pareja", "toda la familia"],
+      exampleTitles: [...(HOME_T.es.titles ?? [])],
+      steps: [...HOME_T.es.steps],
+      faqs: HOME_T.es.faqs.map((f) => ({ ...f })),
+      trustLines: ["Vista previa gratis", "Pago seguro con Stripe", "Lista esta noche", "Tu foto solo se usa para tu video"],
+      testimonials: [],
+      create: strings(CREATE_T.es),
+      delivery: strings(DELIVERY_T.es),
+      email: { abandonedSubject: "Tu video de Navidad te está esperando 🎄", abandonedHeading: "Tu video de Navidad te está esperando", abandonedBody: "Tu video de Navidad te está esperando — termínalo por {video} y llegará a tu correo en unos minutos.", abandonedButton: "Terminar mi video" },
+    },
+    "pt-br": {
+      seo: { title: "Vídeo Mágico de Natal — Seu filme de Natal com a sua foto", description: "Transforme qualquer foto em um vídeo mágico de Natal. Prévia grátis. {pixPct}% OFF no Pix." },
+      announcement: "🎄 Peça até 23/12 — pronto hoje à noite, a tempo do Natal!",
+      footer: "Feito com carinho em Oklahoma ❤️",
+      home: PT_HOME,
+      heroNames: ["a vovó", "papai e mamãe", "seu cachorro", "o seu amor", "a família toda"],
+      exampleTitles: ["Para o seu amor", "O filme de Natal do seu cachorro", "A família toda", "Um pequeno desejo de Natal", "Feliz Natal, vovó!"],
+      steps: ["Escolha uma foto.", "Escreva os nomes.", "Veja sua prévia grátis primeiro — pague só se amar.", "Receba por e-mail e WhatsApp em poucos minutos."],
+      faqs: PT_FAQS,
+      trustLines: ["Prévia grátis", "Pagamento seguro Stripe", "Pix", "Pronto hoje à noite", "Foto usada só para criar o vídeo"],
+      testimonials: placeholderTestimonials(),
+      create: strings(CREATE_T["pt-br"]),
+      delivery: strings(DELIVERY_T["pt-br"]),
+      email: { abandonedSubject: "Seu vídeo de Natal está esperando por você 🎄", abandonedHeading: "Seu vídeo de Natal está esperando por você", abandonedBody: "Seu vídeo de Natal está esperando — finalize por {video} e ele chega no seu e-mail em poucos minutos.", abandonedButton: "Finalizar meu vídeo" },
+    },
+  },
+};
+
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+/** Deep merge: objects merge key by key, arrays and scalars from 'over' replace 'base' when the type matches. */
+export function deepMerge<T>(base: T, over: unknown): T {
+  if (!isObj(base) || !isObj(over)) {
+    if (over === undefined || over === null) return base;
+    if (Array.isArray(base)) return (Array.isArray(over) ? over : base) as T;
+    if (typeof base === "number") { const n = Number(over); return (Number.isFinite(n) ? n : base) as T; }
+    if (typeof base === "boolean") return (typeof over === "boolean" ? over : base) as T;
+    if (typeof base === "string") return (typeof over === "string" ? over : base) as T;
+    return base;
+  }
+  const out: Record<string, unknown> = { ...base };
+  for (const [k, v] of Object.entries(over)) {
+    out[k] = k in base ? deepMerge((base as Record<string, unknown>)[k], v) : v;
+  }
+  return out as T;
+}
+
+export function mergeConfig(stored: unknown): SiteConfig {
+  return deepMerge(DEFAULT_CONFIG, stored);
+}
+
+/** Problems that would break the site; returns [] when the config is OK. */
+export function validateConfig(c: SiteConfig): string[] {
+  const errs: string[] = [];
+  for (const cur of ["usd", "brl"] as const) for (const [k, v] of Object.entries(c.prices[cur])) {
+    if (!Number.isInteger(v) || v < 50 || v > 100000) errs.push("prices." + cur + "." + k + " must be whole cents between 50 and 100000 (e.g. 3999 = $39.99)");
+  }
+  if (c.prices.pixDiscountPct < 0 || c.prices.pixDiscountPct > 50) errs.push("prices.pixDiscountPct must be 0–50");
+  if (c.settings.previewLimitPer24h < 1 || c.settings.previewLimitPer24h > 100) errs.push("settings.previewLimitPer24h must be 1–100");
+  if (c.settings.abandonedDelayMinutes < 5 || c.settings.abandonedDelayMinutes > 60 * 24 * 3) errs.push("settings.abandonedDelayMinutes must be 5–4320");
+  if (c.settings.metaPixelId && !/^\d{6,20}$/.test(c.settings.metaPixelId)) errs.push("settings.metaPixelId must be digits only (or empty for the built-in one)");
+  for (const k of ["pine", "berry", "gold", "cream", "ink"] as const) if (!/^#[0-9a-fA-F]{6}$/.test(c.theme[k])) errs.push("theme." + k + " must be a hex color like #165B33");
+  if (/<\/style/i.test(c.theme.customCss)) errs.push("theme.customCss cannot contain </style>");
+  return errs;
+}
+
+// ---------- prices ----------
+export const pixCents = (c: number, pct: number) => Math.round((c * (100 - pct)) / 100);
+export const IOF_RATE = 0.035;
+export type PriceTable = { video: number; photo: number; upgrade: number; bundleAddOn: number };
+export type PayKind = "pix" | "card";
+
+export function priceTable(c: SiteConfig, locale: Locale | null | undefined, pay: PayKind = "card"): PriceTable {
+  const base = locale === "pt-br" ? c.prices.brl : c.prices.usd;
+  if (locale !== "pt-br" || pay !== "pix") return { ...base };
+  const p = c.prices.pixDiscountPct;
+  return { video: pixCents(base.video, p), photo: pixCents(base.photo, p), upgrade: pixCents(base.upgrade, p), bundleAddOn: pixCents(base.bundleAddOn, p) };
+}
+
+export function quote(c: SiteConfig, product: "video" | "photo" | "upgrade", bundle: boolean, pay: PayKind) {
+  const P = priceTable(c, "pt-br", pay);
+  const cents = product === "photo" ? P.photo : product === "upgrade" ? P.upgrade : P.video + (bundle ? P.bundleAddOn : 0);
+  const iof = pay === "pix" && !c.prices.absorbPixIof ? Math.round(cents * IOF_RATE) : 0;
+  return { cents, iof, total: cents + iof, label: money(cents, "brl"), iofLabel: money(iof, "brl"), totalLabel: money(cents + iof, "brl") };
+}
+
+/** Placeholder values available in every copy string: {video} {photo} {upgrade} {secondVideo} {bundleTotal} {pixPct} {videoPix} ... */
+export function priceVars(c: SiteConfig, locale: Locale): Record<string, string> {
+  const cur = locale === "pt-br" ? "brl" : "usd";
+  const P = priceTable(c, locale, "card");
+  const v: Record<string, string> = {
+    video: money(P.video, cur), photo: money(P.photo, cur), upgrade: money(P.upgrade, cur), secondVideo: money(P.bundleAddOn, cur),
+    bundleTotal: money(P.video + P.bundleAddOn, cur), pixPct: String(c.prices.pixDiscountPct), max: "",
+  };
+  if (locale === "pt-br") {
+    const q = quote(c, "video", false, "pix"), qp = quote(c, "photo", false, "pix"), qu = quote(c, "upgrade", false, "pix"), qb = quote(c, "video", true, "pix");
+    Object.assign(v, { videoPix: q.label, videoPixIof: q.iofLabel, videoPixTotal: q.totalLabel, photoPix: qp.label, upgradePix: qu.label, bundlePix: qb.label, secondVideoPix: money(priceTable(c, "pt-br", "pix").bundleAddOn, "brl") });
+  }
+  return v;
+}
+
+export function fill(s: string, vars: Record<string, string | number>): string {
+  return String(s ?? "").replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
+}
+export function fillAll<T extends Record<string, string>>(o: T, vars: Record<string, string | number>): T {
+  return Object.fromEntries(Object.entries(o).map(([k, s]) => [k, fill(s, vars)])) as T;
+}
+
+/** Public subset sent to the browser (everything is public copy/prices anyway, but keep it lean). */
+export function publicConfig(c: SiteConfig, locale: Locale) {
+  return { prices: c.prices, toggles: c.toggles, copy: { create: c.copy[locale].create, delivery: c.copy[locale].delivery, trustLines: c.copy[locale].trustLines } };
+}
+export type PublicConfig = ReturnType<typeof publicConfig>;
+
+export const hexToRgb = (h: string) => { const n = parseInt(h.slice(1), 16); return (n >> 16) + " " + ((n >> 8) & 255) + " " + (n & 255); };
+const shade = (h: string, f: number) => { const n = parseInt(h.slice(1), 16); return [(n >> 16), (n >> 8) & 255, n & 255].map((x) => Math.round(x * f)).join(" "); };
+export function themeCss(c: SiteConfig): string {
+  const t = c.theme;
+  const ok = (x: string, d: string) => (/^#[0-9a-fA-F]{6}$/.test(x) ? x : d);
+  const pine = ok(t.pine, "#165B33"), berry = ok(t.berry, "#B3121F"), gold = ok(t.gold, "#E0A526"), cream = ok(t.cream, "#FFF8EC"), ink = ok(t.ink, "#2B1A14");
+  return ":root{--c-pine:" + hexToRgb(pine) + ";--c-pine-dark:" + shade(pine, 0.72) + ";--c-berry:" + hexToRgb(berry) + ";--c-berry-dark:" + shade(berry, 0.8) +
+    ";--c-gold:" + hexToRgb(gold) + ";--c-gold-dark:" + shade(gold, 0.69) + ";--c-cream:" + hexToRgb(cream) + ";--c-ink:" + hexToRgb(ink) + "}";
+}

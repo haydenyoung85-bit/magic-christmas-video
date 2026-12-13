@@ -5,7 +5,13 @@
 :root { color-scheme: light; }
 
 html { font-size: 20px; }
-body { background: #FFF8EC; color: #2B1A14; }
+:root { --c-pine: 22 91 51; --c-pine-dark: 15 68 38; --c-berry: 179 18 31; --c-berry-dark: 142 14 25; --c-gold: 224 165 38; --c-gold-dark: 154 107 0; --c-cream: 255 248 236; --c-ink: 43 26 20; }
+body { background: rgb(var(--c-cream)); color: rgb(var(--c-ink)); }
+@keyframes mcv-ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.mcv-ticker { animation: mcv-ticker 30s linear infinite; }
+@keyframes mcv-name-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.mcv-name { animation: mcv-name-in .45s ease-out; display: inline-block; }
+@media (prefers-reduced-motion: reduce) { .mcv-ticker, .mcv-name { animation: none; } }
 
 @layer components {
   .btn {

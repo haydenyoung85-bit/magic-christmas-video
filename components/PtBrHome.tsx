@@ -1,6 +1,5 @@
 import Link from "next/link";
 import ChristmasUrgency from "@/components/ChristmasUrgency";
-import ExampleCard from "@/components/ExampleCard";
 import StickyCreateButton from "@/components/StickyCreateButton";
 import FunnelTracker from "@/components/FunnelTracker";
 import PixelEvent from "@/components/PixelEvent";
@@ -8,34 +7,20 @@ import PtHeroVideo from "@/components/PtHeroVideo";
 import BeforeAfterSlider from "@/components/BeforeAfterSlider";
 import PtTrustLines from "@/components/PtTrustLines";
 import PtTestimonials from "@/components/PtTestimonials";
-import { examples } from "@/lib/examples";
-import { ptQuote } from "@/lib/ptbr";
+import HeroNames from "@/components/HeroNames";
+import { ExamplesRow, StepsVisual } from "@/components/LandingBits";
+import { homeData } from "@/lib/home-data";
+import { quote, type SiteConfig } from "@/lib/site-config-shared";
 
-const TITLES = ["Para o seu amor", "O filme de Natal do seu cachorro", "A família toda", "Um pequeno desejo de Natal", "Feliz Natal, vovó!"];
-
-const FAQS = [
-  { q: "Como eu recebo meu vídeo?", a: "Ele chega no seu e-mail em poucos minutos, pronto para compartilhar. Se quiser, também pode receber no WhatsApp." },
-  { q: "Quanto tempo demora?", a: "Poucos minutos depois do pagamento." },
-  { q: "Posso pagar no Pix?", a: "Pode! No Pix você tem 10% OFF. Como a compra é internacional, o seu banco soma 3,5% de IOF ao valor (ex.: vídeo no Pix R$ 89,91 + R$ 3,15 de IOF = R$ 93,06). Cartão, Apple Pay e Google Pay também funcionam, no preço normal." },
-  { q: "Posso usar uma foto do meu cachorro ou gato?", a: "Pode sim — pets são ótimas estrelas de filme de Natal. Uma foto nítida do rostinho deles funciona melhor." },
-  { q: "Qual foto funciona melhor?", a: "Uma foto nítida das pessoas que você quer no vídeo. Com os rostos bem visíveis fica melhor." },
-  { q: "Posso mandar para a minha família?", a: "Claro! Encaminhe o e-mail ou compartilhe o vídeo pelo WhatsApp como quiser." },
-  { q: "Posso ver antes de pagar?", a: "Sim — primeiro fazemos uma prévia grátis com a sua foto. Você só paga se amar." },
-  { q: "E se eu não amar?", a: "Devolvemos seu dinheiro, sem perguntas." },
-  { q: "É uma assinatura?", a: "Não. Um pagamento, nada de mensalidade." },
-];
-
-function Pix10() {
-  return <span className="inline-block rounded-full bg-pine px-2.5 py-0.5 text-sm font-extrabold uppercase tracking-wide text-white">10% OFF no Pix</span>;
-}
-
-export default function PtBrHome() {
+export default function PtBrHome({ config }: { config: SiteConfig }) {
+  const { t, steps, faqs, examples, hero, slider, toggles, trustLines, heroNames, testimonials } = homeData(config, "pt-br");
   const create = "/pt-br/create";
-  const ex = examples[0];
-  const slide = examples[2];
-  const vid = { reg: ptQuote("video", false, "card"), pix: ptQuote("video", false, "pix"), bun: ptQuote("video", true, "card"), bunPix: ptQuote("video", true, "pix") };
-  const pho = { reg: ptQuote("photo", false, "card"), pix: ptQuote("photo", false, "pix") };
-  const upg = { reg: ptQuote("upgrade", false, "card"), pix: ptQuote("upgrade", false, "pix") };
+  const q = (p: "video" | "photo" | "upgrade", b: boolean, pay: "pix" | "card") => quote(config, p, b, pay);
+  const vid = { reg: q("video", false, "card"), pix: q("video", false, "pix"), bun: q("video", true, "card"), bunPix: q("video", true, "pix") };
+  const pho = { reg: q("photo", false, "card"), pix: q("photo", false, "pix") };
+  const upg = { reg: q("upgrade", false, "card"), pix: q("upgrade", false, "pix") };
+  const absorb = config.prices.absorbPixIof;
+  const pixLine = (x: ReturnType<typeof q>) => (absorb ? null : <span className="text-base font-semibold text-ink/70">(+ {x.iofLabel} IOF = {x.totalLabel} total)</span>);
 
   return (
     <div className="space-y-6 pb-24 md:pb-0">
@@ -43,90 +28,81 @@ export default function PtBrHome() {
       <PixelEvent event="ViewContent" params={{ content_name: "Homepage", language: "pt-br" }} />
 
       <section className="space-y-3 text-center">
-        <h1 className="font-heading text-[1.75rem] font-semibold leading-tight text-berry sm:text-4xl">Transforme sua foto no seu próprio filme de Natal</h1>
-        <p className="text-base font-bold leading-snug text-pine sm:text-lg">Para casais, famílias, avós — e pets. Escolha uma foto, escreva os nomes e veja a prévia grátis primeiro.</p>
-        <PtHeroVideo ex={ex} />
-        <Link id="hero-cta" href={create} className="btn btn-red !min-h-[66px] !text-2xl">
-          Ver minha prévia grátis
-        </Link>
-        <p className="text-base font-bold leading-snug text-pine sm:text-lg">Prévia grátis primeiro — pague só se amar · Pronto hoje à noite</p>
+        <h1 className="font-heading text-[1.75rem] font-semibold leading-tight text-berry sm:text-4xl">{t.title}</h1>
+        <p className="text-base font-bold leading-snug text-pine sm:text-lg">{t.sub}</p>
+        {toggles.showHeroNames ? <HeroNames lead={t.heroNamesLead} names={heroNames} /> : null}
+        <PtHeroVideo ex={hero} />
+        <Link id="hero-cta" href={create} className="btn btn-red !min-h-[66px] !text-2xl">{t.cta}</Link>
+        <p className="text-base font-bold leading-snug text-pine sm:text-lg">{t.price}</p>
       </section>
 
       <section className="space-y-3 text-center">
-        <PtTrustLines />
-        <p className="text-lg font-bold text-berry">Amou ou seu dinheiro de volta.</p>
-        <ChristmasUrgency locale="pt-br" />
+        <PtTrustLines items={trustLines} />
+        <p className="text-lg font-bold text-berry">{t.guarantee}</p>
+        {toggles.showUrgency ? <ChristmasUrgency locale="pt-br" /> : null}
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-center font-heading text-3xl font-semibold text-pine">Veja a mágica acontecer</h2>
-        <BeforeAfterSlider
-          before={slide.photo}
-          after={slide.poster ?? slide.photo}
-          beforeLabel="Sua foto"
-          afterLabel="Seu filme"
-          hint="Arraste para ver antes e depois ↔"
-          alt="Compare a foto original com o desenho de Natal"
-        />
-      </section>
+      {toggles.showSlider ? (
+        <section className="space-y-3">
+          <h2 className="text-center font-heading text-3xl font-semibold text-pine">{t.sliderTitle}</h2>
+          <BeforeAfterSlider before={slider.before} after={slider.after} beforeLabel={t.sliderBefore} afterLabel={t.sliderAfter} hint={t.sliderHint} alt={t.sliderTitle} />
+        </section>
+      ) : null}
 
       <section className="space-y-3" data-testid="pt-pricing">
-        <h2 className="text-center font-heading text-3xl font-semibold text-pine">Escolha como começar</h2>
-        <div className="text-center"><Pix10 /></div>
+        <h2 className="text-center font-heading text-3xl font-semibold text-pine">{t.pricingTitle}</h2>
+        {config.prices.pixDiscountPct > 0 ? (
+          <div className="text-center"><span className="inline-block rounded-full bg-pine px-2.5 py-0.5 text-sm font-extrabold uppercase tracking-wide text-white">{t.pixBadge}</span></div>
+        ) : null}
 
-        <div className="relative rounded-3xl border-4 border-berry bg-paper p-4 shadow-md">
-          <span className="absolute -top-3.5 left-4 rounded-full bg-berry px-3 py-0.5 text-sm font-extrabold text-white">Comece por aqui</span>
-          <h3 className="font-heading text-2xl font-semibold text-berry">📸 Foto Mágica — <span className="whitespace-nowrap">{pho.reg.label}</span></h3>
-          <p className="text-xl font-bold text-pine">{pho.pix.label} no Pix <span className="text-base font-semibold text-ink/70">(+ {pho.pix.iofLabel} IOF = {pho.pix.totalLabel} total)</span></p>
-          <p className="mt-1 text-lg">Sua foto vira um cartão de Natal de desenho animado, sem marca d’água. O jeito mais fácil de começar.</p>
-          <p className="mt-2 rounded-xl bg-white p-2 text-lg font-bold text-pine">Gostou? Faça o upgrade para vídeo por +{upg.reg.label} <span className="font-semibold text-ink/70">({upg.pix.label} no Pix)</span></p>
-        </div>
+        {toggles.showPhotoEntry ? (
+          <div className="relative rounded-3xl border-4 border-berry bg-paper p-4 shadow-md">
+            <span className="absolute -top-3.5 left-4 rounded-full bg-berry px-3 py-0.5 text-sm font-extrabold text-white">{t.photoTag}</span>
+            <h3 className="font-heading text-2xl font-semibold text-berry">{t.photoTitle} — <span className="whitespace-nowrap">{pho.reg.label}</span></h3>
+            <p className="text-xl font-bold text-pine">{pho.pix.label} no Pix {pixLine(pho.pix)}</p>
+            <p className="mt-1 text-lg">{t.photoText}</p>
+            <p className="mt-2 rounded-xl bg-white p-2 text-lg font-bold text-pine">{t.photoUpgrade} <span className="font-semibold text-ink/70">({upg.pix.label} no Pix)</span></p>
+          </div>
+        ) : null}
 
         <div className="rounded-3xl border-4 border-pine bg-paper p-4 shadow-md">
-          <h3 className="font-heading text-2xl font-semibold text-pine">🎬 Vídeo Completo — <span className="whitespace-nowrap">{vid.reg.label}</span></h3>
-          <p className="text-xl font-bold text-pine">{vid.pix.label} no Pix <span className="text-base font-semibold text-ink/70">(+ {vid.pix.iofLabel} IOF = {vid.pix.totalLabel} total)</span></p>
-          <p className="mt-1 text-lg">Vídeo animado com música e neve caindo, entregue no seu e-mail (e no WhatsApp, se quiser).</p>
-          <p className="mt-2 rounded-xl bg-white p-2 text-lg font-bold text-pine">+ 2º vídeo por +R$ 49,90 <span className="font-semibold text-ink/70">(os dois por {vid.bun.label} · {vid.bunPix.label} no Pix)</span></p>
+          <h3 className="font-heading text-2xl font-semibold text-pine">{t.videoTitle} — <span className="whitespace-nowrap">{vid.reg.label}</span></h3>
+          <p className="text-xl font-bold text-pine">{vid.pix.label} no Pix {pixLine(vid.pix)}</p>
+          <p className="mt-1 text-lg">{t.videoText}</p>
+          <p className="mt-2 rounded-xl bg-white p-2 text-lg font-bold text-pine">{t.videoBundle} <span className="font-semibold text-ink/70">(os dois por {vid.bun.label} · {vid.bunPix.label} no Pix)</span></p>
         </div>
 
-        <p className="text-center text-base text-ink/75">No Pix, a compra é internacional: o seu banco soma 3,5% de IOF ao valor. Cartão, Apple Pay e Google Pay no preço normal.</p>
-        <Link href={create} className="btn btn-red">Ver minha prévia grátis</Link>
-        <p className="text-center text-lg font-bold text-pine">Prévia grátis primeiro — pague só se amar.</p>
+        <p className="text-center text-base text-ink/75">{absorb ? t.iofNoteAbsorb : t.iofNote}</p>
+        <Link href={create} className="btn btn-red">{t.cta}</Link>
+        <p className="text-center text-lg font-bold text-pine">{t.pricingFoot}</p>
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-center font-heading text-3xl font-semibold text-pine">Veja o que você recebe</h2>
-        {examples.map((e, i) => (
-          <ExampleCard key={e.title} ex={{ ...e, title: TITLES[i] ?? e.title }} locale="pt-br" />
-        ))}
-      </section>
+      {toggles.showCarousel ? (
+        <ExamplesRow title={t.see} hint={t.swipeHint} examples={examples} locale="pt-br" />
+      ) : null}
 
-      <PtTestimonials />
+      {toggles.showTestimonials ? <PtTestimonials items={testimonials} title={t.testimonialsTitle} /> : null}
 
-      <section className="card space-y-2">
-        <h2 className="font-heading text-2xl font-semibold text-pine">Como funciona</h2>
-        <ol className="list-decimal space-y-1 pl-6 text-xl">
-          <li>Escolha uma foto.</li>
-          <li>Escreva os nomes.</li>
-          <li>Veja sua prévia grátis primeiro — pague só se amar.</li>
-          <li>Receba por e-mail e WhatsApp em poucos minutos.</li>
-        </ol>
-      </section>
+      {toggles.showSteps ? (
+        <StepsVisual title={t.how} steps={steps} />
+      ) : null}
 
-      <section className="card space-y-4">
-        <h2 className="font-heading text-2xl font-semibold text-pine">Perguntas frequentes</h2>
-        <dl className="space-y-4">
-          {FAQS.map((f) => (
-            <div key={f.q} className="space-y-1">
-              <dt className="text-xl font-bold text-berry">{f.q}</dt>
-              <dd className="text-xl">{f.a}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
+      {toggles.showFaq ? (
+        <section className="card space-y-4">
+          <h2 className="font-heading text-2xl font-semibold text-pine">{t.qa}</h2>
+          <dl className="space-y-4">
+            {faqs.map((f) => (
+              <div key={f.q} className="space-y-1">
+                <dt className="text-xl font-bold text-berry">{f.q}</dt>
+                <dd className="text-xl">{f.a}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ) : null}
 
-      <Link id="final-cta" href={create} className="btn btn-red">Ver minha prévia grátis</Link>
-      <StickyCreateButton href={create} label="Ver minha prévia grátis" />
+      <Link id="final-cta" href={create} className="btn btn-red">{t.cta}</Link>
+      {toggles.showStickyCta ? <StickyCreateButton href={create} label={t.sticky} /> : null}
     </div>
   );
 }

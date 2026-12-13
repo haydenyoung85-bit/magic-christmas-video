@@ -51,7 +51,7 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) { .mcv-flake, .mcv-drifter, .mcv-bar-fill { animation: none !important; } .mcv-drifter { left: auto; } }
 `;
 
-export default function ChristmasLoader({ mode, names, locale = "en" }: { mode: Mode; names?: string | string[] | null; locale?: Locale }) {
+export default function ChristmasLoader({ mode, names, locale = "en", title }: { mode: Mode; names?: string | string[] | null; locale?: Locale; title?: string }) {
   const LOC = locale;
   const es = LOC === "es";
   const pt = LOC === "pt-br";
@@ -176,7 +176,7 @@ export default function ChristmasLoader({ mode, names, locale = "en" }: { mode: 
 
       <div className="mcv-content">
         <h2 className="font-heading text-2xl font-semibold text-berry">
-          {pt
+          {title ? title : pt
             ? mode === "preview" ? "Fazendo sua prévia grátis" : mode === "photo" ? "Preparando sua foto de Natal" : "Fazendo seu vídeo de Natal"
             : es
             ? mode === "preview" ? "Haciendo tu vista previa gratis" : mode === "photo" ? "Preparando tu foto de Navidad" : "Haciendo tu video de Navidad"

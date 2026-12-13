@@ -38,7 +38,10 @@ export async function POST(req: Request) {
       // Record what Stripe really collected (Pix orders are discounted); revenue reports use this first.
       try {
         if (typeof session.amount_total === "number") {
-          await update(orderId, { paidCents: session.amount_total, currency: session.currency === "brl" ? "brl" : "usd" });
+          const cur = await getOrder(orderId);
+          const stripeEmail = session.customer_details?.email ?? session.customer_email ?? null;
+          // Email is optional on our form now: when Stripe collected it, store it so delivery emails go out.
+          await update(orderId, { paidCents: session.amount_total, currency: session.currency === "brl" ? "brl" : "usd", ...(!cur?.email && stripeEmail ? { email: stripeEmail } : {}) });
         }
       } catch (e) {
         console.error("[webhook] could not store paidCents", e);

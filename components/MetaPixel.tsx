@@ -6,7 +6,8 @@ import { useEffect } from "react";
 import { ensurePixel, pixelTrack } from "@/lib/pixel";
 
 /** Loads the Meta Pixel once and fires PageView on every page, including client-side navigation. */
-export default function MetaPixel() {
+export default function MetaPixel({ pixelId }: { pixelId?: string }) {
+  if (typeof window !== "undefined" && pixelId) (window as unknown as { __mcvPixelId?: string }).__mcvPixelId = pixelId;
   const pathname = usePathname();
   useEffect(() => {
     if (pathname?.startsWith("/admin")) return;

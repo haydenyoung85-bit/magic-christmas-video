@@ -34,7 +34,7 @@ export async function downscalePhoto(inputPath: string, outputPath: string, max 
   if (code !== 0) throw new Error(`ffmpeg downscale failed (${code}): ${stderr.trim().split("\n").slice(-4).join("\n")}`);
 }
 
-function buildPreviewAss(names: string[], locale: "en" | "es" | "pt-br" = "en", watermark = true): string {
+function buildPreviewAss(names: string[], locale: "en" | "es" | "pt-br" = "en", watermark = true, markText = WATERMARK): string {
   const greeting = layoutText(sanitizeOverlayText(greetingText(names, locale)) || (locale === "es" ? "Feliz Navidad!" : locale === "pt-br" ? "Feliz Natal!" : "Merry Christmas!"), GREETING_TIERS);
   const head = [
     "[Script Info]",
@@ -60,7 +60,7 @@ function buildPreviewAss(names: string[], locale: "en" | "es" | "pt-br" = "en", 
   for (let i = -2; watermark && i <= 7; i++) {
     const y = Math.round(i * 240);
     const x = i % 2 === 0 ? W / 2 : W / 2 - 160;
-    events.push(`Dialogue: 0,0:00:00.00,0:00:10.00,Mark,,0,0,0,,{\\an5\\pos(${x},${y})\\frz30\\fs${markSize}}${WATERMARK}     ${WATERMARK}`);
+    events.push(`Dialogue: 0,0:00:00.00,0:00:10.00,Mark,,0,0,0,,{\\an5\\pos(${x},${y})\\frz30\\fs${markSize}}${markText}     ${markText}`);
   }
   // Greeting on top (drawn after the watermark so it stays crisp).
   const lineH = Math.round(greeting.size * 1.12);
@@ -74,12 +74,12 @@ function buildPreviewAss(names: string[], locale: "en" | "es" | "pt-br" = "en", 
 }
 
 /** Cartoon still -> 720x1280 JPEG with "Merry Christmas, {names}!" and a diagonal PREVIEW watermark. */
-export async function renderWatermarkedPreview(opts: { inputPath: string; outputPath: string; names: string[]; locale?: "en" | "es" | "pt-br"; /** false = clean greeting photo (paid photo-only product). */ watermark?: boolean; ffmpegPath?: string }): Promise<void> {
+export async function renderWatermarkedPreview(opts: { inputPath: string; outputPath: string; names: string[]; locale?: "en" | "es" | "pt-br"; /** false = clean greeting photo (paid photo-only product). */ watermark?: boolean; ffmpegPath?: string; watermarkText?: string }): Promise<void> {
   const bin = opts.ffmpegPath || defaultFfmpeg();
   const dir = await mkdtemp(path.join(os.tmpdir(), "mcv-preview-"));
   try {
     const assPath = path.join(dir, "preview.ass");
-    await writeFile(assPath, buildPreviewAss(opts.names, opts.locale, opts.watermark !== false), "utf8");
+    await writeFile(assPath, buildPreviewAss(opts.names, opts.locale, opts.watermark !== false, opts.watermarkText?.trim() || undefined), "utf8");
     const vf = [
       `scale=${W}:${H}:force_original_aspect_ratio=increase:flags=lanczos,crop=${W}:${H},setsar=1`,
       `ass=filename=${q(assPath)}:fontsdir=${q(FONT_DIR)}`,

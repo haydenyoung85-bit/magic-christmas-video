@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { NextResponse } from "next/server";
+import { getSiteConfig } from "@/lib/site-config";
 import { put } from "@vercel/blob";
 import { isAdmin } from "@/lib/admin";
 import { logFunnelEvent } from "@/lib/funnel";
@@ -46,11 +47,12 @@ export async function POST(req: Request) {
     .slice(0, MAX_NAMES);
   if (names.length === 0) return fail(tr(LOC, "Please type at least one name.", "Escribe al menos un nombre.", "Escreva pelo menos um nome."));
   const email = String(form.get("email") ?? "").trim();
-  if (!isEmail(email)) return fail(tr(LOC, "Please check your email address. It should look like name@example.com.", "Revisa tu correo electrónico. Debe verse así: nombre@ejemplo.com.", "Confira seu e-mail. Ele deve ficar assim: nome@exemplo.com."));
+  if (email && !isEmail(email)) return fail(tr(LOC, "Please check your email address. It should look like name@example.com.", "Revisa tu correo electrónico. Debe verse así: nombre@ejemplo.com.", "Confira seu e-mail. Ele deve ficar assim: nome@exemplo.com."));
   const normEmail = email.toLowerCase();
   const admin = isAdmin(form.get("admin"));
   const sample = admin && form.get("sample") === "1";
-  if (!admin) await logFunnelEvent("preview_requested", { email: normEmail, lang: locale });
+  if (!admin) await logFunnelEvent("preview_requested", { ...(normEmail ? { email: normEmail } : {}), lang: locale });
+  const cfg = await getSiteConfig();
 
   try {
     // 1. Cache: same email + names + photo returns the preview we already made (no limit, no cost).
@@ -66,7 +68,7 @@ export async function POST(req: Request) {
       const limiters = getPreviewLimiters();
       if (limiters) {
         const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
-        const byEmail = await limiters.email.limit(normEmail);
+        const byEmail = normEmail ? await limiters.email.limit(normEmail) : { success: true };
         const byIp = byEmail.success ? await limiters.ip.limit(ip) : null;
         if (!byEmail.success || !byIp?.success) {
           return fallback(tr(LOC, "You have already made your 3 free previews today. You can still make your full video now.", "Ya hiciste tus 3 vistas previas gratis hoy. Todavía puedes hacer tu video completo ahora.", "Você já fez suas 3 prévias grátis hoje. Ainda dá para fazer seu vídeo completo agora."), 429);
@@ -113,7 +115,7 @@ export async function POST(req: Request) {
 
       // 5. Greeting + diagonal watermark.
       const wmPath = path.join(dir, "wm.jpg");
-      await renderWatermarkedPreview({ inputPath: cartoonPath, outputPath: wmPath, names, locale });
+      await renderWatermarkedPreview({ inputPath: cartoonPath, outputPath: wmPath, names, locale, watermarkText: cfg.settings.watermarkText });
       const wm = await put(`previews/${previewId}-wm.jpg`, await readFile(wmPath), {
         access: "public",
         contentType: "image/jpeg",
@@ -143,7 +145,7 @@ export async function POST(req: Request) {
         ...(cleanGreetingUrl ? { cleanGreetingUrl } : {}),
       });
       await redis.set(cacheKeyFor(cacheHash), previewId, { ex: PREVIEW_TTL });
-      if (!admin) await scheduleAbandoned({ email, previewId, locale });
+      if (!admin && email) await scheduleAbandoned({ email, previewId, locale });
       return NextResponse.json({ previewId, previewUrl: wm.url });
     } finally {
       await rm(dir, { recursive: true, force: true }).catch(() => {});

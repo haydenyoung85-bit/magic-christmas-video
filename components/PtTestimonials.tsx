@@ -1,12 +1,12 @@
-import { HIDE_UNAPPROVED, TESTIMONIALS } from "@/lib/ptbr-testimonials";
+import type { Testimonial } from "@/lib/site-config-shared";
 
 /** Social proof. Edit the slots in lib/ptbr-testimonials.ts (real quotes only). */
-export default function PtTestimonials() {
-  const items = TESTIMONIALS.filter((t) => t.approved || !HIDE_UNAPPROVED);
+export default function PtTestimonials({ items: all, title, hideUnapproved = false }: { items: Testimonial[]; title: string; hideUnapproved?: boolean }) {
+  const items = all.filter((t) => t.approved || !hideUnapproved);
   if (items.length === 0) return null;
   return (
     <section className="space-y-3" data-testid="pt-testimonials">
-      <h2 className="text-center font-heading text-3xl font-semibold text-pine">Quem já fez, amou</h2>
+      <h2 className="text-center font-heading text-3xl font-semibold text-pine">{title}</h2>
       <div className="space-y-3">
         {items.map((t, i) => (
           <figure

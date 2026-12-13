@@ -1,6 +1,8 @@
 import { getResend } from "./clients";
 import { requireEnv, siteUrl } from "./env";
 import { localePath, moneyFor, pricesFor, qLang, tr, type Locale } from "./locale";
+import { getSiteConfig } from "./site-config";
+import { fill, priceTable, priceVars } from "./site-config-shared";
 
 // All customer emails. Big text and big buttons (many buyers are grandparents on phones).
 
@@ -89,7 +91,7 @@ export async function sendPhotoReadyMail(o: { to: string; locale?: Locale; order
   const page = `${siteUrl()}/processing/${o.orderId}${qLang(L)}#upgrade`;
   const img = `<p style="text-align:center"><img src="${esc(o.imageUrl)}" alt="" width="300" style="max-width:100%;border-radius:14px;border:3px solid #E0A526"></p>`;
   const hr = `<hr style="border:0;border-top:2px dashed #E0A526;margin:24px 0">`;
-  const up = moneyFor(L, pricesFor(L).upgrade);
+  const up = moneyFor(L, priceTable(await getSiteConfig(), L).upgrade);
   await send({
     to: o.to,
     subject: tr(L, "Your Christmas photo is ready 🎄", "Tu foto de Navidad está lista 🎄", "Sua foto de Natal está pronta 🎄"),
@@ -126,25 +128,19 @@ export async function scheduleAbandonedMail(o: { to: string; locale?: Locale; im
     `Este es el único recordatorio que te enviaremos. Si no quieres recibir más correos, ${unsub}cancela la suscripción aquí</a>.`,
     `Este é o único lembrete que vamos enviar. Se preferir não receber nossos e-mails, ${unsub}cancele a inscrição aqui</a>.`,
   )}</p>`;
-  const price = moneyFor(L, pricesFor(L).video);
+  const cfg = await getSiteConfig();
+  const LL = L ?? "en";
+  const v = priceVars(cfg, LL);
+  const E = cfg.copy[LL].email;
   return send({
     to: o.to,
     scheduledAt: o.sendAt.toISOString(),
     headers: { "List-Unsubscribe": `<${o.unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
-    subject: tr(L, "Your Christmas video is waiting 🎄", "Tu video de Navidad te está esperando 🎄", "Seu vídeo de Natal está esperando por você 🎄"),
+    subject: fill(E.abandonedSubject, v),
     html: shell(
-      tr(
-        L,
-        h1("Your Christmas video is waiting") + img +
-          p(`Your Christmas video is waiting — finish it for ${price} and it will be in your inbox in a few minutes.`) +
-          button(create, "Finish My Video"),
-        h1("Tu video de Navidad te está esperando") + img +
-          p(`Tu video de Navidad te está esperando — termínalo por ${price} y llegará a tu correo en unos minutos.`) +
-          button(create, "Terminar mi video"),
-        h1("Seu vídeo de Natal está esperando por você") + img +
-          p(`Seu vídeo de Natal está esperando — finalize por ${price} e ele chega no seu e-mail em poucos minutos.`) +
-          button(create, "Finalizar meu vídeo"),
-      ) + optOut,
+      h1(fill(E.abandonedHeading, v)) + img +
+        fill(E.abandonedBody, v).split(/\n\s*\n/).map((x) => p(x)).join("") +
+        button(create, fill(E.abandonedButton, v)) + optOut,
     ),
   });
 }
