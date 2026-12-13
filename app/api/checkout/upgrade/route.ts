@@ -4,6 +4,7 @@ import { logFunnelEvent } from "@/lib/funnel";
 import { getOrder, saveOrder, type Order } from "@/lib/orders";
 import { siteUrl } from "@/lib/env";
 import { createCheckoutSession } from "@/lib/stripeCheckout";
+import { PIX_DISCOUNT_TAG, PRICE_BRL_PIX, toPay } from "@/lib/ptbr";
 import { currencyFor, pricesFor, stripeLocale, toLocale, tr } from "@/lib/locale";
 
 export const runtime = "nodejs";
@@ -19,11 +20,14 @@ export async function POST(req: Request) {
       const { success } = await limiter.limit(ip);
       if (!success) return fail("Please wait a few minutes and try again.", 429);
     }
-    const body = (await req.json().catch(() => ({}))) as { orderId?: unknown };
+    const body = (await req.json().catch(() => ({}))) as { orderId?: unknown; pay?: unknown };
     const photo = await getOrder(String(body.orderId ?? ""));
     if (!photo || photo.product !== "photo" || photo.status !== "ready") return fail("This upgrade is not available.", 404);
     const LOC = toLocale(photo.locale);
-    const PRICE = pricesFor(LOC);
+    const isPt = LOC === "pt-br";
+    const pay = isPt ? toPay(body.pay) : undefined;
+    const PRICE = isPt && pay === "pix" ? PRICE_BRL_PIX : pricesFor(LOC);
+    const ptMeta = isPt ? { payMethod: pay!, ...(pay === "pix" ? { pixDiscount: PIX_DISCOUNT_TAG } : {}), ...(photo.whatsapp ? { whatsapp: photo.whatsapp } : {}) } : {};
     const currency = currencyFor(LOC);
     if (photo.upgradedTo) return NextResponse.json({ url: `/processing/${photo.upgradedTo}${tr(LOC, "", "?lang=es", "?lang=pt-br")}` });
 
@@ -42,6 +46,7 @@ export async function POST(req: Request) {
       product: "video",
       amountCents: PRICE.upgrade,
       currency,
+      ...(isPt ? { payMethod: pay!, ...(photo.whatsapp ? { whatsapp: photo.whatsapp } : {}) } : {}),
       upgradeOf: photo.id,
       createdAt: Date.now(),
     };
@@ -53,8 +58,8 @@ export async function POST(req: Request) {
       branding_settings: { display_name: "Magic Christmas Video" },
       customer_email: photo.email,
       client_reference_id: id,
-      metadata: { orderId: id, product: "upgrade", upgradeOf: photo.id, locale: LOC, app: "magic-christmas-video", market: LOC, lang: LOC, currency },
-      payment_intent_data: { metadata: { orderId: id, product: "upgrade", app: "magic-christmas-video", market: LOC, lang: LOC, currency } },
+      metadata: { orderId: id, product: "upgrade", upgradeOf: photo.id, locale: LOC, app: "magic-christmas-video", market: LOC, lang: LOC, currency, ...ptMeta },
+      payment_intent_data: { metadata: { orderId: id, product: "upgrade", app: "magic-christmas-video", market: LOC, lang: LOC, currency, ...ptMeta } },
       ...(stripeLocale(LOC) ? { locale: stripeLocale(LOC) } : {}),
       line_items: [
         {
@@ -68,7 +73,7 @@ export async function POST(req: Request) {
       ],
       success_url: `${base}/processing/${id}?paid=1${tr(LOC, "", "&lang=es", "&lang=pt-br")}`,
       cancel_url: `${base}/processing/${photo.id}${tr(LOC, "", "?lang=es", "?lang=pt-br")}`,
-    }, LOC);
+    }, LOC, pay);
     if (!session.url) throw new Error("No checkout URL");
     await logFunnelEvent("checkout_started", { email: photo.email, orderId: id, lang: photo.locale });
     return NextResponse.json({ url: session.url, value: PRICE.upgrade / 100 });

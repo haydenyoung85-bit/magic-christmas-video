@@ -57,6 +57,12 @@ export interface Order {
   /** On a photo-only order: the upgrade order once paid. */
   upgradedTo?: string;
   paidAt?: number;
+  /** What Stripe actually collected (session.amount_total), set by the webhook. Revenue uses this first. */
+  paidCents?: number;
+  /** /pt-br only: how the customer chose to pay. "pix" = 10% off Pix checkout. */
+  payMethod?: "pix" | "card";
+  /** Optional normalized WhatsApp (55 + DDD + number), /pt-br only. Never shown on public pages. */
+  whatsapp?: string;
 }
 
 const key = (id: string) => `mcv:order:${id}`;

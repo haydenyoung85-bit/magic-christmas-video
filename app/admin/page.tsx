@@ -13,6 +13,10 @@ import {
 } from "@/lib/funnel";
 import { getRevenue } from "@/lib/revenue";
 import { money } from "@/lib/locale";
+import { CopyButton } from "@/components/CopyButton";
+import { AD_REPLIES } from "@/lib/ptbr-replies";
+import { prettyWhatsapp, waLink, waMessage } from "@/lib/whatsapp";
+import { siteUrl } from "@/lib/env";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -121,7 +125,7 @@ export default async function AdminPage({ searchParams }: { searchParams?: { key
         <div className="card !p-4 text-center">
           <p className="font-bold text-pine">Revenue today · R$ BRL (PT-BR)</p>
           <p className="font-heading text-3xl font-semibold text-berry">{money(revenue.today.brlCents, "brl")}</p>
-          <p className="text-sm text-ink/70">All stored orders: {money(revenue.all.brlCents, "brl")} · {revenue.all.orders["pt-br"]} paid · never added to USD</p>
+          <p className="text-sm text-ink/70">All stored orders: {money(revenue.all.brlCents, "brl")} · {revenue.all.orders["pt-br"]} paid ({revenue.all.pixOrders} Pix 10% OFF) · Stripe amount_total · never added to USD</p>
         </div>
       </section>
 
@@ -181,6 +185,62 @@ export default async function AdminPage({ searchParams }: { searchParams?: { key
           </table>
         </div>
         <p className="text-sm text-ink/70">Language tags start with this update; older events only appear in the totals.</p>
+      </section>
+
+      <section className="card !p-4 space-y-2" data-testid="wa-orders">
+        <h2 className="font-heading text-xl font-semibold text-pine">PT-BR · entregas no WhatsApp</h2>
+        {revenue.wa.length === 0 ? (
+          <p className="text-sm text-ink/70">Nenhum pedido PT-BR com WhatsApp ainda.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm sm:text-base">
+              <thead>
+                <tr className="border-b-2 border-gold">
+                  <th className="py-2 pr-2">Pedido</th>
+                  <th className="py-2 pr-2">WhatsApp</th>
+                  <th className="py-2 pr-2">Status</th>
+                  <th className="py-2"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {revenue.wa.map((o) => {
+                  const link = `${siteUrl()}/api/orders/${o.id}/download`;
+                  const href = waLink(o.whatsapp, waMessage(link, o.product === "photo" ? "photo" : "video"));
+                  return (
+                    <tr key={o.id} className="border-b border-gold/40">
+                      <td className="py-1.5 pr-2">{o.names || "—"} <span className="text-ink/60">· {o.product === "photo" ? "foto" : "vídeo"} · {fmtTime(o.createdAt)}</span></td>
+                      <td className="whitespace-nowrap py-1.5 pr-2">{prettyWhatsapp(o.whatsapp)}</td>
+                      <td className="py-1.5 pr-2">{o.status === "ready" ? "pronto" : o.status}</td>
+                      <td className="py-1.5 text-right">
+                        {o.status === "ready" ? (
+                          <a href={href} target="_blank" rel="noopener noreferrer" className="inline-block rounded-xl bg-[#1F8F4A] px-3 py-1.5 font-bold text-white">Enviar no WhatsApp</a>
+                        ) : (
+                          <span className="text-ink/50">aguardando</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="text-sm text-ink/70">Abre o WhatsApp do cliente com a mensagem pronta e o link do vídeo/foto. Sem API paga.</p>
+      </section>
+
+      <section className="card !p-4 space-y-2" data-testid="ad-replies">
+        <h2 className="font-heading text-xl font-semibold text-pine">Respostas prontas para comentários de anúncios (PT-BR)</h2>
+        <ul className="divide-y divide-gold/40">
+          {AD_REPLIES.map((r) => (
+            <li key={r.title} className="flex items-start justify-between gap-3 py-2">
+              <div>
+                <p className="font-bold text-berry">{r.title}</p>
+                <p className="text-sm">{r.text}</p>
+              </div>
+              <CopyButton text={r.text} />
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section className="card !p-4 space-y-2">

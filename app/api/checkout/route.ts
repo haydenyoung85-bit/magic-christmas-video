@@ -9,6 +9,8 @@ import { markEmailPaid } from "@/lib/abandon";
 import { siteUrl } from "@/lib/env";
 import { createCheckoutSession } from "@/lib/stripeCheckout";
 import { currencyFor, pricesFor, stripeLocale, toLocale, tr } from "@/lib/locale";
+import { PIX_DISCOUNT_TAG, PRICE_BRL_PIX, toPay } from "@/lib/ptbr";
+import { normalizeWhatsapp } from "@/lib/whatsapp";
 import { cleanText, MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH, MAX_NAMES } from "@/lib/prompt";
 import { isEmail, MAX_PHOTO_BYTES, MIME_FOR, sniffImage } from "@/lib/validate";
 
@@ -76,8 +78,15 @@ export async function POST(req: Request) {
       photoUrl = blob.url;
     }
 
-    const PRICE = pricesFor(locale);
+    // /pt-br only: Pix = separate 10%-off checkout; WhatsApp is optional.
+    const isPt = locale === "pt-br";
+    const pay = isPt ? toPay(form.get("pay")) : undefined;
+    const PRICE = isPt && pay === "pix" ? PRICE_BRL_PIX : pricesFor(locale);
     const currency = currencyFor(locale);
+    const rawWa = isPt ? String(form.get("whatsapp") ?? "").trim() : "";
+    const whatsapp = rawWa ? normalizeWhatsapp(rawWa) : null;
+    if (rawWa && !whatsapp) return fail("Confira seu WhatsApp. Ex.: (11) 99999-9999.");
+    const ptMeta = isPt ? { payMethod: pay!, ...(pay === "pix" ? { pixDiscount: PIX_DISCOUNT_TAG } : {}), ...(whatsapp ? { whatsapp } : {}) } : {};
     const amountCents = product === "photo" ? PRICE.photo : PRICE.video + (bundle ? PRICE.bundleAddOn : 0);
     const order: Order = {
       id,
@@ -91,6 +100,7 @@ export async function POST(req: Request) {
       currency,
       product,
       amountCents,
+      ...(isPt ? { payMethod: pay!, ...(whatsapp ? { whatsapp } : {}) } : {}),
       ...(product === "photo" && preview ? { cleanPhotoUrl: preview.cleanGreetingUrl || preview.cleanCartoonUrl } : {}),
       ...(bundle ? { bundle: true, bonusToken: crypto.randomUUID() } : {}),
       createdAt: Date.now(),
@@ -124,13 +134,13 @@ export async function POST(req: Request) {
       branding_settings: { display_name: "Magic Christmas Video" },
       customer_email: email,
       client_reference_id: id,
-      metadata: { orderId: id, product, locale, app: "magic-christmas-video", market: locale, lang: locale, currency, ...(bundle ? { bundle: "1" } : {}) },
-      payment_intent_data: { metadata: { orderId: id, product, app: "magic-christmas-video", market: locale, lang: locale, currency } },
+      metadata: { orderId: id, product, locale, app: "magic-christmas-video", market: locale, lang: locale, currency, ...ptMeta, ...(bundle ? { bundle: "1" } : {}) },
+      payment_intent_data: { metadata: { orderId: id, product, app: "magic-christmas-video", market: locale, lang: locale, currency, ...ptMeta } },
       ...(stripeLocale(locale) ? { locale: stripeLocale(locale) } : {}),
       line_items,
       success_url: `${base}/processing/${id}?paid=1${langQ}`,
       cancel_url: `${base}${tr(LOC, "/cancel", "/cancel?lang=es", "/cancel?lang=pt-br")}`,
-    }, locale);
+    }, locale, pay);
     if (!session.url) throw new Error("No checkout URL");
     await logFunnelEvent("checkout_started", { email, orderId: id, lang: locale });
     return NextResponse.json({ url: session.url, value: amountCents / 100 });

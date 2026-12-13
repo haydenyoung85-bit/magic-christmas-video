@@ -26,11 +26,12 @@ export async function GET(_req: Request, { params }: { params: { orderId: string
       currency: order.currency ?? (order.locale === "pt-br" ? "brl" : "usd"),
       product,
       paid,
-      amountCents: paid ? order.amountCents ?? pricesFor(order.locale).video : 0,
+      amountCents: paid ? order.paidCents ?? order.amountCents ?? pricesFor(order.locale).video : 0,
       ...(order.status === "ready" ? { downloadUrl: `/api/orders/${order.id}/download` } : {}),
       ...(paid ? { bonusUrl: await bonusLink(order) } : {}),
       ...(product === "photo" && order.status === "ready" ? { upgradeAvailable: !upgradedTo, upgradedTo } : {}),
       isBonus: !!order.bonusOf,
+      ...(order.locale === "pt-br" && order.whatsapp ? { whatsapp: order.whatsapp } : {}),
     },
     { headers: { "Cache-Control": "no-store" } },
   );

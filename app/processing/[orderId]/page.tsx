@@ -6,6 +6,8 @@ import ChristmasLoader from "@/components/ChristmasLoader";
 import ShareButton from "@/components/ShareButton";
 import { pixelPurchaseOnce, pixelTrack } from "@/lib/pixel";
 import { currencyFor, localePath, pricesFor, qLang, toLocale, type Locale } from "@/lib/locale";
+import { ptQuote } from "@/lib/ptbr";
+import { waLink, waMessage } from "@/lib/whatsapp";
 
 type Status = "awaiting_payment" | "paid" | "processing" | "ready" | "failed" | "missing";
 
@@ -101,6 +103,7 @@ export default function Processing({ params }: { params: { orderId: string } }) 
   const [upgradedTo, setUpgradedTo] = useState<string | null>(null);
   const [upBusy, setUpBusy] = useState(false);
   const [upErr, setUpErr] = useState<string | null>(null);
+  const [wa, setWa] = useState<string | null>(null);
   const support = process.env.NEXT_PUBLIC_SUPPORT_EMAIL;
 
   useEffect(() => {
@@ -127,6 +130,7 @@ export default function Processing({ params }: { params: { orderId: string } }) 
         if (Array.isArray(data.names)) setNames(data.names);
         if (data.downloadUrl) setDownloadUrl(data.downloadUrl);
         setBonusUrl(typeof data.bonusUrl === "string" ? data.bonusUrl : null);
+        setWa(typeof data.whatsapp === "string" ? data.whatsapp : null);
         setUpgradeAvailable(!!data.upgradeAvailable);
         setUpgradedTo(typeof data.upgradedTo === "string" ? data.upgradedTo : null);
         if (data.paid && typeof data.amountCents === "number") pixelPurchaseOnce(params.orderId, data.amountCents, data.locale ?? "en");
@@ -146,7 +150,7 @@ export default function Processing({ params }: { params: { orderId: string } }) 
   const t = T[locale];
   const q = qLang(locale);
 
-  async function startUpgrade() {
+  async function startUpgrade(pay: "pix" | "card" = "card") {
     if (upBusy) return;
     setUpBusy(true);
     setUpErr(null);
@@ -154,7 +158,7 @@ export default function Processing({ params }: { params: { orderId: string } }) 
       const res = await fetch("/api/checkout/upgrade", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderId: params.orderId }),
+        body: JSON.stringify({ orderId: params.orderId, pay }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.url) {
@@ -163,7 +167,7 @@ export default function Processing({ params }: { params: { orderId: string } }) 
         return;
       }
       if (String(data.url).startsWith("http")) {
-        pixelTrack("InitiateCheckout", { value: pricesFor(locale).upgrade / 100, currency: currencyFor(locale).toUpperCase(), content_name: "Video upgrade", language: locale });
+        pixelTrack("InitiateCheckout", { value: typeof data.value === "number" ? data.value : pricesFor(locale).upgrade / 100, currency: currencyFor(locale).toUpperCase(), content_name: "Video upgrade", language: locale });
       }
       setTimeout(() => {
         window.location.href = data.url;
@@ -193,15 +197,38 @@ export default function Processing({ params }: { params: { orderId: string } }) 
           <ShareButton url={`${downloadUrl}?inline=1`} locale={locale} kind={isPhoto ? "photo" : "video"} />
         </div>
         <p className="text-xl font-bold">{t.emailed}</p>
+        {locale === "pt-br" && (
+          <a
+            href={waLink(wa, waMessage(`${typeof window !== "undefined" ? window.location.origin : ""}${downloadUrl}`, isPhoto ? "photo" : "video"))}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="wa-save"
+            className="btn !min-h-[72px] !bg-[#1F8F4A] !text-xl !text-white"
+          >
+            💬 Abrir / Salvar no WhatsApp
+          </a>
+        )}
 
         {isPhoto && upgradeAvailable && (
           <section id="upgrade" className="card space-y-3 border-pine bg-[linear-gradient(180deg,#FFFDF7,#F2F8EF)]">
             <p className="text-4xl" aria-hidden>🎬✨</p>
             <h2 className="font-heading text-2xl font-semibold text-berry">{t.upTitle}</h2>
             <p className="text-xl">{t.upText}</p>
+            {locale === "pt-br" ? (
+              <div className="space-y-2">
+                <button type="button" onClick={() => void startUpgrade("pix")} disabled={upBusy} className="btn btn-green !min-h-[76px] !text-xl disabled:opacity-70">
+                  {upBusy ? t.oneMoment : `Upgrade para vídeo no Pix — ${ptQuote("upgrade", false, "pix").label}`}
+                </button>
+                <p className="text-base font-bold text-pine">10% OFF no Pix · seu banco soma {ptQuote("upgrade", false, "pix").iofLabel} de IOF (total {ptQuote("upgrade", false, "pix").totalLabel})</p>
+                <button type="button" onClick={() => void startUpgrade("card")} disabled={upBusy} className="btn btn-light !min-h-[64px] !text-xl disabled:opacity-70">
+                  {upBusy ? t.oneMoment : `Upgrade no cartão / Apple Pay / Google Pay — ${ptQuote("upgrade", false, "card").label}`}
+                </button>
+              </div>
+            ) : (
             <button type="button" onClick={() => void startUpgrade()} disabled={upBusy} className="btn btn-green !min-h-[76px] !text-xl disabled:opacity-70">
               {upBusy ? t.oneMoment : t.upBtn}
             </button>
+            )}
             <p className="text-base font-bold text-pine">🔒 {t.trust}</p>
             {upErr && <p role="alert" className="text-lg font-bold text-berry-dark">{upErr}</p>}
           </section>

@@ -7,6 +7,9 @@ import ChristmasLoader from "@/components/ChristmasLoader";
 import ExitReminder from "@/components/ExitReminder";
 import { pixelTrack, pixelTrackCustom } from "@/lib/pixel";
 import { currencyFor, pricesFor, qLang, type Locale } from "@/lib/locale";
+import { ptQuote, type Pay } from "@/lib/ptbr";
+import { normalizeWhatsapp } from "@/lib/whatsapp";
+import PtTrustLines from "@/components/PtTrustLines";
 
 const MAX_NAMES = 3;
 const MAX_MESSAGE = 120;
@@ -166,7 +169,7 @@ const T = {
     seePreview: "Ver minha prévia grátis",
     freeFirst: "Veja sua prévia grátis primeiro — pague só se amar.",
     skip: "Pular a prévia e ir direto para o pagamento",
-    sale: "R$ 99,90 pagamento único",
+    sale: "Foto a partir de R$ 49,90 · Vídeo R$ 99,90 · 10% OFF no Pix",
     movie: "Seu próprio filme de Natal, pronto hoje à noite",
     errPhoto: "Primeiro escolha uma foto.",
     errName: "Escreva pelo menos um nome.",
@@ -216,6 +219,9 @@ export default function CreateForm({ locale }: { locale: Locale }) {
   const [admin, setAdmin] = useState("");
   const [sample, setSample] = useState(false);
   const [bundle, setBundle] = useState(false);
+  const isPt = locale === "pt-br";
+  const [pay, setPay] = useState<Pay>("pix");
+  const [whatsapp, setWhatsapp] = useState("");
   // Free preview step
   const [cartoon, setCartoon] = useState<SavedPreview | null>(null);
   const [makingPreview, setMakingPreview] = useState(false);
@@ -400,10 +406,14 @@ export default function CreateForm({ locale }: { locale: Locale }) {
     }
   }
 
-  async function goToCheckout(product: "video" | "photo" = "video") {
+  async function goToCheckout(product: "video" | "photo" = "video", payOverride?: Pay) {
     if (busy || makingPreview) return;
     const cleanNames = checkDetails(false);
     if (!cleanNames) return;
+    if (isPt && whatsapp.trim() && !normalizeWhatsapp(whatsapp)) {
+      setError("Confira seu WhatsApp. Ex.: (11) 99999-9999.");
+      return;
+    }
     if (!photo && !cartoon) return setError(t.errPhoto);
     setBusy(true);
     try {
@@ -415,6 +425,10 @@ export default function CreateForm({ locale }: { locale: Locale }) {
       fd.append("email", email.trim());
       fd.append("locale", locale);
       fd.append("product", product);
+      if (isPt) {
+        fd.append("pay", payOverride ?? pay);
+        if (whatsapp.trim()) fd.append("whatsapp", whatsapp.trim());
+      }
       if (product === "video" && bundle) fd.append("bundle", "1");
       if (admin) fd.append("admin", admin);
       if (admin && sample) fd.append("sample", "1");
@@ -425,7 +439,7 @@ export default function CreateForm({ locale }: { locale: Locale }) {
         setBusy(false);
         return;
       }
-      const value = typeof data.value === "number" ? data.value : product === "photo" ? PRICE.photo / 100 : (PRICE.video + (bundle ? PRICE.bundleAddOn : 0)) / 100;
+      const value = typeof data.value === "number" ? data.value : isPt ? ptQuote(product, bundle, payOverride ?? pay).cents / 100 : product === "photo" ? PRICE.photo / 100 : (PRICE.video + (bundle ? PRICE.bundleAddOn : 0)) / 100;
       pixelTrack("InitiateCheckout", { value, currency: currencyFor(locale).toUpperCase(), content_name: product === "photo" ? "Photo" : bundle ? "Video bundle" : "Video", language: locale });
       // Give the pixel a moment to send before leaving the page.
       setTimeout(() => {
@@ -495,7 +509,7 @@ export default function CreateForm({ locale }: { locale: Locale }) {
   const bundleBox = (
     <label className="flex min-h-[44px] cursor-pointer items-center justify-center gap-2 px-1 py-1 text-left text-base text-ink/80">
       <input type="checkbox" checked={bundle} onChange={(e) => setBundle(e.target.checked)} className="h-5 w-5 shrink-0 accent-[#165B33]" />
-      <span>{t.bundle}</span>
+      <span>{isPt ? `Adicionar 2º vídeo por +${pay === "pix" ? "R$ 44,91" : "R$ 49,90"} (total ${ptQuote("video", true, pay).label}${pay === "pix" ? " no Pix" : ""})` : t.bundle}</span>
     </label>
   );
 
@@ -549,6 +563,90 @@ export default function CreateForm({ locale }: { locale: Locale }) {
       </div>
     </div>
   );
+  // ---- /pt-br only: pay choice, WhatsApp, photo-first options ----
+  const qPhoto = ptQuote("photo", false, pay);
+  const qVideo = ptQuote("video", bundle, pay);
+  const qUpg = ptQuote("upgrade", false, pay);
+  const priceLine = (q: ReturnType<typeof ptQuote>) =>
+    pay === "pix" ? (
+      <>
+        <b className="text-pine">{q.label} no Pix</b> <span className="text-base text-ink/70">(+ {q.iofLabel} IOF = {q.totalLabel} total)</span>
+      </>
+    ) : (
+      <b className="text-pine">{q.label}</b>
+    );
+  const waBlock = isPt ? (
+    <div>
+      <label htmlFor="whatsapp" className="mb-1 block text-xl font-bold">Receba por e-mail e WhatsApp</label>
+      <input
+        id="whatsapp"
+        name="whatsapp"
+        type="tel"
+        inputMode="tel"
+        autoComplete="tel-national"
+        className="field"
+        value={whatsapp}
+        placeholder="WhatsApp (opcional) — ex: (11) 99999-9999"
+        onChange={(e) => setWhatsapp(e.target.value)}
+      />
+      <p className="mt-1 text-lg">Opcional. Só usamos para te mandar o link do seu vídeo.</p>
+    </div>
+  ) : null;
+  const payBlock = isPt ? (
+    <fieldset className="space-y-2" data-testid="pay-choice">
+      <legend className="mb-1 text-xl font-bold">Como você quer pagar?</legend>
+      <label className={`flex cursor-pointer items-start gap-3 rounded-2xl border-4 p-3 ${pay === "pix" ? "border-pine bg-white" : "border-pine/25 bg-white/60"}`}>
+        <input type="radio" name="pay" checked={pay === "pix"} onChange={() => setPay("pix")} className="mt-1.5 h-5 w-5 shrink-0 accent-[#165B33]" />
+        <span className="text-lg leading-snug">
+          <b>Pix</b> <span className="ml-1 inline-block rounded-full bg-pine px-2 py-0.5 text-sm font-extrabold uppercase text-white">10% OFF no Pix</span>
+          <br />
+          <span className="text-base text-ink/75">Preço com desconto. Seu banco soma 3,5% de IOF (compra internacional).</span>
+        </span>
+      </label>
+      <label className={`flex cursor-pointer items-start gap-3 rounded-2xl border-4 p-3 ${pay === "card" ? "border-pine bg-white" : "border-pine/25 bg-white/60"}`}>
+        <input type="radio" name="pay" checked={pay === "card"} onChange={() => setPay("card")} className="mt-1.5 h-5 w-5 shrink-0 accent-[#165B33]" />
+        <span className="text-lg leading-snug">
+          <b>Cartão / Apple Pay / Google Pay</b>
+          <br />
+          <span className="text-base text-ink/75">Preço normal, sem IOF extra no valor mostrado.</span>
+        </span>
+      </label>
+    </fieldset>
+  ) : null;
+  const ptVideoBtnText = bundle ? `Quero os dois vídeos — ${qVideo.label}` : `Quero meu vídeo — ${qVideo.label}`;
+  const ptBuyBlock = isPt ? (
+    <div className="space-y-3" data-testid="pt-buy">
+      {payBlock}
+      <div className="rounded-3xl border-4 border-berry bg-paper p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="font-heading text-2xl font-semibold text-berry">📸 Foto Mágica</h2>
+          <span className="rounded-full bg-berry px-2.5 py-0.5 text-sm font-extrabold text-white">Comece por aqui</span>
+        </div>
+        <p className="text-xl">{priceLine(qPhoto)}</p>
+        <button
+          ref={buyBtnRef}
+          type="button"
+          data-testid="result-buy"
+          onClick={() => void goToCheckout("photo")}
+          disabled={busy}
+          className="btn btn-red mt-2 !min-h-[58px] !px-3 !text-2xl leading-tight disabled:opacity-70"
+        >
+          {busy ? t.oneMoment : `Quero a foto — ${qPhoto.label}`}
+        </button>
+        <p className="mt-2 text-base font-bold text-pine">Depois, faça o upgrade para vídeo por +{ptQuote("upgrade", false, "card").label}{pay === "pix" ? ` (${qUpg.label} no Pix)` : ""}.</p>
+      </div>
+      <div className="rounded-3xl border-4 border-pine bg-paper p-3">
+        <h2 className="font-heading text-2xl font-semibold text-pine">🎬 Vídeo Completo</h2>
+        <p className="text-xl">{priceLine(qVideo)}</p>
+        {bundleBox}
+        <button type="button" onClick={() => void goToCheckout("video")} disabled={busy} className="btn btn-green mt-1 !min-h-[58px] !px-3 !text-2xl leading-tight disabled:opacity-70">
+          {busy ? t.oneMoment : ptVideoBtnText}
+        </button>
+      </div>
+      {waBlock}
+      <PtTrustLines />
+    </div>
+  ) : null;
   const showSticky = !bonus && showForm && !!photo && !cartoon && !fallbackNote && !makingPreview;
   const pulseCls = pulse ? " mcv-pulse" : "";
 
@@ -571,6 +669,7 @@ export default function CreateForm({ locale }: { locale: Locale }) {
         <h1 className="font-heading text-3xl font-semibold text-berry">{bonus ? t.bonusTitle : t.title}</h1>
       )}
       {bonus && <p className="text-xl font-bold text-pine">{t.bonusIntro}</p>}
+      {isPt && !bonus && !resultShowing && <PtTrustLines />}
 
       {cartoon && !bonus && (
         <section className="space-y-3">
@@ -590,7 +689,7 @@ export default function CreateForm({ locale }: { locale: Locale }) {
               style={{ WebkitTouchCallout: "none" }}
             />
           </div>
-          <div className="space-y-1.5">
+          {isPt ? ptBuyBlock : <div className="space-y-1.5">
             <button
               ref={buyBtnRef}
               type="button"
@@ -605,8 +704,8 @@ export default function CreateForm({ locale }: { locale: Locale }) {
               {t.photoOnly}
             </button>
             <p className="text-center text-base font-bold text-pine">🔒 {t.trust}</p>
-          </div>
-          {bundleBox}
+          </div>}
+          {!isPt && bundleBox}
           <button type="button" onClick={clearCartoon} className="mx-auto block min-h-[48px] px-4 py-2 text-lg font-bold text-pine underline underline-offset-4">
             {t.change}
           </button>
@@ -665,6 +764,7 @@ export default function CreateForm({ locale }: { locale: Locale }) {
               </button>
             )}
             {!bonus && emailBlock}
+            {!bonus && waBlock}
           </section>
 
         </>
@@ -693,11 +793,12 @@ export default function CreateForm({ locale }: { locale: Locale }) {
           <p role="status" className="px-1 text-center text-lg text-ink/80">
             {fallbackNote}
           </p>
+          {payBlock}
           {bundleBox}
           <button type="button" onClick={() => void goToCheckout("video")} disabled={busy} className="btn btn-red !min-h-[80px] !text-2xl disabled:opacity-70">
-            {busy ? t.oneMoment : bundle ? t.fallbackBuyBundle : t.fallbackBuy}
+            {busy ? t.oneMoment : isPt ? `Continuar para o pagamento — ${qVideo.label}` : bundle ? t.fallbackBuyBundle : t.fallbackBuy}
           </button>
-          <p className="text-center text-base font-bold text-pine">🔒 {t.trust}</p>
+          {isPt ? <PtTrustLines /> : <p className="text-center text-base font-bold text-pine">🔒 {t.trust}</p>}
         </div>
       )}
 
@@ -708,9 +809,21 @@ export default function CreateForm({ locale }: { locale: Locale }) {
           </button>
           <p className="text-center text-lg">{t.reassure}</p>
           {messageBlock}
-          <button type="button" onClick={() => void goToCheckout("video")} disabled={busy || makingPreview} className="mx-auto block min-h-[48px] text-lg underline">
-            {t.skip}
-          </button>
+          {isPt ? (
+            <div className="text-center text-lg">
+              <p className="font-bold text-pine">Pular a prévia e ir direto para o pagamento:</p>
+              <button type="button" onClick={() => void goToCheckout("video", "pix")} disabled={busy || makingPreview} className="mx-1 min-h-[48px] underline">
+                Vídeo no Pix — {ptQuote("video", false, "pix").label} (10% OFF)
+              </button>
+              <button type="button" onClick={() => void goToCheckout("video", "card")} disabled={busy || makingPreview} className="mx-1 min-h-[48px] underline">
+                Vídeo no cartão — {ptQuote("video", false, "card").label}
+              </button>
+            </div>
+          ) : (
+            <button type="button" onClick={() => void goToCheckout("video")} disabled={busy || makingPreview} className="mx-auto block min-h-[48px] text-lg underline">
+              {t.skip}
+            </button>
+          )}
         </>
       )}
       {resultShowing && (
@@ -722,11 +835,11 @@ export default function CreateForm({ locale }: { locale: Locale }) {
           <button
             type="button"
             tabIndex={buyOffscreen ? 0 : -1}
-            onClick={() => void goToCheckout("video")}
+            onClick={() => (isPt ? buyBtnRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }) : void goToCheckout("video"))}
             disabled={busy}
             className="btn btn-red !min-h-[58px] whitespace-nowrap !px-3 !text-[26px] leading-tight disabled:opacity-70 sm:!text-2xl"
           >
-            {busy ? t.oneMoment : bundle ? t.buyBundle : t.buy}
+            {busy ? t.oneMoment : isPt ? "Escolher foto ou vídeo ↑" : bundle ? t.buyBundle : t.buy}
           </button>
         </div>
       )}

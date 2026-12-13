@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { getStripe } from "@/lib/clients";
-import { getOrder, handlePaid, lockOnce, unlock } from "@/lib/orders";
+import { getOrder, handlePaid, lockOnce, unlock, update } from "@/lib/orders";
 import { markEmailPaid } from "@/lib/abandon";
 import { logFunnelEvent } from "@/lib/funnel";
 
@@ -35,6 +35,14 @@ export async function POST(req: Request) {
     const session = event.data.object as Stripe.Checkout.Session;
     const orderId = session.metadata?.orderId;
     if (orderId && session.payment_status === "paid") {
+      // Record what Stripe really collected (Pix orders are discounted); revenue reports use this first.
+      try {
+        if (typeof session.amount_total === "number") {
+          await update(orderId, { paidCents: session.amount_total, currency: session.currency === "brl" ? "brl" : "usd" });
+        }
+      } catch (e) {
+        console.error("[webhook] could not store paidCents", e);
+      }
       await handlePaid(orderId);
       // Count each paid order once, even if Stripe sends a different event for the same order.
       try {
