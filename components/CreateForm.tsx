@@ -845,9 +845,9 @@ export default function CreateForm({ locale, config, variant = "default", startH
 
       {!bonus && showForm && !fallbackNote && (
         <>
-          {!isStart && (
+          {!isStart && !samplePreview && (
             <>
-              <button type="submit" data-testid="create-cta" hidden={samplePreview} disabled={busy || makingPreview || !!prep || !photoReady} className={`btn btn-red !min-h-[80px] !text-3xl disabled:opacity-50${pulseCls}`}>
+              <button type="submit" data-testid="create-cta" disabled={busy || makingPreview || !!prep || !photoReady} className={`btn btn-red !min-h-[80px] !text-3xl disabled:opacity-50${pulseCls}`}>
                 {makingPreview ? t.painting : t.seePreview}
               </button>
               {!photoReady && <p className="text-center text-base font-bold text-ink/70">{U.needPhotoHint}</p>}
