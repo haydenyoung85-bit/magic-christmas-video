@@ -163,7 +163,7 @@ const FUNNEL_PT: Record<string, string> = {
   progress3: "Passo 3 de 3 · Seu filme está pronto",
   progress4: "Quase lá — liberando seu filme",
   ownershipTitle: "🎬 O Filme de Natal de {names} está pronto!",
-  ownershipSub: "Vocês acabaram de criar isso — veja o seu próprio pôster antes de pagar um centavo. Libere e ele é seu para sempre.",
+  ownershipSub: "Vocês acabaram de criar isso — veja a sua prévia antes de pagar um centavo. Libere e o filme completo, com música e animação em HD, é seu para sempre.",
   tiersTitle: "Escolha seu presente de Natal",
   mostChosen: "⭐ Mais escolhido",
   tierPhoto: "📸 Foto Mágica",
@@ -188,7 +188,7 @@ export const DEFAULT_CONFIG: SiteConfig = {
     usd: { video: 3999, photo: 1499, upgrade: 2500, bundleAddOn: 1999 },
     brl: { video: 9990, photo: 4990, upgrade: 5000, bundleAddOn: 4990 },
     pixDiscountPct: 10,
-    absorbPixIof: false,
+    absorbPixIof: true,
     startPixBrl: 4990,
   },
   toggles: {
@@ -201,7 +201,7 @@ export const DEFAULT_CONFIG: SiteConfig = {
   copy: {
     en: {
       seo: { title: "Magic Christmas Video — Turn your photo into a Christmas movie", description: "Turn any photo into a magical Christmas video. Free preview first. {video} one time." },
-      announcement: "🎄 Order by Dec 23 — ready tonight, in time for Christmas!",
+      announcement: "🎄 Order by Dec 22 — ready tonight, in time for Christmas!",
       footer: "",
       home: { ...homeStrings("en"), ...EN_EXTRA },
       heroNames: ["Grandma", "Mom & Dad", "Max the dog", "My sweetheart", "The whole family"],
@@ -217,7 +217,7 @@ export const DEFAULT_CONFIG: SiteConfig = {
     },
     es: {
       seo: { title: "Video Mágico de Navidad — Video de Navidad con tu foto", description: "Convierte cualquier foto en un video mágico de Navidad. {video} pago único." },
-      announcement: "🎄 Pide antes del 23 de diciembre — ¡listo esta noche para Navidad!",
+      announcement: "🎄 Pide antes del 22 de diciembre — ¡listo esta noche para Navidad!",
       footer: "",
       home: { ...homeStrings("es"), ...ES_EXTRA },
       heroNames: ["la abuela", "mamá y papá", "tu perrito", "tu pareja", "toda la familia"],
@@ -233,7 +233,7 @@ export const DEFAULT_CONFIG: SiteConfig = {
     },
     "pt-br": {
       seo: { title: "Vídeo Mágico de Natal — Seu filme de Natal com a sua foto", description: "Transforme qualquer foto em um vídeo mágico de Natal. Prévia grátis. {pixPct}% OFF no Pix." },
-      announcement: "🎄 Peça até 23/12 — pronto hoje à noite, a tempo do Natal!",
+      announcement: "🎄 Peça até 22/12 — pronto hoje à noite, a tempo do Natal!",
       footer: "",
       home: PT_HOME,
       heroNames: ["a vovó", "papai e mamãe", "seu cachorro", "o seu amor", "a família toda"],
@@ -312,7 +312,13 @@ export function ptCents(c: SiteConfig, product: "video" | "photo" | "upgrade", b
   if (product === "photo") return P.photo;
   if (product === "upgrade") return P.upgrade;
   const video = offer === "start" && pay === "pix" ? c.prices.startPixBrl : P.video;
-  return video + (bundle ? P.bundleAddOn : 0);
+  return video + (bundle ? bundleAddOnCents(c, pay, offer) : 0);
+}
+
+/** 2nd-video add-on. On the /start Pix offer it is exactly half of the displayed video price (truthful "50% off"). */
+export function bundleAddOnCents(c: SiteConfig, pay: PayKind, offer: Offer = "default"): number {
+  if (offer === "start" && pay === "pix") return Math.round(c.prices.startPixBrl / 2);
+  return priceTable(c, "pt-br", pay).bundleAddOn;
 }
 
 export function quote(c: SiteConfig, product: "video" | "photo" | "upgrade", bundle: boolean, pay: PayKind, offer: Offer = "default") {

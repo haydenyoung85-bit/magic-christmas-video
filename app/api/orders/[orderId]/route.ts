@@ -34,6 +34,10 @@ export async function GET(_req: Request, { params }: { params: { orderId: string
       ...(paid ? { bonusUrl: await bonusLink(order) } : {}),
       ...(product === "photo" && order.status === "ready" ? { upgradeAvailable: !upgradedTo, upgradedTo } : {}),
       isBonus: !!order.bonusOf,
+      // Post-payment add-on: 2nd video for exactly half of what this order paid (PT-BR Pix only).
+      ...(paid && order.locale === "pt-br" && product === "video" && !order.bundle && !order.bonusOf && !order.secondOf && !order.upgradeOf && (order.paidCents ?? order.amountCents ?? 0) > 0
+        ? { secondOfferCents: Math.round((order.paidCents ?? order.amountCents ?? 0) / 2) }
+        : {}),
       ...(order.locale === "pt-br" && order.whatsapp ? { whatsapp: order.whatsapp } : {}),
     },
     { headers: { "Cache-Control": "no-store" } },

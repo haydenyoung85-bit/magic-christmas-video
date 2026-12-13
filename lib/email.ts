@@ -146,6 +146,24 @@ export async function scheduleAbandonedMail(o: { to: string; locale?: Locale; im
 }
 
 /** PT-BR: inline Pix QR expired unpaid. One per order; resume link brings the saved preview back for a fresh QR. */
+/** Sent at Pix QR creation: the Copia e Cola code and a link to follow the video (recovers closed Facebook-browser sessions). */
+export async function sendPixPendingMail(o: { to: string; names: string[]; pixCode: string; orderUrl: string; unsubscribeUrl: string }): Promise<string | null> {
+  const who = o.names.filter(Boolean).join(", ");
+  return send({
+    to: o.to,
+    headers: { "List-Unsubscribe": `<${o.unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+    subject: "Seu Pix está pronto — o vídeo de Natal chega neste e-mail 🎄",
+    html: shell(
+      h1(who ? `O filme de Natal de ${who} está esperando o seu Pix` : "Seu filme de Natal está esperando o seu Pix") +
+        p("Se a página fechou, sem problema: copie o código abaixo e cole no app do seu banco em Pix Copia e Cola. O código vale por 20 minutos.") +
+        `<p style="word-break:break-all;font-family:monospace;font-size:13px;background:#FFF8EC;border:2px dashed #165B33;border-radius:12px;padding:10px">${esc(o.pixCode)}</p>` +
+        p("Assim que o pagamento cair, seu vídeo fica pronto em poucos minutos e chega aqui neste e-mail. Você também pode acompanhar pelo botão:") +
+        button(o.orderUrl, "Ver meu vídeo") +
+        `<p style="font-size:14px;color:#6b5a50;margin-top:28px">Se preferir não receber nossos e-mails, <a href="${esc(o.unsubscribeUrl)}" style="color:#6b5a50">cancele a inscrição aqui</a>.</p>`,
+    ),
+  });
+}
+
 export async function sendPixRecoveryMail(o: { to: string; names: string[]; imageUrl: string; resumeUrl: string; unsubscribeUrl: string }): Promise<string | null> {
   const who = o.names.filter(Boolean).join(", ");
   const img = o.imageUrl ? `<p style="text-align:center"><a href="${esc(o.resumeUrl)}"><img src="${esc(o.imageUrl)}" alt="Sua prévia de Natal" width="300" style="max-width:100%;border-radius:14px;border:3px solid #E0A526"></a></p>` : "";

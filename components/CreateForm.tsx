@@ -11,11 +11,13 @@ import { currencyFor, money, qLang, type Locale } from "@/lib/locale";
 import { BumpBox, Closers, HeadStartBar, ProofLine, TierGrid, type Tier, type TierId } from "@/components/Funnel";
 import type { Pay } from "@/lib/ptbr";
 import { CREATE_T } from "@/lib/copy-create";
-import { DEFAULT_CONFIG, fill, priceTable, priceVars, publicConfig, quote, type PublicConfig, type SiteConfig } from "@/lib/site-config-shared";
+import { DEFAULT_CONFIG, bundleAddOnCents, fill, priceTable, priceVars, publicConfig, quote, type PublicConfig, type SiteConfig } from "@/lib/site-config-shared";
 import { normalizeWhatsapp } from "@/lib/whatsapp";
 import PtTrustLines from "@/components/PtTrustLines";
 import { preparePhoto, PhotoPrepError, type PrepStage } from "@/lib/photo-prep";
 import { UPLOAD_T } from "@/lib/copy-upload";
+import PreviewStage from "@/components/PreviewStage";
+import { IAB_TIP, isMetaInApp } from "@/lib/inapp";
 
 const MAX_NAMES = 3;
 const MAX_MESSAGE = 120;
@@ -54,7 +56,11 @@ export default function CreateForm({ locale, config, variant = "default", startH
   const t = Object.fromEntries(Object.entries({ ...(CREATE_T[locale] as Record<string, string>), ...cfgP.copy.create }).map(([k, v]) => [k, fill(v, vars)])) as Record<string, string>;
   const showWa = cfgP.toggles.showWhatsAppField;
   const showPhotoEntry = cfgP.toggles.showPhotoEntry;
-  const ptQuote = (product: "video" | "photo" | "upgrade", b: boolean, p: Pay) => quote(cfgFull, product, b, p, product === "video" ? offer : "default");
+  const ptQuote = (product: "video" | "photo" | "upgrade", b: boolean, p: Pay) => {
+    // Post-payment 2nd video on Pix: exactly half of what the first order paid (the server re-checks it).
+    if (second && product === "video" && !b && p === "pix") return { cents: second.cents, iof: 0, total: second.cents, label: money(second.cents, "brl"), iofLabel: money(0, "brl"), totalLabel: money(second.cents, "brl") };
+    return quote(cfgFull, product, b, p, product === "video" ? offer : "default");
+  };
   const pixTag = fill(t.pixBadge ?? "", vars);
   const trustItems = cfgP.copy.trustLines.map((x) => fill(x, vars));
   const STORE_KEY = locale === "en" ? "mcv:lastPreview" : `mcv:lastPreview:${locale}`;
@@ -87,11 +93,20 @@ export default function CreateForm({ locale, config, variant = "default", startH
   const [bumpOpen, setBumpOpen] = useState<{ pay?: Pay } | null>(null);
   const isPt = locale === "pt-br";
   const [pay, setPay] = useState<Pay>("pix");
+  // ?second=<paidOrderId>: half-price 2nd video offered on the processing screen after the first payment.
+  const [second, setSecond] = useState<{ id: string; cents: number } | null>(null);
   const [whatsapp, setWhatsapp] = useState("");
   // Free preview step
   const [cartoon, setCartoon] = useState<SavedPreview | null>(null);
   const [makingPreview, setMakingPreview] = useState(false);
+  // Set when the free preview could not be made: shows a warm retry card (never a blind-pay button).
   const [fallbackNote, setFallbackNote] = useState<string | null>(null);
+  const [inApp, setInApp] = useState(false);
+  const [iabTip, setIabTip] = useState(false);
+  const [namesOpen, setNamesOpen] = useState(false);
+  const previewingRef = useRef(false);
+  const tipTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const lastInitiate = useRef(0);
   // Second video (already paid) mode
   const [bonus, setBonus] = useState<{ id: string; token: string; state: "checking" | "ok" | "used" | "invalid"; orderId?: string } | null>(null);
   const shownRef = useRef<string | null>(null);
@@ -112,11 +127,27 @@ export default function CreateForm({ locale, config, variant = "default", startH
     // /create?admin=<secret> skips payment (the server checks the secret).
     const q = new URLSearchParams(window.location.search);
     setAdmin(q.get("admin") ?? "");
+    setInApp(isMetaInApp());
     // Landing tier links: ?plan=photo|video|bundle pre-selects that tier on the preview.
     const plan = q.get("plan");
-    if (plan === "photo") setProduct("photo");
+    if (isStart) {
+      // /pt-br/start sells one thing: the full video.
+    } else if (plan === "photo") setProduct("photo");
     else if (plan === "bundle") setBundle(true);
     setSample(q.get("sample") === "1");
+    const sec = locale === "pt-br" ? q.get("second") : null;
+    if (sec && /^[0-9a-f-]{36}$/i.test(sec)) {
+      fetch("/api/orders/" + sec, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d && typeof d.secondOfferCents === "number" && d.secondOfferCents > 0) {
+            setSecond({ id: sec, cents: d.secondOfferCents });
+            setPay("pix");
+            setBundle(false);
+          }
+        })
+        .catch(() => {});
+    }
     const b = q.get("bonus");
     const tok = q.get("token");
     if (b && tok) {
@@ -168,7 +199,16 @@ export default function CreateForm({ locale, config, variant = "default", startH
     } catch {
       // ignore
     }
-  }, [STORE_KEY]);
+  }, [STORE_KEY, isStart]);
+
+  // Meta in-app browsers: a cancelled / silent file picker gets the "open in browser" tip.
+  useEffect(() => {
+    if (!inApp) return;
+    const els = [libraryRef.current, cameraRef.current];
+    const onCancel = () => setIabTip(true);
+    els.forEach((el) => el?.addEventListener("cancel", onCancel));
+    return () => els.forEach((el) => el?.removeEventListener("cancel", onCancel));
+  }, [inApp]);
 
   useEffect(() => {
     if (!photo) return setPreview(null);
@@ -230,6 +270,8 @@ export default function CreateForm({ locale, config, variant = "default", startH
     const f = e.target.files?.[0];
     e.target.value = "";
     if (!f) return;
+    clearTimeout(tipTimer.current);
+    setIabTip(false);
     const seq = ++pickSeq.current;
     if (!bonus) trackFunnel("upload_start", locale);
     setError(null);
@@ -249,17 +291,31 @@ export default function CreateForm({ locale, config, variant = "default", startH
       if (!bonus) {
         trackFunnel("upload_success", locale);
         trackFunnel("photo_uploaded", locale);
+        pixelTrack("Lead", { content_name: "photo_upload", language: locale });
       }
       setTimeout(() => {
         if (seq === pickSeq.current) setPrep(null);
       }, 450);
+      // Zero extra taps: on the PT-BR pages the free preview starts as soon as the photo is ready.
+      if (isPt && !bonus) void makePreview(ready);
     } catch (err) {
       if (seq !== pickSeq.current) return;
       const reason = err instanceof PhotoPrepError ? err.reason : "other";
       setPrep(null);
       setUploadErr(U.err[reason]);
       if (!bonus) trackFunnel("upload_fail", locale, undefined, reason);
+      if (inApp) setIabTip(true);
     }
+  }
+
+  /** In the Facebook/Instagram browser a tap on the picker can do nothing at all: after a few seconds, offer the way out. */
+  function armIabTip() {
+    if (!inApp) return;
+    clearTimeout(tipTimer.current);
+    const seq = pickSeq.current;
+    tipTimer.current = setTimeout(() => {
+      if (pickSeq.current === seq) setIabTip(true);
+    }, 7000);
   }
 
   function pickSample() {
@@ -274,11 +330,11 @@ export default function CreateForm({ locale, config, variant = "default", startH
     if (!bonus) trackFunnel("sample_used", locale);
   }
 
-  function checkDetails(needPhoto: boolean, needEmail = false): string[] | null {
+  function checkDetails(needPhoto: boolean, needEmail = false, hasPhoto = !!photo): string[] | null {
     const typed = names.map((n) => n.trim()).filter(Boolean);
     // Names are optional: blank means "Nossa Família" / "Our Family" / "Nuestra Familia".
     const cleanNames = typed.length ? typed : [U.defaultName];
-    if (needPhoto && !photo && !cartoon) {
+    if (needPhoto && !hasPhoto && !cartoon) {
       setError(demoPhoto ? U.sampleNeedOwn : t.errPhoto);
       return null;
     }
@@ -290,10 +346,11 @@ export default function CreateForm({ locale, config, variant = "default", startH
     return cleanNames;
   }
 
-  async function makePreview() {
-    if (busy || makingPreview || prep) return;
+  async function makePreview(fileOverride?: File) {
+    const file = fileOverride ?? photo;
+    if (busy || makingPreview || previewingRef.current || (prep && !fileOverride)) return;
     // Built-in sample photo: show the pre-made watermarked sample preview (no upload, no Replicate cost).
-    if (demoPhoto && !photo) {
+    if (demoPhoto && !file) {
       setError(null);
       setMakingPreview(true);
       setTimeout(() => {
@@ -303,13 +360,14 @@ export default function CreateForm({ locale, config, variant = "default", startH
       }, 900);
       return;
     }
-    const cleanNames = checkDetails(true);
-    if (!cleanNames || !photo) return;
+    const cleanNames = checkDetails(true, false, !!file);
+    if (!cleanNames || !file) return;
+    previewingRef.current = true;
     setPulse(false);
     setMakingPreview(true);
     setFallbackNote(null);
     try {
-      const small = await shrinkPhoto(photo);
+      const small = await shrinkPhoto(file);
       const fd = new FormData();
       fd.append("photo", small, "photo.jpg");
       cleanNames.forEach((n) => fd.append("names", n));
@@ -334,16 +392,25 @@ export default function CreateForm({ locale, config, variant = "default", startH
         } catch {
           // ignore
         }
-      } else if (data.fallbackCheckout) {
-        setFallbackNote(data.error || t.noPreview);
+      } else if (data.retry || res.status >= 500 || res.status === 429) {
+        setFallbackNote(data.error || U.retryNote);
       } else {
         setError(data.error || t.errGeneric);
       }
     } catch {
-      setError(U.errNet);
+      setFallbackNote(U.errNet);
     } finally {
+      previewingRef.current = false;
       setMakingPreview(false);
     }
+  }
+
+  /** Standard InitiateCheckout the moment the buyer taps a pay button (deduped: the bump sheet and the checkout call both pass through here). */
+  function fireInitiate(prod: "video" | "photo", pm?: Pay) {
+    if (Date.now() - lastInitiate.current < 60000) return;
+    lastInitiate.current = Date.now();
+    const value = isPt ? ptQuote(prod, bundle, pm ?? pay).cents / 100 : prod === "photo" ? PRICE.photo / 100 : (PRICE.video + (bundle ? PRICE.bundleAddOn : 0)) / 100;
+    pixelTrack("InitiateCheckout", { value, currency: currencyFor(locale).toUpperCase(), content_name: prod === "photo" ? "Photo" : bundle ? "Video bundle" : "Video", language: locale });
   }
 
   async function goToCheckout(product: "video" | "photo" = "video", payOverride?: Pay) {
@@ -355,6 +422,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
       return;
     }
     if (!photo && !cartoon) return setError(demoPhoto ? U.sampleNeedOwn : t.errPhoto);
+    fireInitiate(product, payOverride);
     // PT-BR Pix with a saved preview: inline QR + Copia e Cola, no redirect.
     if (isPt && cartoon && (payOverride ?? pay) === "pix") {
       setPixFor(product);
@@ -388,7 +456,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
         return;
       }
       const value = typeof data.value === "number" ? data.value : isPt ? ptQuote(product, bundle, payOverride ?? pay).cents / 100 : product === "photo" ? PRICE.photo / 100 : (PRICE.video + (bundle ? PRICE.bundleAddOn : 0)) / 100;
-      pixelTrack("InitiateCheckout", { value, currency: currencyFor(locale).toUpperCase(), content_name: product === "photo" ? "Photo" : bundle ? "Video bundle" : "Video", language: locale });
+      pixelTrack("AddPaymentInfo", { value, currency: currencyFor(locale).toUpperCase(), content_name: product === "photo" ? "Photo" : bundle ? "Video bundle" : "Video", language: locale });
       // Give the pixel a moment to send before leaving the page.
       setTimeout(() => {
         window.location.href = data.url;
@@ -403,6 +471,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
   function buy(payOverride?: Pay) {
     if (busy || makingPreview) return;
     const pm = payOverride ?? pay;
+    fireInitiate(product, payOverride);
     if (product === "video" && !bundle && !(isPt && cartoon && pm === "pix")) {
       setBumpOpen({ pay: payOverride });
       return;
@@ -444,7 +513,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (bonus) void redeemBonus();
-    else if (cartoon || fallbackNote) void goToCheckout();
+    else if (cartoon) void goToCheckout();
     else void makePreview();
   }
 
@@ -469,13 +538,6 @@ export default function CreateForm({ locale, config, variant = "default", startH
   }
 
   const showForm = !cartoon || !!bonus;
-  const bundleBox = (
-    <label className="flex min-h-[44px] cursor-pointer items-center justify-center gap-2 px-1 py-1 text-left text-base text-ink/80">
-      <input type="checkbox" checked={bundle} onChange={(e) => setBundle(e.target.checked)} className="h-5 w-5 shrink-0 accent-[#165B33]" />
-      <span>{isPt ? fill(t.bundlePitch, { ...vars, secondVideo: pay === "pix" ? vars.secondVideoPix : vars.secondVideo, bundleTotal: ptQuote("video", true, pay).label + (pay === "pix" ? " no Pix" : "") }) : t.bundle}</span>
-    </label>
-  );
-
   const emailBlock = (
     <div>
       <label htmlFor="email" className="mb-1 block text-lg font-bold">{t.emailLabel}</label>
@@ -600,7 +662,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
   const qCard = ptQuote("video", bundle, "card");
   const qPixVideo = ptQuote("video", bundle, "pix");
   const qPixPhoto = ptQuote("photo", false, "pix");
-  const stickyPixText = product === "photo" ? "Quero a foto no Pix — " + qPixPhoto.label : "Quero a versão completa no Pix — " + qPixVideo.label;
+  const stickyPixText = product === "photo" ? "Quero a foto no Pix — " + qPixPhoto.label : "Liberar Vídeo Completo em HD no Pix — " + qPixVideo.label;
   const ptMainText = product === "photo" ? (pay === "pix" ? stickyPixText : fill(t.photoBuy, { price: qPhoto.label })) : pay === "pix" ? stickyPixText : fill(bundle ? t.videoBuyBundle : t.videoBuy, { price: qVideo.label });
   const ptMain = (pm?: Pay) => (product === "photo" ? void goToCheckout("photo", pm) : buy(pm));
   const ptBuyBlock = isPt ? (
@@ -620,16 +682,22 @@ export default function CreateForm({ locale, config, variant = "default", startH
   ) : null;
   const startBuyBlock = isStart ? (
     <div className="space-y-3" data-testid="start-buy">
-      {tierPicker(ptTiers("pix"))}
-      {(product === "photo" ? qPixPhoto : qPixVideo).iof > 0 ? <p className="text-center text-sm text-ink/60">Compra internacional: seu banco soma {(product === "photo" ? qPixPhoto : qPixVideo).iofLabel} de IOF no Pix.</p> : null}
-      <button ref={buyBtnRef} type="button" data-testid="result-buy" onClick={() => ptMain("pix")} disabled={busy} className="btn btn-green !min-h-[58px] !px-3 !text-xl leading-tight disabled:opacity-70">
+      <button ref={buyBtnRef} type="button" data-testid="result-buy" onClick={() => ptMain("pix")} disabled={busy} className="btn btn-green !min-h-[64px] !px-3 !text-[21px] leading-tight disabled:opacity-70">
         {busy ? t.oneMoment : stickyPixText}
       </button>
-      {closersEl}
-      <button type="button" onClick={() => ptMain("card")} disabled={busy} className="mx-auto block min-h-[44px] text-base font-bold text-pine underline underline-offset-4 disabled:opacity-60">
-        Prefere pagar no cartão? {product === "photo" ? ptQuote("photo", false, "card").label : qCard.label} (Apple Pay · Google Pay)
+      <div className="space-y-1" data-testid="start-trust">
+        <ProofLine text={F.proofLine} className="!text-[15px]" />
+        <Closers deadline="" guarantee={F.guaranteeLine} className="!text-[15px]" />
+        {qPixVideo.iof > 0 ? (
+          <p className="text-center text-[15px] text-ink/80">Seu banco soma {qPixVideo.iofLabel} de IOF no Pix.</p>
+        ) : (
+          <p className="text-center text-[15px] text-ink/80">Você paga exatamente {qPixVideo.label} no Pix — sem IOF nem taxa extra.</p>
+        )}
+      </div>
+      <button type="button" data-testid="start-card" onClick={() => ptMain("card")} disabled={busy} className="btn !min-h-[56px] !border-pine !bg-white !px-3 !text-[17px] !text-pine leading-tight disabled:opacity-60">
+        <span>💳 Pagar com Cartão / Apple Pay / Google Pay<span className="block text-[14px] font-semibold">{qCard.label} no cartão</span></span>
       </button>
-      <div className="space-y-2 rounded-3xl border-2 border-gold/70 bg-white/60 p-3">
+      <div className="space-y-2 rounded-3xl border-2 border-gold bg-white/60 p-3">
         <p className="text-base font-bold text-pine">Opcional: onde quer receber?</p>
         {emailBlock}
         {waBlock}
@@ -653,8 +721,8 @@ export default function CreateForm({ locale, config, variant = "default", startH
   const camId = "mcv-camera-" + variant;
   const pickerBlock = (
     <div className="space-y-2" data-testid="photo-picker">
-      {/* No capture attribute here: that would hide the gallery on Android / Meta in-app browsers. */}
-      <input ref={libraryRef} id={pickId} data-testid="photo-input" type="file" accept="image/*,.heic,.heif" onChange={onPick} className="sr-only" tabIndex={-1} />
+      {/* No capture attribute here: that would hide the gallery on Android / Meta in-app browsers. In the Facebook/Instagram browser `accept` is dropped too (its picker silently fails with it). */}
+      <input ref={libraryRef} id={pickId} data-testid="photo-input" type="file" accept={inApp ? undefined : "image/*,.heic,.heif"} onChange={onPick} className="sr-only" tabIndex={-1} />
       <input ref={cameraRef} id={camId} type="file" accept="image/*" capture="environment" onChange={onPick} className="sr-only" tabIndex={-1} />
       {photoReady && !prep ? (
         <div className="flex items-center gap-3 rounded-2xl border-2 border-pine bg-white p-2" data-testid="photo-ready">
@@ -675,6 +743,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
           htmlFor={pickId}
           data-testid="pick-photo"
           aria-disabled={!!prep}
+          onClick={armIabTip}
           className={"flex min-h-[72px] w-full cursor-pointer items-center justify-center gap-3 rounded-2xl border-4 border-berry-dark bg-berry px-3 py-2 text-white shadow-md active:scale-[0.99]" + (prep ? " pointer-events-none opacity-80" : "")}
         >
           <svg viewBox="0 0 24 24" width="34" height="34" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z" /><circle cx="12" cy="13.5" r="3.8" /></svg>
@@ -705,6 +774,9 @@ export default function CreateForm({ locale, config, variant = "default", startH
         </div>
       )}
       <p className="text-center text-[14px] font-bold text-pine" data-testid="photo-trust">{U.trust}</p>
+      {inApp && iabTip && !photo && !prep && (
+        <p role="status" data-testid="iab-tip" className="rounded-xl bg-gold/30 px-3 py-2 text-center text-[14px] font-bold leading-snug text-pine">{IAB_TIP[locale]}</p>
+      )}
     </div>
   );
   const namesBlock = (
@@ -731,6 +803,9 @@ export default function CreateForm({ locale, config, variant = "default", startH
       )}
     </div>
   );
+  const namesSection = isStart && !namesOpen && !names.some((n) => n.trim()) ? (
+    <button type="button" data-testid="names-toggle" onClick={() => setNamesOpen(true)} className="mx-auto block min-h-[40px] text-[15px] font-bold text-pine underline underline-offset-4">{U.namesToggle}</button>
+  ) : namesBlock;
   const stepPct = pixFor || bumpOpen || busy ? 100 : resultShowing || samplePreview ? 85 : photoReady ? 55 : 20;
   const stepLabel = stepPct === 100 ? F.progress4 : stepPct === 85 ? F.progress3 : stepPct === 55 ? F.progress2 : F.progress1;
   const nameDisplay = names.map((n) => n.trim()).filter(Boolean).join(" & ") || U.defaultName;
@@ -740,12 +815,22 @@ export default function CreateForm({ locale, config, variant = "default", startH
       <h2 className="text-center font-heading text-[24px] font-semibold leading-tight text-pine" data-testid="ownership-title">{ownTitle}</h2>
       <p className="rounded-2xl bg-gold/30 px-3 py-1.5 text-center text-[14px] font-bold leading-snug text-pine">{U.sampleBanner}</p>
       <div className="rounded-2xl border-2 border-gold bg-paper p-1.5 text-center">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={"/samples/sample-preview-" + locale + ".jpg"} alt={U.sampleChosen} draggable={false} className="mx-auto max-h-[46vh] w-auto select-none rounded-xl object-contain" />
+        <PreviewStage locale={locale} testId="animated-preview">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={"/samples/sample-preview-" + locale + ".jpg"} alt={U.sampleChosen} draggable={false} className="mx-auto max-h-[40vh] w-auto select-none object-contain" />
+        </PreviewStage>
       </div>
       <p className="text-center text-[14px] font-bold leading-snug text-ink/80" data-testid="ownership-sub">{F.ownershipSub}</p>
       <label htmlFor={pickId} data-testid="sample-own" className="btn btn-red !min-h-[60px] cursor-pointer !text-xl">{U.sampleOwn}</label>
-      {tierPicker(isPt ? ptTiers(isStart ? "pix" : pay) : enTiers)}
+      {isStart ? (
+        <div className="space-y-1 rounded-2xl border-2 border-pine/30 bg-white p-2.5 text-center" data-testid="start-sample-price">
+          <p className="text-[17px] font-extrabold leading-tight text-pine">Vídeo Completo em HD no Pix — {qPixVideo.label}</p>
+          <ProofLine text={F.proofLine} className="!text-[15px]" />
+          <Closers deadline="" guarantee={F.guaranteeLine} className="!text-[15px]" />
+        </div>
+      ) : (
+        tierPicker(isPt ? ptTiers(pay) : enTiers)
+      )}
       {closersEl}
     </section>
   ) : null;
@@ -775,12 +860,16 @@ export default function CreateForm({ locale, config, variant = "default", startH
         isStart && !bonus ? null : <h1 className="font-heading text-3xl font-semibold text-berry">{bonus ? t.bonusTitle : t.title}</h1>
       )}
       {!bonus && !isStart && !resultShowing && <ProofLine text={F.proofLine} className="-mt-3" />}
+      {second && !bonus && (
+        <p data-testid="second-banner" className="rounded-2xl border-2 border-pine bg-white px-3 py-2 text-center text-[16px] font-extrabold leading-snug text-pine">🎁 Seu 2º filme pela metade do preço: {money(second.cents, "brl")} no Pix</p>
+      )}
       {bonus && <p className="text-xl font-bold text-pine">{t.bonusIntro}</p>}
       {isPt && !isStart && !bonus && !resultShowing && <PtTrustLines items={trustItems} />}
 
       {cartoon && !bonus && (
         <section className="space-y-3">
           <div className="rounded-2xl border-2 border-gold bg-paper p-1.5 text-center">
+            <PreviewStage locale={locale} testId="animated-preview">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={cartoon.previewUrl}
@@ -790,11 +879,12 @@ export default function CreateForm({ locale, config, variant = "default", startH
               onLoad={onPreviewShown}
               onError={() => {
                 clearCartoon();
-                setFallbackNote(t.noShow);
+                setFallbackNote(U.retryNote);
               }}
-              className="mx-auto max-h-[46vh] w-auto select-none rounded-xl object-contain"
+              className="mx-auto max-h-[40vh] w-auto select-none object-contain"
               style={{ WebkitTouchCallout: "none" }}
             />
+            </PreviewStage>
           </div>
           {isStart ? startBuyBlock : isPt ? ptBuyBlock : <div className="space-y-2" data-testid="en-buy">
             {tierPicker(enTiers)}
@@ -823,7 +913,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
           {startHeader}
           <ProofLine text={F.proofLine} className="!justify-start !text-left !text-[13.5px]" />
           {pickerBlock}
-          {namesBlock}
+          {namesSection}
           {!fallbackNote && !samplePreview && (
             <button type="submit" data-testid="start-cta" disabled={busy || makingPreview || !!prep || !photoReady} aria-disabled={!photoReady} className={`btn btn-red !min-h-[60px] whitespace-nowrap !text-[22px] disabled:opacity-50${pulseCls}`}>
               {makingPreview ? t.painting : U.previewCta}
@@ -862,19 +952,14 @@ export default function CreateForm({ locale, config, variant = "default", startH
       {!bonus && showForm && makingPreview && <ChristmasLoader mode="preview" names={names} locale={locale} title={t.loadingPreview} />}
 
       {!bonus && showForm && fallbackNote && (
-        <div className="space-y-2">
-          <p role="status" className="px-1 text-center text-lg text-ink/80">
-            {fallbackNote}
-          </p>
-          {emailBlock}
-          {waBlock}
-          {payBlock}
-          {bundleBox}
-          <button type="button" onClick={() => void goToCheckout("video")} disabled={busy} className="btn btn-red !min-h-[80px] !text-2xl disabled:opacity-70">
-            {busy ? t.oneMoment : isPt ? fill(bundle ? t.fallbackBuyBundle : t.fallbackBuy, { ...vars, video: qVideo.label, bundleTotal: qVideo.label }) : bundle ? t.fallbackBuyBundle : t.fallbackBuy}
-          </button>
-          {closersEl}
-          {isPt ? <PtTrustLines items={trustItems} /> : <p className="text-center text-base font-bold text-pine">🔒 {t.trust}</p>}
+        <div role="alert" data-testid="preview-retry" className="space-y-3 rounded-3xl border-4 border-gold bg-white p-4 text-center">
+          <p className="text-3xl" aria-hidden>🎄</p>
+          <h2 className="font-heading text-2xl font-semibold leading-tight text-pine">{U.retryTitle}</h2>
+          <p className="text-lg leading-snug text-ink/85">{fallbackNote}</p>
+          {photo ? (
+            <button type="button" data-testid="retry-preview" onClick={() => void makePreview()} disabled={makingPreview} className="btn btn-green !min-h-[60px] !text-xl disabled:opacity-70">{U.retryBtn}</button>
+          ) : null}
+          <label htmlFor={pickId} data-testid="retry-other-photo" onClick={() => setFallbackNote(null)} className="flex min-h-[56px] w-full cursor-pointer items-center justify-center rounded-2xl border-4 border-pine bg-white px-3 text-lg font-bold text-pine">{U.otherPhoto}</label>
         </div>
       )}
 
@@ -890,7 +975,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
             </>
           )}
           {messageBlock}
-          {isPt ? (
+          {isStart ? null : isPt ? (
             <div className="text-center text-lg">
               <p className="font-bold text-pine">{t.skipTitle}</p>
               <button type="button" onClick={() => void goToCheckout("video", "pix")} disabled={busy || makingPreview} className="mx-1 min-h-[48px] underline">
@@ -971,13 +1056,13 @@ export default function CreateForm({ locale, config, variant = "default", startH
         iofNote={ptQuote(pixFor, pixFor === "video" && bundle, "pix").iof > 0 ? "(+ " + ptQuote(pixFor, pixFor === "video" && bundle, "pix").iofLabel + " de IOF do seu banco)" : undefined}
         admin={admin || undefined}
         demo={pixDemo}
-        bump={pixFor === "video" ? { checked: bundle, onChange: setBundle, title: fill(F.bumpTitle, { addOn: money(priceTable(cfgFull, "pt-br", "pix").bundleAddOn, "brl"), reg: ptQuote("video", false, "pix").label }), sub: F.bumpSub, reg: ptQuote("video", false, "pix").label, add: money(priceTable(cfgFull, "pt-br", "pix").bundleAddOn, "brl") } : undefined}
+        secondOf={pixFor === "video" && !bundle && second ? second.id : undefined}
         closers={{ deadline: F.deadlineLine, guarantee: F.guaranteeLine }}
       />
     )}
     {bumpOpen && (() => {
       const pm: Pay = bumpOpen.pay ?? pay;
-      const add = isPt ? money(priceTable(cfgFull, "pt-br", pm).bundleAddOn, "brl") : m(PRICE.bundleAddOn);
+      const add = isPt ? money(bundleAddOnCents(cfgFull, pm, offer), "brl") : m(PRICE.bundleAddOn);
       const reg = isPt ? ptQuote("video", false, pm).label : m(PRICE.video);
       const total = isPt ? ptQuote("video", bundle, pm).label : m(PRICE.video + (bundle ? PRICE.bundleAddOn : 0));
       return (

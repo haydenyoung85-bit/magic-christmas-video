@@ -43,3 +43,13 @@ body { background: rgb(var(--c-cream)); color: rgb(var(--c-ink)); }
 }
 .mcv-pulse { animation: mcv-pulse 1.8s ease-in-out 1; }
 @media (prefers-reduced-motion: reduce) { .mcv-pulse { animation: none; outline: 4px solid #D4A017; } }
+
+/* Animated preview: slow Ken-Burns zoom + falling snow + golden glow frame (pure CSS, no network cost). */
+@keyframes mcv-kenburns { from { transform: scale(1) translate3d(0, 0, 0); } to { transform: scale(1.09) translate3d(-1.2%, -1.4%, 0); } }
+@keyframes mcv-flake { from { top: -4%; transform: translateX(0); opacity: 0; } 10% { opacity: .95; } to { top: 102%; transform: translateX(var(--drift, 10px)); opacity: .9; } }
+@keyframes mcv-glow { 0%, 100% { box-shadow: 0 0 0 3px #E8A317, 0 0 12px 2px rgba(232, 163, 23, .45); } 50% { box-shadow: 0 0 0 3px #F6C453, 0 0 26px 6px rgba(246, 196, 83, .7); } }
+/* flakes use `top` % so they fall the full height of the image */
+.mcv-stage { animation: mcv-glow 3.2s ease-in-out infinite; }
+.mcv-kenburns { transform-origin: 50% 45%; animation: mcv-kenburns 12s ease-in-out infinite alternate; will-change: transform; }
+.mcv-flake { position: absolute; top: -4%; border-radius: 9999px; background: #fff; box-shadow: 0 0 5px 1px rgba(255, 255, 255, .8); animation: mcv-flake linear infinite; }
+@media (prefers-reduced-motion: reduce) { .mcv-kenburns, .mcv-flake { animation: none; } .mcv-stage { animation: none; box-shadow: 0 0 0 3px #E8A317; } }

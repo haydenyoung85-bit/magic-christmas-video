@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import ChristmasLoader from "@/components/ChristmasLoader";
 import ShareButton from "@/components/ShareButton";
 import { pixelPurchaseOnce, pixelTrack } from "@/lib/pixel";
-import { currencyFor, localePath, qLang, toLocale, type Locale } from "@/lib/locale";
+import { currencyFor, localePath, money, qLang, toLocale, type Locale } from "@/lib/locale";
 import { waLink } from "@/lib/whatsapp";
 import { DELIVERY_T } from "@/lib/copy-delivery";
 import { DEFAULT_CONFIG, fill, priceTable, priceVars, publicConfig, quote, type PublicConfig, type SiteConfig } from "@/lib/site-config-shared";
@@ -25,6 +25,7 @@ export default function Processing({ params }: { params: { orderId: string } }) 
   const [upBusy, setUpBusy] = useState(false);
   const [upErr, setUpErr] = useState<string | null>(null);
   const [wa, setWa] = useState<string | null>(null);
+  const [secondCents, setSecondCents] = useState<number | null>(null);
   const support = process.env.NEXT_PUBLIC_SUPPORT_EMAIL;
 
   useEffect(() => {
@@ -52,6 +53,7 @@ export default function Processing({ params }: { params: { orderId: string } }) 
         if (data.downloadUrl) setDownloadUrl(data.downloadUrl);
         setBonusUrl(typeof data.bonusUrl === "string" ? data.bonusUrl : null);
         setWa(typeof data.whatsapp === "string" ? data.whatsapp : null);
+        setSecondCents(typeof data.secondOfferCents === "number" && data.secondOfferCents > 0 ? data.secondOfferCents : null);
         setUpgradeAvailable(!!data.upgradeAvailable);
         setUpgradedTo(typeof data.upgradedTo === "string" ? data.upgradedTo : null);
         if (data.paid && typeof data.amountCents === "number") pixelPurchaseOnce(params.orderId, data.amountCents, data.locale ?? "en");
@@ -169,6 +171,7 @@ export default function Processing({ params }: { params: { orderId: string } }) 
           </section>
         )}
         {bonusUrl && <BonusCard url={bonusUrl} t={t} />}
+        {secondCents && <SecondCard orderId={params.orderId} cents={secondCents} />}
       </div>
     );
   }
@@ -190,7 +193,20 @@ export default function Processing({ params }: { params: { orderId: string } }) 
       <ChristmasLoader mode={product === "photo" ? "photo" : "video"} names={names} locale={locale} />
       <p className="text-center text-lg">{t.keepOpen}</p>
       {bonusUrl && <BonusCard url={bonusUrl} t={t} />}
+      {secondCents && <SecondCard orderId={params.orderId} cents={secondCents} />}
     </div>
+  );
+}
+
+/** Post-payment add-on (PT-BR Pix): a 2nd movie for another family at exactly half of what was just paid. */
+function SecondCard({ orderId, cents }: { orderId: string; cents: number }) {
+  return (
+    <section className="card space-y-3 border-pine text-center" data-testid="second-offer">
+      <p className="text-4xl" aria-hidden>🎁🎄</p>
+      <h2 className="font-heading text-2xl font-semibold text-pine">Mais um filme pela metade do preço?</h2>
+      <p className="text-lg leading-snug">Faça um 2º filme para os avós, os padrinhos ou outra família <s>{money(cents * 2, "brl")}</s> → <b>{money(cents, "brl")} no Pix</b> (50% OFF, só nesta página).</p>
+      <a href={"/pt-br/create?second=" + orderId} className="btn btn-green !min-h-[68px] !text-xl">Quero o 2º filme por {money(cents, "brl")}</a>
+    </section>
   );
 }
 

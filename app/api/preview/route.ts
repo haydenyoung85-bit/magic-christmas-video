@@ -20,9 +20,19 @@ import { deviceFromReq, toVariant } from "@/lib/device";
 export const runtime = "nodejs";
 export const maxDuration = 60; // cartoonize (~5-15 s) + watermark render (~1 s)
 
+/** One automatic retry: Replicate occasionally times out or hiccups, and a buyer should never see that. */
+async function cartoonizeWithRetry(url: string): Promise<string> {
+  try {
+    return await cartoonize(url);
+  } catch (e) {
+    console.error("[preview] cartoonize failed, retrying once", e);
+    return await cartoonize(url);
+  }
+}
+
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
-/** Anything that stops the preview still lets the visitor go straight to checkout. */
-const fallback = (error: string, status = 200) => NextResponse.json({ error, fallbackCheckout: true }, { status });
+/** A failed preview never sends the visitor to blind checkout: the page shows a retry / pick-another-photo card. */
+const retryable = (error: string, status = 200) => NextResponse.json({ error, retry: true }, { status });
 
 export async function POST(req: Request) {
   let form: FormData;
@@ -64,15 +74,15 @@ export async function POST(req: Request) {
     const cached = await getPreview(cachedId);
     if (cached) return NextResponse.json({ previewId: cached.previewId, previewUrl: cached.watermarkedUrl });
 
-    // 2. Cost guardrail: three free previews per email and per IP per day.
+    // 2. Cost guardrail: free previews per email and per IP per day (admin previewLimitPer24h, default 3: protects Replicate spend).
     if (!admin) {
-      const limiters = getPreviewLimiters();
+      const limiters = getPreviewLimiters(cfg.settings.previewLimitPer24h);
       if (limiters) {
         const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
         const byEmail = normEmail ? await limiters.email.limit(normEmail) : { success: true };
         const byIp = byEmail.success ? await limiters.ip.limit(ip) : null;
         if (!byEmail.success || !byIp?.success) {
-          return fallback(tr(LOC, "You have already made your 3 free previews today. You can still make your full video now.", "Ya hiciste tus 3 vistas previas gratis hoy. Todavía puedes hacer tu video completo ahora.", "Você já fez suas 3 prévias grátis hoje. Ainda dá para fazer seu vídeo completo agora."), 429);
+          return retryable(tr(LOC, "You have used today's free previews on this connection. Try again on another network (Wi-Fi or mobile data) or come back tomorrow.", "Ya usaste las vistas previas gratis de hoy en esta conexión. Prueba con otra red (Wi-Fi o datos móviles) o vuelve mañana.", "Você já usou as prévias grátis de hoje nesta conexão. Tente em outra rede (Wi-Fi ou dados móveis) ou volte amanhã."), 429);
         }
       }
     }
@@ -101,7 +111,7 @@ export async function POST(req: Request) {
       });
 
       // 4. ONE still storybook cartoon (never a video). Admin sample tests skip the model.
-      const cartoonSrc = sample ? photoBlob.url : await cartoonize(photoBlob.url);
+      const cartoonSrc = sample ? photoBlob.url : await cartoonizeWithRetry(photoBlob.url);
       const res = await fetch(cartoonSrc);
       if (!res.ok) throw new Error(`Could not download cartoon (${res.status})`);
       const cartoonPath = path.join(dir, "cartoon.jpg");
@@ -153,6 +163,6 @@ export async function POST(req: Request) {
     }
   } catch (e) {
     console.error("preview error", e);
-    return fallback(tr(LOC, "We could not make your preview right now. You can still make your full video now.", "No pudimos hacer tu vista previa ahora. Todavía puedes hacer tu video completo.", "Não conseguimos fazer sua prévia agora. Ainda dá para fazer seu vídeo completo."), 500);
+    return retryable(tr(LOC, "We could not make your preview this time. Please try again or choose another photo.", "No pudimos hacer tu vista previa esta vez. Inténtalo de nuevo o elige otra foto.", "Não deu certo desta vez. Tente de novo ou escolha outra foto."), 500);
   }
 }

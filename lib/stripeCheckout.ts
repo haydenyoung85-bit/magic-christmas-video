@@ -5,10 +5,10 @@ import type { Pay } from "./ptbr";
 
 /**
  * Who pays Brazil's 3.5% IOF on cross-border Pix.
- * "never" (Stripe default): Checkout total stays as priced; the customer's bank app adds 3.5%.
- * "always": we absorb it. Set PIX_IOF=always in Vercel to absorb.
+ * "always" (default, matches prices.absorbPixIof=true): we absorb it, the buyer pays exactly the displayed price.
+ * "never": the customer's bank app adds 3.5%. Set PIX_IOF=never in Vercel to restore that.
  */
-const PIX_IOF: "never" | "always" = process.env.PIX_IOF === "always" ? "always" : "never";
+const PIX_IOF: "never" | "always" = process.env.PIX_IOF === "never" ? "never" : "always";
 
 /**
  * Creates the Checkout Session.

@@ -3,7 +3,7 @@ import { getRedis, getStripe } from "./clients";
 import { getOrder, handlePaid, lockOnce, unlock, update, type Order } from "./orders";
 import { cancelAbandoned, markEmailPaid, unsubToken } from "./abandon";
 import { logFunnelEvent } from "./funnel";
-import { emailEnabled, sendPixRecoveryMail } from "./email";
+import { emailEnabled, sendPixPendingMail, sendPixRecoveryMail } from "./email";
 import { siteUrl } from "./env";
 import { getSiteConfig } from "./site-config";
 
@@ -176,4 +176,31 @@ export async function listPix(key: string, n = 40): Promise<PixListRow[]> {
   return rows
     .filter((o): o is Order => !!o)
     .map((o) => ({ id: o.id, names: (o.names ?? []).join(", "), email: o.email ?? "", whatsapp: o.whatsapp ?? "", cents: o.amountCents ?? 0, status: o.status, createdAt: o.createdAt, variant: o.variant ?? "default", device: o.device ?? "", recovered: !!o.pixRecoveryAt }));
+}
+
+/**
+ * Sent the moment the Pix QR is created: the Copia e Cola code plus a link that shows the video once paid.
+ * If the Facebook in-app browser closes during the bank-app switch, the buyer can still pay and get the video. Never throws.
+ */
+export async function sendPixPending(orderId: string, pixCode: string): Promise<boolean> {
+  try {
+    const o = await getOrder(orderId);
+    if (!o || o.status !== "awaiting_payment" || o.sample || !o.email || !emailEnabled()) return false;
+    const e = o.email.trim().toLowerCase();
+    if (await getRedis().sismember(UNSUB, e)) return false;
+    if (!(await lockOnce("pixpending:" + orderId))) return false;
+    const base = siteUrl();
+    const token = await unsubToken(e);
+    await sendPixPendingMail({
+      to: o.email.trim(),
+      names: o.names ?? [],
+      pixCode,
+      orderUrl: base + "/processing/" + o.id + "?lang=pt-br",
+      unsubscribeUrl: base + "/api/unsubscribe?email=" + encodeURIComponent(e) + "&token=" + token,
+    });
+    return true;
+  } catch (err) {
+    console.error("[pix] pending mail failed", err);
+    return false;
+  }
 }

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { isAdmin } from "@/lib/admin";
 import { getLimiter, getRedis, getStripe } from "@/lib/clients";
 import { getPreview } from "@/lib/preview";
-import { saveOrder, update, type Order } from "@/lib/orders";
+import { getOrder, saveOrder, update, type Order } from "@/lib/orders";
 import { logFunnelEvent } from "@/lib/funnel";
 import { getSiteConfig } from "@/lib/site-config";
 import { ptCents, toOffer, IOF_RATE } from "@/lib/site-config-shared";
@@ -10,7 +10,7 @@ import { normalizeWhatsapp } from "@/lib/whatsapp";
 import { cleanText, MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH, MAX_NAMES } from "@/lib/prompt";
 import { isEmail } from "@/lib/validate";
 import { deviceFromReq, toVariant } from "@/lib/device";
-import { cleanAttrib, isCpf, pixDeadline, PIX_EXPIRES_SECONDS, PIX_PENDING, qrFrom } from "@/lib/pix";
+import { cleanAttrib, isCpf, pixDeadline, PIX_EXPIRES_SECONDS, PIX_PENDING, qrFrom, sendPixPending } from "@/lib/pix";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -65,7 +65,18 @@ export async function POST(req: Request) {
     const attrib = cleanAttrib(form.get("attrib"));
 
     const cfg = await getSiteConfig();
-    const amountCents = ptCents(cfg, product, bundle, "pix", offer);
+    // Post-payment 2nd video: exactly half of what the parent order paid (checked server-side).
+    const secondOfId = String(form.get("secondOf") ?? "");
+    let secondOf: string | null = null;
+    let amountCents = ptCents(cfg, product, bundle, "pix", offer);
+    if (secondOfId && product === "video" && !bundle) {
+      const parent = await getOrder(secondOfId);
+      const parentPaid = parent && parent.status !== "awaiting_payment" ? parent.paidCents ?? parent.amountCents ?? 0 : 0;
+      if (parent && parentPaid > 0 && parent.locale === "pt-br" && (parent.product ?? "video") === "video" && !parent.bundle && !parent.bonusOf && !parent.secondOf && !parent.upgradeOf) {
+        secondOf = parent.id;
+        amountCents = Math.round(parentPaid / 2);
+      }
+    }
     const absorb = cfg.prices.absorbPixIof;
     const id = crypto.randomUUID();
     const createdAt = Date.now();
@@ -90,6 +101,7 @@ export async function POST(req: Request) {
       device,
       variant,
       offer,
+      ...(secondOf ? { secondOf } : {}),
       ...(Object.keys(attrib).length ? { attrib } : {}),
       createdAt,
     };
@@ -130,6 +142,8 @@ export async function POST(req: Request) {
       const extra = { email, orderId: id, lang: "pt-br" as const, device, variant };
       await logFunnelEvent("checkout_started", extra);
       await logFunnelEvent("pix_qr_shown", extra);
+      // If the Facebook browser closes after the bank-app switch, the buyer still has the code + a link to the video.
+      await sendPixPending(id, qr.data).catch(() => false);
     }
     const iofCents = absorb ? 0 : Math.round(amountCents * IOF_RATE);
     return NextResponse.json({ orderId: id, paymentIntentId: admin ? pi.id : undefined, amountCents, iofCents, qr }, { headers: { "Cache-Control": "no-store" } });

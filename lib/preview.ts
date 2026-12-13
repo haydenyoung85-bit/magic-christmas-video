@@ -29,15 +29,29 @@ export async function savePreview(p: Preview): Promise<void> {
   await getRedis().set(key(p.previewId), p, { ex: PREVIEW_TTL });
 }
 
-let emailLimiter: Ratelimit | null = null;
-let ipLimiter: Ratelimit | null = null;
-/** Three free previews per email and three per IP address per 24 hours. Null only in local dev without Redis. */
-export function getPreviewLimiters(): { email: Ratelimit; ip: Ratelimit } | null {
+/**
+ * Cost guardrail. Every real preview is one paid google/nano-banana call on Replicate (~$0.039 each, ~2x on the
+ * automatic retry), so the per-IP cap follows settings.previewLimitPer24h (admin) with a safe default of 3.
+ * Raise it in /admin only with the cost math in mind (shared Brazilian carrier IPs vs spend).
+ */
+export const PREVIEW_IP_LIMIT_DEFAULT = 3;
+const PREVIEW_EMAIL_LIMIT = 3;
+
+const limiters = new Map<number, { email: Ratelimit; ip: Ratelimit }>();
+/** Free previews per IP (admin setting, default 3, max 100) and per email (3) per 24 hours. Null only in local dev without Redis. */
+export function getPreviewLimiters(ipLimit: number = PREVIEW_IP_LIMIT_DEFAULT): { email: Ratelimit; ip: Ratelimit } | null {
   if (!hasRedisEnv()) {
     if (process.env.NODE_ENV === "production") throw new Error("Redis is required for preview limits in production");
     return null;
   }
-  emailLimiter ??= new Ratelimit({ redis: getRedis(), limiter: Ratelimit.fixedWindow(3, "24 h"), prefix: "mcv:pv:email" });
-  ipLimiter ??= new Ratelimit({ redis: getRedis(), limiter: Ratelimit.fixedWindow(3, "24 h"), prefix: "mcv:pv:ip" });
-  return { email: emailLimiter, ip: ipLimiter };
+  const n = Math.min(100, Math.max(1, Math.floor(ipLimit) || PREVIEW_IP_LIMIT_DEFAULT));
+  let l = limiters.get(n);
+  if (!l) {
+    l = {
+      email: new Ratelimit({ redis: getRedis(), limiter: Ratelimit.fixedWindow(PREVIEW_EMAIL_LIMIT, "24 h"), prefix: "mcv:pv:email" }),
+      ip: new Ratelimit({ redis: getRedis(), limiter: Ratelimit.fixedWindow(n, "24 h"), prefix: "mcv:pv:ip" }),
+    };
+    limiters.set(n, l);
+  }
+  return l;
 }

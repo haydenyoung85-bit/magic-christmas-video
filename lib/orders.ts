@@ -52,6 +52,8 @@ export interface Order {
   bonusOrderId?: string;
   /** On a second video: the order that paid for it. */
   bonusOf?: string;
+  /** Post-payment half-price 2nd video (Pix): the paid order that unlocked the 50% price. */
+  secondOf?: string;
   /** On a $25.00 upgrade order: the photo-only order it animates. */
   upgradeOf?: string;
   /** On a photo-only order: the upgrade order once paid. */

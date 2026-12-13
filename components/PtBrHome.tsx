@@ -6,7 +6,6 @@ import PixelEvent from "@/components/PixelEvent";
 import PtHeroVideo from "@/components/PtHeroVideo";
 import BeforeAfterSlider from "@/components/BeforeAfterSlider";
 import PtTrustLines from "@/components/PtTrustLines";
-import PtTestimonials from "@/components/PtTestimonials";
 import HeroNames from "@/components/HeroNames";
 import { ExamplesRow, StepsVisual } from "@/components/LandingBits";
 import { homeData } from "@/lib/home-data";

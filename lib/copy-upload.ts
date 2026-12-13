@@ -7,6 +7,7 @@ export const UPLOAD_T: Record<Locale, {
   reading: string; heic: string; compressing: string; ready: string; change: string;
   namesLabel: string; namesPh: string; defaultName: string; retry: string; sampleChosen: string; sampleSub: string;
   sampleBanner: string; sampleOwn: string; sampleNeedOwn: string; errNet: string; previewCta: string; needPhotoHint: string;
+  retryTitle: string; retryNote: string; retryBtn: string; otherPhoto: string; namesToggle: string;
   err: Record<UploadFailReason, string>;
 }> = {
   en: {
@@ -32,6 +33,11 @@ export const UPLOAD_T: Record<Locale, {
     errNet: "Your connection dropped. Check your internet and try again.",
     previewCta: "See free preview ✨",
     needPhotoHint: "Choose a photo to unlock the free preview",
+    retryTitle: "We couldn't finish your preview",
+    retryNote: "That one didn't work this time. Try again, or choose another photo. It's free.",
+    retryBtn: "Try again",
+    otherPhoto: "Choose another photo",
+    namesToggle: "✏️ Add family names (optional)",
     err: {
       bad_type: "That file isn't a photo we can use. Choose a JPG, PNG or iPhone (HEIC) photo.",
       heic_convert_fail: "We couldn't convert this iPhone (HEIC) photo. Try another photo or take a screenshot of it.",
@@ -65,6 +71,11 @@ export const UPLOAD_T: Record<Locale, {
     errNet: "Se cortó la conexión. Revisa tu internet e inténtalo de nuevo.",
     previewCta: "Ver vista previa gratis ✨",
     needPhotoHint: "Elige una foto para ver la vista previa gratis",
+    retryTitle: "No pudimos terminar tu vista previa",
+    retryNote: "Esta vez no funcionó. Inténtalo de nuevo o elige otra foto. Es gratis.",
+    retryBtn: "Intentar de nuevo",
+    otherPhoto: "Elegir otra foto",
+    namesToggle: "✏️ Agregar nombres de la familia (opcional)",
     err: {
       bad_type: "Ese archivo no es una foto que podamos usar. Elige una foto JPG, PNG o de iPhone (HEIC).",
       heic_convert_fail: "No pudimos convertir esta foto de iPhone (HEIC). Prueba otra foto o toma una captura de pantalla de ella.",
@@ -98,6 +109,11 @@ export const UPLOAD_T: Record<Locale, {
     errNet: "A conexão caiu. Confira sua internet e tente de novo.",
     previewCta: "Ver prévia grátis ✨",
     needPhotoHint: "Escolha uma foto para liberar a prévia grátis",
+    retryTitle: "Não conseguimos terminar sua prévia",
+    retryNote: "Dessa vez não deu certo. Tente de novo ou escolha outra foto. É grátis.",
+    retryBtn: "Tentar novamente",
+    otherPhoto: "Escolher outra foto",
+    namesToggle: "✏️ Escrever nomes da família (opcional)",
     err: {
       bad_type: "Esse arquivo não é uma foto que possamos usar. Escolha uma foto JPG, PNG ou do iPhone (HEIC).",
       heic_convert_fail: "Não conseguimos converter essa foto do iPhone (HEIC). Tente outra foto ou tire um print dela.",

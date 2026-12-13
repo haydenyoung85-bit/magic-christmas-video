@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getAttrib, trackFunnel } from "@/components/FunnelTracker";
 import { pixelTrack } from "@/lib/pixel";
-import { BumpBox, Closers } from "@/components/Funnel";
+import { Closers } from "@/components/Funnel";
 
 type Qr = { png: string; svg: string; data: string; expiresAt: number };
 
@@ -66,8 +66,8 @@ export interface PixInlineProps {
   admin?: string;
   /** Demo QR (screenshots/tests only): skips the form and shows this QR. */
   demo?: Qr | null;
-  /** Half-price 2nd-video add-on shown right after "yes" (before the QR is generated). */
-  bump?: { checked: boolean; onChange: (v: boolean) => void; title: string; sub?: string; reg: string; add: string };
+  /** Post-payment half-price 2nd video: the paid order that unlocks the 50% price (server re-checks). The bump never sits in this form. */
+  secondOf?: string;
   closers?: { deadline: string; guarantee: string };
 }
 
@@ -82,6 +82,8 @@ export default function PixInline(p: PixInlineProps) {
   const [orderId, setOrderId] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [copied, setCopied] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [notYet, setNotYet] = useState(false);
   const firstRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => setEmail((e) => e || p.email), [p.email]);
@@ -107,28 +109,35 @@ export default function PixInline(p: PixInlineProps) {
     if (step === "qr" && qr && qr.expiresAt && now > qr.expiresAt) setStep("expired");
   }, [now, qr, step]);
 
-  // Auto-confirm: poll the order every 3 s while the QR is open.
+  // Auto-confirm: poll the order every 3 s while the QR is open ("Já paguei" runs the same check at once).
+  const checkPaid = useCallback(async (): Promise<boolean> => {
+    if (!orderId) return false;
+    try {
+      const r = await fetch("/api/orders/" + orderId, { cache: "no-store" });
+      const d = await r.json();
+      if (d && d.paid) {
+        window.location.href = "/processing/" + orderId + "?paid=1&lang=pt-br";
+        return true;
+      }
+    } catch {
+      // try again
+    }
+    return false;
+  }, [orderId]);
   useEffect(() => {
     if (step !== "qr" || !orderId) return;
-    let stop = false;
-    const tick = async () => {
-      try {
-        const r = await fetch("/api/orders/" + orderId, { cache: "no-store" });
-        const d = await r.json();
-        if (!stop && d && d.paid) {
-          stop = true;
-          window.location.href = "/processing/" + orderId + "?paid=1&lang=pt-br";
-        }
-      } catch {
-        // try again
-      }
-    };
-    const t = setInterval(tick, 3000);
-    return () => {
-      stop = true;
-      clearInterval(t);
-    };
-  }, [step, orderId]);
+    const t = setInterval(() => void checkPaid(), 3000);
+    return () => clearInterval(t);
+  }, [step, orderId, checkPaid]);
+
+  async function alreadyPaid() {
+    if (checking) return;
+    setChecking(true);
+    setNotYet(false);
+    const ok = await checkPaid();
+    setChecking(false);
+    if (!ok) setNotYet(true);
+  }
 
   if (!p.open) return null;
 
@@ -152,6 +161,7 @@ export default function PixInline(p: PixInlineProps) {
       fd.append("product", p.product);
       if (p.bundle) fd.append("bundle", "1");
       fd.append("offer", p.offer);
+      if (p.secondOf) fd.append("secondOf", p.secondOf);
       fd.append("variant", p.variant);
       fd.append("attrib", getAttrib());
       if (p.admin) fd.append("admin", p.admin);
@@ -170,7 +180,7 @@ export default function PixInline(p: PixInlineProps) {
       setOrderId(d.orderId);
       setNow(Date.now());
       setStep("qr");
-      pixelTrack("InitiateCheckout", { value: d.amountCents / 100, currency: "BRL", content_name: "Pix inline", language: "pt-br" });
+      pixelTrack("AddPaymentInfo", { value: d.amountCents / 100, currency: "BRL", content_name: "Pix inline", language: "pt-br" });
     } catch {
       setErr({ text: "Sem conexão. Confira a internet e tente de novo." });
     } finally {
@@ -205,16 +215,15 @@ export default function PixInline(p: PixInlineProps) {
 
         {step === "form" && (
           <form onSubmit={generate} className="mt-2 space-y-2.5" noValidate>
-            {p.bump ? <BumpBox {...p.bump} /> : null}
             <p className="text-sm text-ink/75">O Pix pede só 3 dados do pagador (exigência do banco). Seu CPF vai direto para o processador de pagamento e não fica salvo com a gente.</p>
             <label className="block text-base font-bold">Nome completo
-              <input ref={firstRef} className={fieldCls("payerName")} autoComplete="name" value={payerName} onChange={(e) => setPayerName(e.target.value)} placeholder="Maria da Silva" data-testid="pix-name" />
+              <input ref={firstRef} name="name" enterKeyHint="next" className={fieldCls("payerName")} autoComplete="name" value={payerName} onChange={(e) => setPayerName(e.target.value)} placeholder="Maria da Silva" data-testid="pix-name" />
             </label>
             <label className="block text-base font-bold">E-mail (o vídeo chega aqui)
-              <input className={fieldCls("email")} type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nome@exemplo.com" data-testid="pix-email" />
+              <input name="email" enterKeyHint="next" className={fieldCls("email")} type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nome@exemplo.com" data-testid="pix-email" />
             </label>
             <label className="block text-base font-bold">CPF
-              <input className={fieldCls("cpf")} inputMode="numeric" autoComplete="off" value={cpf} onChange={(e) => setCpf(maskCpf(e.target.value))} placeholder="000.000.000-00" data-testid="pix-cpf" />
+              <input name="cpf" enterKeyHint="go" maxLength={14} className={fieldCls("cpf")} inputMode="numeric" autoComplete="off" value={cpf} onChange={(e) => setCpf(maskCpf(e.target.value))} placeholder="000.000.000-00" data-testid="pix-cpf" />
             </label>
             {err && <p role="alert" className="rounded-xl border-2 border-berry bg-white p-2 text-base font-bold text-berry-dark">{err.text}</p>}
             <button type="submit" disabled={busy} className="btn btn-green !min-h-[56px] !text-xl disabled:opacity-70" data-testid="pix-generate">
@@ -230,19 +239,25 @@ export default function PixInline(p: PixInlineProps) {
             <div className="flex items-center justify-center gap-2 text-base font-bold">
               <span className="rounded-full bg-pine px-3 py-1 text-white">⏳ Expira em <span data-testid="pix-countdown">{mmss(left)}</span></span>
             </div>
-            <div className="mx-auto w-[210px] rounded-2xl border-4 border-gold bg-white p-2 shadow-md">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={qr.png || qr.svg} alt="QR Code Pix" width={190} height={190} className="mx-auto h-[190px] w-[190px]" />
-            </div>
-            <button type="button" onClick={() => void copy()} className={"btn !min-h-[58px] !text-xl " + (copied ? "btn-green" : "btn-red")} data-testid="pix-copy" aria-live="polite">
+            <button type="button" onClick={() => void copy()} className="btn btn-green !min-h-[72px] !text-2xl shadow-lg" data-testid="pix-copy" aria-live="polite">
               {copied ? "Copiado! ✅ Agora cole no app do banco" : "📋 Copiar código Pix (Copia e Cola)"}
             </button>
+            <p className="text-sm text-ink/75">No celular, copie o código e cole no app do seu banco.</p>
+            <div className="mx-auto w-[190px] rounded-2xl border-4 border-gold bg-white p-2 shadow-md">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={qr.png || qr.svg} alt="QR Code Pix" width={170} height={170} className="mx-auto h-[170px] w-[170px]" />
+            </div>
             <p className="break-all rounded-xl border-2 border-dashed border-pine/40 bg-white/70 px-2 py-1.5 font-mono text-[11px] leading-snug text-ink/70" data-testid="pix-code">{qr.data.slice(0, 64)}…</p>
             <ol className="space-y-1.5 text-left text-base">
               <li className="flex gap-2"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-berry font-extrabold text-white">1</span><span>Abra o app do seu banco</span></li>
               <li className="flex gap-2"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-berry font-extrabold text-white">2</span><span>Escolha <b>Pix Copia e Cola</b> (ou leia o QR)</span></li>
               <li className="flex gap-2"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-berry font-extrabold text-white">3</span><span>Pague e volte aqui — confirmamos sozinhos ✨</span></li>
             </ol>
+            <button type="button" onClick={() => void alreadyPaid()} disabled={checking} className="btn !min-h-[56px] !border-pine !bg-white !text-lg !text-pine disabled:opacity-70" data-testid="pix-paid">
+              {checking ? "Verificando…" : "Já paguei — verificar agora"}
+            </button>
+            {notYet ? <p role="status" className="text-sm font-bold text-berry-dark">Ainda não apareceu. Pode levar alguns segundos — vamos confirmar sozinhos.</p> : null}
+            <p className="rounded-xl bg-white/70 px-2 py-1.5 text-[15px] font-bold leading-snug text-pine" data-testid="pix-email-note">Pagou? Seu vídeo também chega por e-mail mesmo se você fechar esta página.</p>
             {p.closers ? <Closers deadline={p.closers.deadline} guarantee={p.closers.guarantee} small /> : null}
             <p className="flex items-center justify-center gap-2 text-sm font-bold text-pine"><span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-pine" aria-hidden />Aguardando pagamento…</p>
             <button type="button" onClick={p.onCard} className="mx-auto block min-h-[44px] text-base font-bold text-pine underline underline-offset-4">Prefere pagar no cartão?</button>
