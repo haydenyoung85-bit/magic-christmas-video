@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { checkPhotoClient, isEmail } from "@/lib/validate";
+import { isEmail } from "@/lib/validate";
 import FunnelTracker, { getAttrib, trackFunnel } from "@/components/FunnelTracker";
 import PixInline from "@/components/PixInline";
 import ChristmasLoader from "@/components/ChristmasLoader";
@@ -13,6 +13,8 @@ import { CREATE_T } from "@/lib/copy-create";
 import { DEFAULT_CONFIG, fill, priceTable, priceVars, publicConfig, quote, type PublicConfig, type SiteConfig } from "@/lib/site-config-shared";
 import { normalizeWhatsapp } from "@/lib/whatsapp";
 import PtTrustLines from "@/components/PtTrustLines";
+import { preparePhoto, PhotoPrepError, type PrepStage } from "@/lib/photo-prep";
+import { UPLOAD_T } from "@/lib/copy-upload";
 
 const MAX_NAMES = 3;
 const MAX_MESSAGE = 120;
@@ -57,9 +59,16 @@ export default function CreateForm({ locale, config, variant = "default", startH
   const STORE_KEY = locale === "en" ? "mcv:lastPreview" : `mcv:lastPreview:${locale}`;
   const supportWa = (cfgP as { support?: { whatsapp?: string } }).support?.whatsapp ?? "";
   const PRICE = priceTable(cfgFull, locale);
+  const U = UPLOAD_T[locale];
   const cameraRef = useRef<HTMLInputElement>(null);
   const libraryRef = useRef<HTMLInputElement>(null);
   const [photo, setPhoto] = useState<File | null>(null);
+  const [prep, setPrep] = useState<{ label: string; pct: number } | null>(null);
+  const [uploadErr, setUploadErr] = useState<string | null>(null);
+  const [demoPhoto, setDemoPhoto] = useState(false);
+  const [samplePreview, setSamplePreview] = useState(false);
+  const sampleRef = useRef<HTMLElement>(null);
+  const pickSeq = useRef(0);
   const [preview, setPreview] = useState<string | null>(null);
   const [previewFailed, setPreviewFailed] = useState(false);
   const [names, setNames] = useState<string[]>([""]);
@@ -207,30 +216,60 @@ export default function CreateForm({ locale, config, variant = "default", startH
     }
   }
 
-  function onPick(e: React.ChangeEvent<HTMLInputElement>) {
+  async function onPick(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
     e.target.value = "";
     if (!f) return;
-    const problem = checkPhotoClient(f, locale);
-    if (problem) {
-      setPhoto(null);
-      setError(problem);
-      return;
-    }
+    const seq = ++pickSeq.current;
+    if (!bonus) trackFunnel("upload_start", locale);
     setError(null);
-    setPhoto(f);
+    setUploadErr(null);
+    setDemoPhoto(false);
+    setSamplePreview(false);
+    setPhoto(null);
     clearCartoon();
-    if (!bonus) trackFunnel("photo_uploaded", locale);
+    const labels: Record<PrepStage, string> = { reading: U.reading, heic: U.heic, compressing: U.compressing, done: U.ready };
+    setPrep({ label: U.reading, pct: 5 });
+    try {
+      const ready = await preparePhoto(f, (s, pct) => {
+        if (seq === pickSeq.current) setPrep({ label: labels[s], pct });
+      });
+      if (seq !== pickSeq.current) return;
+      setPhoto(ready);
+      if (!bonus) {
+        trackFunnel("upload_success", locale);
+        trackFunnel("photo_uploaded", locale);
+      }
+      setTimeout(() => {
+        if (seq === pickSeq.current) setPrep(null);
+      }, 450);
+    } catch (err) {
+      if (seq !== pickSeq.current) return;
+      const reason = err instanceof PhotoPrepError ? err.reason : "other";
+      setPrep(null);
+      setUploadErr(U.err[reason]);
+      if (!bonus) trackFunnel("upload_fail", locale, undefined, reason);
+    }
+  }
+
+  function pickSample() {
+    pickSeq.current++;
+    setPrep(null);
+    setUploadErr(null);
+    setError(null);
+    setPhoto(null);
+    clearCartoon();
+    setDemoPhoto(true);
+    setSamplePreview(false);
+    if (!bonus) trackFunnel("sample_used", locale);
   }
 
   function checkDetails(needPhoto: boolean, needEmail = false): string[] | null {
-    const cleanNames = names.map((n) => n.trim()).filter(Boolean);
+    const typed = names.map((n) => n.trim()).filter(Boolean);
+    // Names are optional: blank means "Nossa Família" / "Our Family" / "Nuestra Familia".
+    const cleanNames = typed.length ? typed : [U.defaultName];
     if (needPhoto && !photo && !cartoon) {
-      setError(t.errPhoto);
-      return null;
-    }
-    if (cleanNames.length === 0) {
-      setError(t.errName);
+      setError(demoPhoto ? U.sampleNeedOwn : t.errPhoto);
       return null;
     }
     if ((needEmail || email.trim()) && !isEmail(email.trim())) {
@@ -242,12 +281,20 @@ export default function CreateForm({ locale, config, variant = "default", startH
   }
 
   async function makePreview() {
-    if (busy || makingPreview) return;
-    const cleanNames = checkDetails(true);
-    if (!cleanNames || !photo) {
-      if (photo && names.every((n) => !n.trim())) focusField(nameRef.current);
+    if (busy || makingPreview || prep) return;
+    // Built-in sample photo: show the pre-made watermarked sample preview (no upload, no Replicate cost).
+    if (demoPhoto && !photo) {
+      setError(null);
+      setMakingPreview(true);
+      setTimeout(() => {
+        setMakingPreview(false);
+        setSamplePreview(true);
+        setTimeout(() => sampleRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+      }, 900);
       return;
     }
+    const cleanNames = checkDetails(true);
+    if (!cleanNames || !photo) return;
     setPulse(false);
     setMakingPreview(true);
     setFallbackNote(null);
@@ -283,7 +330,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
         setError(data.error || t.errGeneric);
       }
     } catch {
-      setFallbackNote(t.noPreview);
+      setError(U.errNet);
     } finally {
       setMakingPreview(false);
     }
@@ -297,7 +344,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
       setError(t.waInvalid);
       return;
     }
-    if (!photo && !cartoon) return setError(t.errPhoto);
+    if (!photo && !cartoon) return setError(demoPhoto ? U.sampleNeedOwn : t.errPhoto);
     // PT-BR Pix with a saved preview: inline QR + Copia e Cola, no redirect.
     if (isPt && cartoon && (payOverride ?? pay) === "pix") {
       setPixFor(product);
@@ -576,7 +623,102 @@ export default function CreateForm({ locale, config, variant = "default", startH
       <span>Ajuda no WhatsApp</span>
     </>
   );
-  const showSticky = !bonus && showForm && !!photo && !cartoon && !fallbackNote && !makingPreview && !isStart;
+  const showSticky = !bonus && showForm && (!!photo || (demoPhoto && !samplePreview)) && !cartoon && !fallbackNote && !makingPreview && !isStart;
+  // ---- Photo picker (shared by /create, /es/create, /pt-br/create and /pt-br/start) ----
+  const photoReady = !!photo || demoPhoto;
+  const thumbSrc = photo ? (preview && !previewFailed ? preview : null) : demoPhoto ? "/samples/sample-family.jpg" : null;
+  const pickId = "mcv-photo-" + variant;
+  const camId = "mcv-camera-" + variant;
+  const pickerBlock = (
+    <div className="space-y-2" data-testid="photo-picker">
+      {/* No capture attribute here: that would hide the gallery on Android / Meta in-app browsers. */}
+      <input ref={libraryRef} id={pickId} data-testid="photo-input" type="file" accept="image/*,.heic,.heif" onChange={onPick} className="sr-only" tabIndex={-1} />
+      <input ref={cameraRef} id={camId} type="file" accept="image/*" capture="environment" onChange={onPick} className="sr-only" tabIndex={-1} />
+      {photoReady && !prep ? (
+        <div className="flex items-center gap-3 rounded-2xl border-2 border-pine bg-white p-2" data-testid="photo-ready">
+          {thumbSrc ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={thumbSrc} alt={t.chosenAlt} onError={() => setPreviewFailed(true)} className="h-14 w-14 shrink-0 rounded-xl object-cover" />
+          ) : (
+            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-pine text-2xl text-white" aria-hidden>✓</span>
+          )}
+          <span className="min-w-0 flex-1 leading-tight">
+            <b className="block text-[17px] text-pine">{photo ? U.ready : U.sampleChosen}</b>
+            <span className="block text-[13px] text-ink/70">{photo ? (photo.size / 1024 < 1024 ? Math.round(photo.size / 1024) + " KB" : (photo.size / 1048576).toFixed(1) + " MB") + " · JPG" : U.sampleSub}</span>
+          </span>
+          <label htmlFor={pickId} className="flex min-h-[48px] shrink-0 cursor-pointer items-center rounded-xl border-2 border-pine/50 px-3 text-[15px] font-bold text-pine">{U.change}</label>
+        </div>
+      ) : (
+        <label
+          htmlFor={pickId}
+          data-testid="pick-photo"
+          aria-disabled={!!prep}
+          className={"flex min-h-[72px] w-full cursor-pointer items-center justify-center gap-3 rounded-2xl border-4 border-berry-dark bg-berry px-3 py-2 text-white shadow-md active:scale-[0.99]" + (prep ? " pointer-events-none opacity-80" : "")}
+        >
+          <svg viewBox="0 0 24 24" width="34" height="34" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z" /><circle cx="12" cy="13.5" r="3.8" /></svg>
+          <span className="text-left leading-tight">
+            <b className="block text-[21px] leading-tight">{U.pick}</b>
+            <span className="block text-[13px] font-semibold text-white/90">{U.pickSub}</span>
+          </span>
+        </label>
+      )}
+      {prep && (
+        <div role="status" aria-live="polite" data-testid="photo-progress" className="space-y-1">
+          <div className="flex justify-between text-[15px] font-bold text-pine"><span>{prep.label}</span><span>{prep.pct}%</span></div>
+          <div className="h-3 w-full overflow-hidden rounded-full bg-pine/15">
+            <div className="h-full rounded-full bg-pine transition-all duration-300" style={{ width: prep.pct + "%" }} />
+          </div>
+        </div>
+      )}
+      {uploadErr && (
+        <div role="alert" data-testid="photo-error" className="space-y-2 rounded-2xl border-2 border-berry bg-white p-3">
+          <p className="text-[16px] font-bold leading-snug text-berry-dark">{uploadErr}</p>
+          <label htmlFor={pickId} className="flex min-h-[50px] cursor-pointer items-center justify-center rounded-xl bg-pine px-3 text-[17px] font-bold text-white">{U.retry}</label>
+        </div>
+      )}
+      {!photo && !prep && (
+        <div className="flex gap-2">
+          <label htmlFor={camId} className="flex min-h-[48px] flex-1 cursor-pointer items-center justify-center rounded-xl border-2 border-pine/50 bg-white px-2 text-center text-[14px] font-bold leading-tight text-pine">{U.camera}</label>
+          <button type="button" data-testid="sample-photo" onClick={pickSample} className="flex min-h-[48px] flex-[1.3] items-center justify-center rounded-xl border-2 border-gold bg-paper px-2 text-center text-[14px] font-bold leading-tight text-pine">✨ {U.sample}</button>
+        </div>
+      )}
+      <p className="text-center text-[14px] font-bold text-pine" data-testid="photo-trust">{U.trust}</p>
+    </div>
+  );
+  const namesBlock = (
+    <div className="space-y-1.5">
+      <label htmlFor="name-0" className="block text-lg font-bold leading-tight">{U.namesLabel}</label>
+      {names.map((n, i) => (
+        <input
+          key={i}
+          id={"name-" + i}
+          ref={i === 0 ? nameRef : undefined}
+          name={"name-" + i}
+          type="text"
+          aria-label={U.namesLabel + (i ? " " + (i + 1) : "")}
+          className="field !min-h-[50px] !py-2 !text-lg"
+          value={n}
+          maxLength={30}
+          autoComplete="off"
+          placeholder={i === 0 ? U.namesPh : U.defaultName}
+          onChange={(e) => setNames(names.map((x, j) => (j === i ? e.target.value : x)))}
+        />
+      ))}
+      {names.length < MAX_NAMES && (
+        <button type="button" onClick={() => setNames([...names, ""])} className="min-h-[32px] text-sm font-bold text-pine underline underline-offset-4">{t.addName}</button>
+      )}
+    </div>
+  );
+  const sampleView = samplePreview && !cartoon && !bonus ? (
+    <section ref={sampleRef} className="space-y-2" data-testid="sample-preview">
+      <p className="rounded-2xl bg-gold/30 px-3 py-2 text-center text-[16px] font-bold leading-snug text-pine">{U.sampleBanner}</p>
+      <div className="rounded-2xl border-2 border-gold bg-paper p-1.5 text-center">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={"/samples/sample-preview-" + locale + ".jpg"} alt={U.sampleChosen} draggable={false} className="mx-auto max-h-[46vh] w-auto select-none rounded-xl object-contain" />
+      </div>
+      <label htmlFor={pickId} data-testid="sample-own" className="btn btn-red !min-h-[60px] cursor-pointer !text-xl">{U.sampleOwn}</label>
+    </section>
+  ) : null;
   const pulseCls = pulse ? " mcv-pulse" : "";
 
   return (
@@ -646,50 +788,11 @@ export default function CreateForm({ locale, config, variant = "default", startH
       {showForm && isStart && !bonus && (
         <section className="space-y-2.5 rounded-3xl border-4 border-gold bg-paper p-3 shadow-sm" data-testid="start-configurator">
           {startHeader}
-          <input ref={cameraRef} type="file" accept="image/*" capture="environment" onChange={onPick} className="hidden" />
-          <input ref={libraryRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" onChange={onPick} className="hidden" />
-          <div className="flex gap-2">
-            <button type="button" onClick={() => libraryRef.current?.click()} data-testid="start-photo" className={"flex min-h-[62px] flex-1 items-center gap-3 rounded-2xl border-2 bg-white p-2 text-left " + (photo ? "border-pine" : "border-dashed border-pine/70")}>
-              {photo && preview && !previewFailed ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={preview} alt={t.chosenAlt} onError={() => setPreviewFailed(true)} className="h-12 w-12 shrink-0 rounded-xl object-cover" />
-              ) : (
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-berry text-2xl text-white" aria-hidden>{photo ? "✓" : "📸"}</span>
-              )}
-              <span className="leading-tight">
-                <b className="block text-[17px] leading-tight text-pine">{photo ? "Foto escolhida ✓" : "1. Escolha uma foto"}</b>
-                <span className="block text-[13px] leading-tight text-ink/70">{photo ? "Toque para trocar" : "Rostos bem visíveis · da galeria"}</span>
-              </span>
-            </button>
-            <button type="button" onClick={() => cameraRef.current?.click()} aria-label={t.take} className="flex w-[62px] shrink-0 flex-col items-center justify-center rounded-2xl border-2 border-pine/40 bg-white text-[11px] font-bold leading-tight text-pine">
-              <span className="text-2xl" aria-hidden>📷</span>Câmera
-            </button>
-          </div>
-          <div className="space-y-1.5">
-            <label htmlFor="name-0" className="block text-lg font-bold leading-tight">2. Nome(s) no vídeo</label>
-            {names.map((n, i) => (
-              <input
-                key={i}
-                id={`name-${i}`}
-                ref={i === 0 ? nameRef : undefined}
-                name={`name-${i}`}
-                type="text"
-                aria-label={`${t.name} ${i + 1}`}
-                className="field !min-h-[50px] !py-2 !text-lg"
-                value={n}
-                maxLength={30}
-                autoComplete="off"
-                placeholder={i === 0 ? "Ex.: Vovó Ana" : "Outro nome"}
-                onChange={(e) => setNames(names.map((x, j) => (j === i ? e.target.value : x)))}
-              />
-            ))}
-            {names.length < MAX_NAMES && (
-              <button type="button" onClick={() => setNames([...names, ""])} className="min-h-[32px] text-sm font-bold text-pine underline underline-offset-4">+ adicionar outro nome</button>
-            )}
-          </div>
+          {pickerBlock}
+          {namesBlock}
           {!fallbackNote && (
-            <button type="submit" data-testid="start-cta" disabled={busy || makingPreview} className={`btn btn-red !min-h-[60px] whitespace-nowrap !text-[22px] disabled:opacity-70${pulseCls}`}>
-              {makingPreview ? t.painting : "Ver prévia grátis ✨"}
+            <button type="submit" data-testid="start-cta" disabled={busy || makingPreview || !!prep || !photoReady} aria-disabled={!photoReady} className={`btn btn-red !min-h-[60px] whitespace-nowrap !text-[22px] disabled:opacity-50${pulseCls}`}>
+              {makingPreview ? t.painting : U.previewCta}
             </button>
           )}
           <p className="text-center text-sm font-bold text-pine">Grátis · sem cadastro · pague só se amar</p>
@@ -697,60 +800,14 @@ export default function CreateForm({ locale, config, variant = "default", startH
       )}
 
       {showForm && !isStart && (
-        <>
-          <section className="space-y-3">
-            <h2 className="font-heading text-2xl font-semibold text-pine">{t.s1}</h2>
-            {photo && (
-              <div className="card text-center">
-                {preview && !previewFailed ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={preview} alt={t.chosenAlt} onError={() => setPreviewFailed(true)} className="mx-auto max-h-48 rounded-xl" />
-                ) : (
-                  <p className="text-xl font-bold">{t.chosen} {photo.name}</p>
-                )}
-              </div>
-            )}
-            <input ref={cameraRef} type="file" accept="image/*" capture="environment" onChange={onPick} className="hidden" />
-            <input ref={libraryRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" onChange={onPick} className="hidden" />
-            <button type="button" onClick={() => libraryRef.current?.click()} className="btn btn-green">
-              {photo ? t.chooseOther : t.choose}
-            </button>
-            <button type="button" onClick={() => cameraRef.current?.click()} className="btn btn-light">
-              {t.take}
-            </button>
-            <p className="text-lg">{t.types}</p>
-          </section>
-
-          <section className="space-y-3">
-            <h2 className="font-heading text-2xl font-semibold text-pine">{t.s2}</h2>
-            {names.map((n, i) => (
-              <div key={i}>
-                <label htmlFor={`name-${i}`} className="mb-1 block text-xl font-bold">
-                  {t.name} {names.length > 1 ? i + 1 : ""}
-                </label>
-                <input
-                  id={`name-${i}`}
-                  ref={i === 0 ? nameRef : undefined}
-                  name={`name-${i}`}
-                  type="text"
-                  className="field"
-                  value={n}
-                  maxLength={30}
-                  autoComplete="off"
-                  onChange={(e) => setNames(names.map((x, j) => (j === i ? e.target.value : x)))}
-                />
-                {i === 0 && <p className="mt-1 text-lg">{t.nameHelp}</p>}
-              </div>
-            ))}
-            {names.length < MAX_NAMES && (
-              <button type="button" onClick={() => setNames([...names, ""])} className="btn btn-light">
-                {t.addName}
-              </button>
-            )}
-          </section>
-
-        </>
+        <section className="space-y-3" data-testid="create-photo">
+          <h2 className="font-heading text-2xl font-semibold text-pine">{t.s1}</h2>
+          {pickerBlock}
+          {namesBlock}
+        </section>
       )}
+
+      {sampleView}
 
       {error && (
         <div role="alert" className="rounded-2xl border-2 border-berry bg-white p-4 text-xl font-bold text-berry-dark">
@@ -790,9 +847,10 @@ export default function CreateForm({ locale, config, variant = "default", startH
         <>
           {!isStart && (
             <>
-              <button type="submit" disabled={busy || makingPreview} className={`btn btn-red !min-h-[80px] !text-3xl disabled:opacity-70${pulseCls}`}>
+              <button type="submit" data-testid="create-cta" disabled={busy || makingPreview || !!prep || !photoReady} className={`btn btn-red !min-h-[80px] !text-3xl disabled:opacity-50${pulseCls}`}>
                 {makingPreview ? t.painting : t.seePreview}
               </button>
+              {!photoReady && <p className="text-center text-base font-bold text-ink/70">{U.needPhotoHint}</p>}
               <p className="text-center text-lg">{t.reassure}</p>
             </>
           )}

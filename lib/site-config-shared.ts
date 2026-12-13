@@ -118,7 +118,7 @@ export const DEFAULT_CONFIG: SiteConfig = {
     en: {
       seo: { title: "Magic Christmas Video — Turn your photo into a Christmas movie", description: "Turn any photo into a magical Christmas video. Free preview first. {video} one time." },
       announcement: "🎄 Order by Dec 23 — ready tonight, in time for Christmas!",
-      footer: "Made with love in Oklahoma ❤️",
+      footer: "",
       home: { ...homeStrings("en"), ...EN_EXTRA },
       heroNames: ["Grandma", "Mom & Dad", "Max the dog", "My sweetheart", "The whole family"],
       exampleTitles: [...HOME_T.en.titles],
@@ -133,7 +133,7 @@ export const DEFAULT_CONFIG: SiteConfig = {
     es: {
       seo: { title: "Video Mágico de Navidad — Video de Navidad con tu foto", description: "Convierte cualquier foto en un video mágico de Navidad. {video} pago único." },
       announcement: "🎄 Pide antes del 23 de diciembre — ¡listo esta noche para Navidad!",
-      footer: "Hecho con cariño en Oklahoma ❤️",
+      footer: "",
       home: { ...homeStrings("es"), ...ES_EXTRA },
       heroNames: ["la abuela", "mamá y papá", "tu perrito", "tu pareja", "toda la familia"],
       exampleTitles: [...(HOME_T.es.titles ?? [])],
@@ -148,7 +148,7 @@ export const DEFAULT_CONFIG: SiteConfig = {
     "pt-br": {
       seo: { title: "Vídeo Mágico de Natal — Seu filme de Natal com a sua foto", description: "Transforme qualquer foto em um vídeo mágico de Natal. Prévia grátis. {pixPct}% OFF no Pix." },
       announcement: "🎄 Peça até 23/12 — pronto hoje à noite, a tempo do Natal!",
-      footer: "Feito com carinho em Oklahoma ❤️",
+      footer: "",
       home: PT_HOME,
       heroNames: ["a vovó", "papai e mamãe", "seu cachorro", "o seu amor", "a família toda"],
       exampleTitles: ["Para o seu amor", "O filme de Natal do seu cachorro", "A família toda", "Um pequeno desejo de Natal", "Feliz Natal, vovó!"],

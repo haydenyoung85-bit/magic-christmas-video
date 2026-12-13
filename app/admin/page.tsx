@@ -8,6 +8,9 @@ import {
   getFunnelDays,
   getFunnelLangDay,
   getFunnelMatrix,
+  getUploadDiag,
+  topReasons,
+  UPLOAD_FAIL_REASONS,
   getRecentFunnelEvents,
   lastChicagoDates,
   type FunnelEvent,
@@ -71,6 +74,7 @@ export default async function AdminPage({ searchParams }: { searchParams?: { key
 
   const dates = lastChicagoDates(7);
   await maybeSweepPix();
+  const [upToday, up7] = await Promise.all([getUploadDiag([dates[0]]), getUploadDiag(dates)]);
   const [days, recent, langToday, revenue, mToday, m7, pixPending, pixAbandoned] = await Promise.all([
     getFunnelDays(dates), getRecentFunnelEvents(50), getFunnelLangDay(dates[0]), getRevenue(dates[0]),
     getFunnelMatrix([dates[0]]), getFunnelMatrix(dates), listPix(PIX_PENDING, 20).catch(() => []), listPix(PIX_ABANDONED, 40).catch(() => []),
@@ -91,6 +95,9 @@ export default async function AdminPage({ searchParams }: { searchParams?: { key
     `- By device today (Android / iOS / Desktop): previews ${dv.android.preview_requested} / ${dv.ios.preview_requested} / ${dv.desktop.preview_requested}, checkouts ${dv.android.checkout_started} / ${dv.ios.checkout_started} / ${dv.desktop.checkout_started}, sales ${dv.android.payment_completed} / ${dv.ios.payment_completed} / ${dv.desktop.payment_completed}`,
     `- /pt-br/start vs default today: previews ${vr.start.preview_requested} vs ${vr.default.preview_requested}, Pix QR ${vr.start.pix_qr_shown} vs ${vr.default.pix_qr_shown}, sales ${vr.start.payment_completed} vs ${vr.default.payment_completed}`,
     `- Inline Pix today: QR shown ${today.pix_qr_shown}, code copied ${today.pix_copied}, paid ${today.pix_paid}`,
+    `- Uploads today (Android / iOS / Desktop): start ${upToday.devices.android.upload_start} / ${upToday.devices.ios.upload_start} / ${upToday.devices.desktop.upload_start}, success ${upToday.devices.android.upload_success} / ${upToday.devices.ios.upload_success} / ${upToday.devices.desktop.upload_success}, fail ${upToday.devices.android.upload_fail} / ${upToday.devices.ios.upload_fail} / ${upToday.devices.desktop.upload_fail}, sample tried ${upToday.devices.android.sample_used} / ${upToday.devices.ios.sample_used} / ${upToday.devices.desktop.sample_used}`,
+    `- Upload fail reasons today: Android ${topReasons(upToday.devices.android.reasons)} · iOS ${topReasons(upToday.devices.ios.reasons)} · Desktop ${topReasons(upToday.devices.desktop.reasons)}`,
+    `- Uploads last 7 days (Android / iOS / Desktop): start ${up7.devices.android.upload_start} / ${up7.devices.ios.upload_start} / ${up7.devices.desktop.upload_start}, success ${up7.devices.android.upload_success} / ${up7.devices.ios.upload_success} / ${up7.devices.desktop.upload_success}, fail ${up7.devices.android.upload_fail} / ${up7.devices.ios.upload_fail} / ${up7.devices.desktop.upload_fail}, sample tried ${up7.devices.android.sample_used} / ${up7.devices.ios.sample_used} / ${up7.devices.desktop.sample_used}; top fail reasons 7d: ${topReasons(up7.reasons)}`,
     `- By language (EN / ES / PT-BR): previews ${langToday.en.preview_requested} / ${langToday.es.preview_requested} / ${langToday["pt-br"].preview_requested}, checkouts ${langToday.en.checkout_started} / ${langToday.es.checkout_started} / ${langToday["pt-br"].checkout_started}, sales ${langToday.en.payment_completed} / ${langToday.es.payment_completed} / ${langToday["pt-br"].payment_completed}`,
   ].join("\n");
 
@@ -126,6 +133,38 @@ export default async function AdminPage({ searchParams }: { searchParams?: { key
       </div>
 
       <AdminConfigEditor />
+
+      <section className="card !p-4" data-testid="upload-diag">
+        <h2 className="font-heading text-xl font-semibold text-pine">Upload diagnostics by device (Today &amp; 7d)</h2>
+        <p className="text-sm text-ink/70">Start = file picked · Success = photo ready after HEIC/compress · Fail = reason bucket · Sample = &ldquo;Testar com foto de exemplo&rdquo;.</p>
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full min-w-[560px] text-left text-sm">
+            <thead>
+              <tr className="border-b border-pine/30">
+                <th className="py-1 pr-2">Device</th>
+                <th className="py-1 pr-2">Start (today / 7d)</th>
+                <th className="py-1 pr-2">Success</th>
+                <th className="py-1 pr-2">Fail</th>
+                <th className="py-1 pr-2">Sample</th>
+                <th className="py-1 pr-2">Top fail reasons (today · 7d)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(["android", "ios", "desktop"] as const).map((d) => (
+                <tr key={d} className="border-b border-pine/10">
+                  <td className="py-1 pr-2 font-bold">{d === "ios" ? "iOS" : d === "android" ? "Android" : "Desktop"}</td>
+                  <td className="py-1 pr-2">{upToday.devices[d].upload_start} / {up7.devices[d].upload_start}</td>
+                  <td className="py-1 pr-2">{upToday.devices[d].upload_success} / {up7.devices[d].upload_success}</td>
+                  <td className="py-1 pr-2">{upToday.devices[d].upload_fail} / {up7.devices[d].upload_fail}</td>
+                  <td className="py-1 pr-2">{upToday.devices[d].sample_used} / {up7.devices[d].sample_used}</td>
+                  <td className="py-1 pr-2">{topReasons(upToday.devices[d].reasons)} · {topReasons(up7.devices[d].reasons)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-2 text-sm">All fail reasons, 7d: {UPLOAD_FAIL_REASONS.map((r) => r + " " + up7.reasons[r]).join(" · ")}</p>
+      </section>
 
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {highlights.map((h) => (

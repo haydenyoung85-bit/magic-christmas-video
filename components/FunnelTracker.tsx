@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { localeFromPath, toLocale, type Locale } from "@/lib/locale";
 
-type ClientEvent = "homepage_view" | "create_view" | "photo_uploaded" | "preview_shown" | "pix_copied";
+type ClientEvent = "homepage_view" | "create_view" | "photo_uploaded" | "preview_shown" | "pix_copied" | "upload_start" | "upload_success" | "upload_fail" | "sample_used";
 
 const ATTRIB_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "fbclid"];
 /** Keeps UTM + fbclid from the ad landing for this tab session, so checkout / Pix can carry them. */
@@ -51,10 +51,10 @@ function pageLocale(): Locale {
 }
 
 /** Fire-and-forget funnel beacon. Never throws and never affects the page. */
-export function trackFunnel(event: ClientEvent, lang?: Locale, orderId?: string): void {
+export function trackFunnel(event: ClientEvent, lang?: Locale, orderId?: string, reason?: string): void {
   try {
     if (typeof window === "undefined" || isAdminVisit()) return;
-    const body = JSON.stringify({ event, lang: lang ?? pageLocale(), variant: pageVariant(), ...(orderId ? { orderId } : {}) });
+    const body = JSON.stringify({ event, lang: lang ?? pageLocale(), variant: pageVariant(), ...(orderId ? { orderId } : {}), ...(reason ? { reason } : {}) });
     if (navigator.sendBeacon) {
       const ok = navigator.sendBeacon("/api/funnel", new Blob([body], { type: "application/json" }));
       if (ok) return;

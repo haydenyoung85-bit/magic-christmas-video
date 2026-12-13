@@ -6,6 +6,10 @@ export const FUNNEL_EVENTS = [
   "homepage_view",
   "create_view",
   "photo_uploaded",
+  "upload_start",
+  "upload_success",
+  "upload_fail",
+  "sample_used",
   "preview_requested",
   "preview_shown",
   "checkout_started",
@@ -16,13 +20,22 @@ export const FUNNEL_EVENTS = [
 ] as const;
 export type FunnelEvent = (typeof FUNNEL_EVENTS)[number];
 
-export const CLIENT_FUNNEL_EVENTS = ["homepage_view", "create_view", "photo_uploaded", "preview_shown", "pix_copied"] as const;
+export const CLIENT_FUNNEL_EVENTS = ["homepage_view", "create_view", "photo_uploaded", "preview_shown", "pix_copied", "upload_start", "upload_success", "upload_fail", "sample_used"] as const;
+
+/** Why a phone upload failed (client photo prep). Stored as upload_fail:r:<reason> and upload_fail:d:<device>:r:<reason>. */
+export const UPLOAD_FAIL_REASONS = ["heic_convert_fail", "decode_fail", "bad_type", "too_large", "read_fail", "empty_file", "other"] as const;
+export type UploadFailReason = (typeof UPLOAD_FAIL_REASONS)[number];
+export const toUploadFailReason = (v: unknown): UploadFailReason => ((UPLOAD_FAIL_REASONS as readonly unknown[]).includes(v) ? (v as UploadFailReason) : "other");
 export type ClientFunnelEvent = (typeof CLIENT_FUNNEL_EVENTS)[number];
 
 export const FUNNEL_LABELS: Record<FunnelEvent, string> = {
   homepage_view: "Homepage view",
   create_view: "Create page view",
   photo_uploaded: "Photo uploaded",
+  upload_start: "Upload started (file picked)",
+  upload_success: "Upload ready (compressed)",
+  upload_fail: "Upload failed",
+  sample_used: "Sample photo tried",
   preview_requested: "Preview requested",
   preview_shown: "Preview shown",
   checkout_started: "Checkout started",
@@ -41,8 +54,8 @@ export const EVENTS_KEY = "funnel:events";
 const KEEP_SECONDS = 90 * 24 * 60 * 60;
 const TZ = "America/Chicago";
 
-export type FunnelEntry = { ts: number; event: FunnelEvent; email?: string; orderId?: string; lang?: Locale; device?: Device; variant?: Variant };
-export type FunnelExtra = { email?: string; orderId?: string; lang?: Locale; device?: Device | null; variant?: Variant | null };
+export type FunnelEntry = { ts: number; event: FunnelEvent; email?: string; orderId?: string; lang?: Locale; device?: Device; variant?: Variant; reason?: UploadFailReason };
+export type FunnelExtra = { email?: string; orderId?: string; lang?: Locale; device?: Device | null; variant?: Variant | null; reason?: UploadFailReason };
 export type DayCounts = Record<FunnelEvent, number>;
 /** Per-language daily counts, stored in the same day hash as "<event>:en" / "<event>:es". */
 export type LangDayCounts = Record<Locale, DayCounts>;
@@ -86,6 +99,11 @@ export async function logFunnelEvent(event: FunnelEvent, extra: FunnelExtra = {}
       p.hincrby(dk, `${event}:d:${extra.device}`, 1);
     }
     if (extra.variant) p.hincrby(dk, `${event}:v:${extra.variant}`, 1);
+    if (event === "upload_fail" && extra.reason) {
+      entry.reason = extra.reason;
+      p.hincrby(dk, `upload_fail:r:${extra.reason}`, 1);
+      if (extra.device) p.hincrby(dk, `upload_fail:d:${extra.device}:r:${extra.reason}`, 1);
+    }
     p.expire(dk, KEEP_SECONDS);
     p.lpush(EVENTS_KEY, JSON.stringify(entry));
     p.ltrim(EVENTS_KEY, 0, 499);
@@ -182,4 +200,39 @@ export async function getFunnelMatrix(dates: string[]): Promise<{ matrix: Matrix
     console.error("[funnel] could not read matrix", e);
   }
   return { matrix, variants, devices };
+}
+
+export type UploadDiag = {
+  devices: Record<Device, { upload_start: number; upload_success: number; upload_fail: number; sample_used: number; reasons: Record<UploadFailReason, number> }>;
+  reasons: Record<UploadFailReason, number>;
+};
+
+/** Upload start/success/fail/sample counts by device, plus fail reasons, summed over the given Chicago dates. */
+export async function getUploadDiag(dates: string[]): Promise<UploadDiag> {
+  const zeroR = () => Object.fromEntries(UPLOAD_FAIL_REASONS.map((r) => [r, 0])) as Record<UploadFailReason, number>;
+  const devices = Object.fromEntries(DEVICES.map((d) => [d, { upload_start: 0, upload_success: 0, upload_fail: 0, sample_used: 0, reasons: zeroR() }])) as UploadDiag["devices"];
+  const reasons = zeroR();
+  try {
+    if (!hasRedisEnv() || dates.length === 0) return { devices, reasons };
+    const pipe = getRedis().pipeline();
+    for (const d of dates) pipe.hgetall(dayKey(d));
+    const rows = await pipe.exec<(Record<string, string | number> | null)[]>();
+    for (const row of rows) {
+      if (!row) continue;
+      for (const dv of DEVICES) {
+        for (const e of ["upload_start", "upload_success", "upload_fail", "sample_used"] as const) devices[dv][e] += Number(row[e + ":d:" + dv] ?? 0) || 0;
+        for (const r of UPLOAD_FAIL_REASONS) devices[dv].reasons[r] += Number(row["upload_fail:d:" + dv + ":r:" + r] ?? 0) || 0;
+      }
+      for (const r of UPLOAD_FAIL_REASONS) reasons[r] += Number(row["upload_fail:r:" + r] ?? 0) || 0;
+    }
+  } catch (e) {
+    console.error("[funnel] could not read upload diagnostics", e);
+  }
+  return { devices, reasons };
+}
+
+/** "bad_type 3, decode_fail 1" (top reasons, non-zero only). */
+export function topReasons(r: Record<UploadFailReason, number>, n = 3): string {
+  const list = UPLOAD_FAIL_REASONS.filter((k) => r[k] > 0).sort((a, b) => r[b] - r[a]).slice(0, n);
+  return list.length ? list.map((k) => k + " " + r[k]).join(", ") : "none";
 }
