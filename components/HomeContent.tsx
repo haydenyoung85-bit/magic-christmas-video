@@ -34,10 +34,10 @@ export default function HomeContent({ locale, config }: { locale: Locale; config
 
       <section className="space-y-3 text-center">
         <h1 className="font-heading text-[1.75rem] font-semibold leading-tight text-berry sm:text-4xl">{t.title}</h1>
-        <p className="text-base font-bold leading-snug text-pine sm:text-lg" data-testid="emotion-line">{F.emotionLine}</p>
+        <p className="text-[15px] font-bold leading-snug text-pine sm:text-lg" data-testid="emotion-line">{F.emotionLine}</p>
         {toggles.showHeroNames ? <HeroNames lead={t.heroNamesLead} names={heroNames} /> : null}
         <PtHeroVideo ex={hero} photoLabel={t.sliderBefore} filmLabel={t.sliderAfter} caption={F.pairCaption} />
-        <Link id="hero-cta" href={create} className="btn btn-red !min-h-[66px] !text-2xl">{t.cta}</Link>
+        <Link id="hero-cta" href={create} className="btn btn-red !min-h-[62px] whitespace-nowrap !px-2 !text-[22px]">{t.cta}</Link>
         <ProofLine text={F.proofLine} className="-mt-1" />
         <p className="text-base font-bold leading-snug text-pine sm:text-lg">{t.price}</p>
       </section>

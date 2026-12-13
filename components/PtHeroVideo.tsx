@@ -13,8 +13,8 @@ export default function PtHeroVideo({ ex, photoLabel = "Sua foto", filmLabel = "
     v.play().catch(() => {});
   }, []);
   return (
-    <figure className="mx-auto w-[224px] space-y-1">
-    <div className="relative mx-auto aspect-[4/5] w-[224px] overflow-hidden rounded-3xl border-4 border-gold bg-pine shadow-lg" data-testid="pt-hero-video">
+    <figure className="mx-auto w-full space-y-1">
+    <div className="relative mx-auto aspect-[4/5] w-[200px] overflow-hidden rounded-3xl border-4 border-gold bg-pine shadow-lg" data-testid="pt-hero-video">
       {/* Poster shows instantly; bottom-anchored crop keeps the faces. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={ex.poster ?? ex.photo} alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover object-bottom" fetchPriority="high" />
@@ -37,7 +37,7 @@ export default function PtHeroVideo({ ex, photoLabel = "Sua foto", filmLabel = "
       </div>
       <span className="absolute right-2 top-2 rounded-full bg-berry px-2.5 py-0.5 text-sm font-extrabold text-white">{filmLabel}</span>
     </div>
-    {caption ? <figcaption data-testid="pair-caption" className="text-center text-[12.5px] font-extrabold leading-tight text-pine">{caption}</figcaption> : null}
+    {caption ? <figcaption data-testid="pair-caption" className="whitespace-nowrap text-center text-[12.5px] font-extrabold leading-tight text-pine">{caption}</figcaption> : null}
     </figure>
   );
 }
