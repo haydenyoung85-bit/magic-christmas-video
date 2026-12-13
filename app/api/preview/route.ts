@@ -45,20 +45,20 @@ export async function POST(req: Request) {
   const locale = toLocale(form.get("locale"));
   const LOC = locale;
   const photo = form.get("photo");
-  if (!(photo instanceof File) || photo.size === 0) return fail(tr(LOC, "Please choose a photo first.", "Primero elige una foto.", "Primeiro escolha uma foto."));
-  if (photo.size > MAX_PHOTO_BYTES) return fail(tr(LOC, "That photo is too big. Please choose one smaller than 10 MB.", "Esa foto es muy grande. Elige una de menos de 10 MB.", "Essa foto é muito grande. Escolha uma com menos de 10 MB."));
+  if (!(photo instanceof File) || photo.size === 0) return fail(tr(LOC, "Please choose a photo first.", "Primero elige una foto.", "Primeiro escolha uma foto.", "Bitte wählen Sie zuerst ein Foto aus."));
+  if (photo.size > MAX_PHOTO_BYTES) return fail(tr(LOC, "That photo is too big. Please choose one smaller than 10 MB.", "Esa foto es muy grande. Elige una de menos de 10 MB.", "Essa foto é muito grande. Escolha uma com menos de 10 MB.", "Dieses Foto ist zu groß. Bitte wählen Sie eines unter 10 MB."));
   const bytes = new Uint8Array(await photo.arrayBuffer());
   const kind = sniffImage(bytes);
-  if (!kind) return fail(tr(LOC, "That file is not a photo we can use. Please choose a JPG, PNG, HEIC or WebP picture.", "Ese archivo no es una foto que podamos usar. Elige una foto JPG, PNG, HEIC o WebP.", "Esse arquivo não é uma foto que possamos usar. Escolha uma foto JPG, PNG, HEIC ou WebP."));
+  if (!kind) return fail(tr(LOC, "That file is not a photo we can use. Please choose a JPG, PNG, HEIC or WebP picture.", "Ese archivo no es una foto que podamos usar. Elige una foto JPG, PNG, HEIC o WebP.", "Esse arquivo não é uma foto que possamos usar. Escolha uma foto JPG, PNG, HEIC ou WebP.", "Diese Datei ist leider kein Foto, das wir verwenden können. Bitte wählen Sie ein JPG-, PNG-, HEIC- oder WebP-Bild."));
 
   const names = form
     .getAll("names")
     .map((n) => cleanText(String(n)).slice(0, MAX_NAME_LENGTH))
     .filter(Boolean)
     .slice(0, MAX_NAMES);
-  if (names.length === 0) return fail(tr(LOC, "Please type at least one name.", "Escribe al menos un nombre.", "Escreva pelo menos um nome."));
+  if (names.length === 0) return fail(tr(LOC, "Please type at least one name.", "Escribe al menos un nombre.", "Escreva pelo menos um nome.", "Bitte geben Sie mindestens einen Namen ein."));
   const email = String(form.get("email") ?? "").trim();
-  if (email && !isEmail(email)) return fail(tr(LOC, "Please check your email address. It should look like name@example.com.", "Revisa tu correo electrónico. Debe verse así: nombre@ejemplo.com.", "Confira seu e-mail. Ele deve ficar assim: nome@exemplo.com."));
+  if (email && !isEmail(email)) return fail(tr(LOC, "Please check your email address. It should look like name@example.com.", "Revisa tu correo electrónico. Debe verse así: nombre@ejemplo.com.", "Confira seu e-mail. Ele deve ficar assim: nome@exemplo.com.", "Bitte prüfen Sie Ihre E-Mail-Adresse. Sie sollte so aussehen: name@beispiel.de."));
   const normEmail = email.toLowerCase();
   const admin = isAdmin(form.get("admin"));
   const sample = admin && form.get("sample") === "1";
@@ -68,7 +68,7 @@ export async function POST(req: Request) {
   try {
     // 1. Cache: same email + names + photo returns the preview we already made (no limit, no cost).
     const photoHash = createHash("sha256").update(bytes).digest("hex");
-    const cacheHash = createHash("sha256").update(`${normEmail}|${names.join("|").toLowerCase()}|${photoHash}${tr(LOC, "", "|es", "|pt-br")}`).digest("hex");
+    const cacheHash = createHash("sha256").update(`${normEmail}|${names.join("|").toLowerCase()}|${photoHash}${tr(LOC, "", "|es", "|pt-br", "|de")}`).digest("hex");
     const redis = getRedis();
     const cachedId = await redis.get<string>(cacheKeyFor(cacheHash));
     const cached = await getPreview(cachedId);
@@ -82,7 +82,7 @@ export async function POST(req: Request) {
         const byEmail = normEmail ? await limiters.email.limit(normEmail) : { success: true };
         const byIp = byEmail.success ? await limiters.ip.limit(ip) : null;
         if (!byEmail.success || !byIp?.success) {
-          return retryable(tr(LOC, "You have used today's free previews on this connection. Try again on another network (Wi-Fi or mobile data) or come back tomorrow.", "Ya usaste las vistas previas gratis de hoy en esta conexión. Prueba con otra red (Wi-Fi o datos móviles) o vuelve mañana.", "Você já usou as prévias grátis de hoje nesta conexão. Tente em outra rede (Wi-Fi ou dados móveis) ou volte amanhã."), 429);
+          return retryable(tr(LOC, "You have used today's free previews on this connection. Try again on another network (Wi-Fi or mobile data) or come back tomorrow.", "Ya usaste las vistas previas gratis de hoy en esta conexión. Prueba con otra red (Wi-Fi o datos móviles) o vuelve mañana.", "Você já usou as prévias grátis de hoje nesta conexão. Tente em outra rede (Wi-Fi ou dados móveis) ou volte amanhã.", "Sie haben die kostenlosen Vorschauen für heute über diese Verbindung bereits genutzt. Versuchen Sie es in einem anderen Netz (WLAN oder mobile Daten) oder kommen Sie morgen wieder."), 429);
         }
       }
     }
@@ -163,6 +163,6 @@ export async function POST(req: Request) {
     }
   } catch (e) {
     console.error("preview error", e);
-    return retryable(tr(LOC, "We could not make your preview this time. Please try again or choose another photo.", "No pudimos hacer tu vista previa esta vez. Inténtalo de nuevo o elige otra foto.", "Não deu certo desta vez. Tente de novo ou escolha outra foto."), 500);
+    return retryable(tr(LOC, "We could not make your preview this time. Please try again or choose another photo.", "No pudimos hacer tu vista previa esta vez. Inténtalo de nuevo o elige otra foto.", "Não deu certo desta vez. Tente de novo ou escolha outra foto.", "Diesmal hat es leider nicht geklappt. Bitte versuchen Sie es noch einmal oder wählen Sie ein anderes Foto."), 500);
   }
 }

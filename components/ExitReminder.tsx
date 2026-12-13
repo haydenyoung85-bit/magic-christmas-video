@@ -65,18 +65,18 @@ export default function ExitReminder({ locale, disabled, onPreview }: { locale: 
   if (!open) return null;
   const LOC = locale;
   return (
-    <div className="fixed inset-x-0 bottom-0 z-50 px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]" role="dialog" aria-live="polite" aria-label={tr(LOC, "Reminder", "Recordatorio", "Lembrete")}>
+    <div className="fixed inset-x-0 bottom-0 z-50 px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]" role="dialog" aria-live="polite" aria-label={tr(LOC, "Reminder", "Recordatorio", "Lembrete", "Erinnerung")}>
       <div className="mx-auto max-w-md rounded-3xl border-2 border-gold bg-paper p-4 text-center shadow-[0_-4px_20px_rgba(0,0,0,0.18)]">
         <p className="text-3xl" aria-hidden>🎄</p>
         <p className="font-heading text-xl font-semibold text-pine">
-          {tr(LOC, "Your free preview takes 30 seconds — see it before you decide.", "Tu vista previa gratis toma 30 segundos — mírala antes de decidir.", "Sua prévia grátis leva 30 segundos — veja antes de decidir.")}
+          {tr(LOC, "Your free preview takes 30 seconds — see it before you decide.", "Tu vista previa gratis toma 30 segundos — mírala antes de decidir.", "Sua prévia grátis leva 30 segundos — veja antes de decidir.", "Ihre kostenlose Vorschau dauert 30 Sekunden – sehen Sie sie an, bevor Sie sich entscheiden.")}
         </p>
         <div className="mt-3 grid grid-cols-2 gap-2">
           <button type="button" onClick={() => { setOpen(false); onPreview(); }} className="btn btn-red !min-h-[52px] !text-lg">
-            {tr(LOC, "See my preview", "Ver mi vista previa", "Ver minha prévia")}
+            {tr(LOC, "See my preview", "Ver mi vista previa", "Ver minha prévia", "Meine Vorschau ansehen")}
           </button>
           <button type="button" onClick={() => setOpen(false)} className="btn btn-light !min-h-[52px] !text-lg">
-            {tr(LOC, "Not now", "Ahora no", "Agora não")}
+            {tr(LOC, "Not now", "Ahora no", "Agora não", "Jetzt nicht")}
           </button>
         </div>
       </div>

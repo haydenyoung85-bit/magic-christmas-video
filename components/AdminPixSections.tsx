@@ -6,7 +6,7 @@ import { prettyWhatsapp, waLink } from "@/lib/whatsapp";
 
 type M = { matrix: Matrix; variants: VariantCounts; devices: Record<Device, DayCounts> };
 const MATRIX_EVENTS: FunnelEvent[] = ["create_view", "photo_uploaded", "preview_requested", "preview_shown", "checkout_started", "pix_qr_shown", "pix_copied", "pix_paid", "payment_completed"];
-const LANG_LABEL = { en: "EN", es: "ES", "pt-br": "PT-BR" } as const;
+const LANG_LABEL = { en: "EN", es: "ES", "pt-br": "PT-BR", de: "DE" } as const;
 const DEV_LABEL = { android: "Android", ios: "iOS", desktop: "Desktop" } as const;
 const head = (e: FunnelEvent) => FUNNEL_SHORT[e] ?? (e === "create_view" ? "create view" : FUNNEL_LABELS[e]);
 const fmtTime = (ts: number) => new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(ts));

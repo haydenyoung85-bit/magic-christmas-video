@@ -58,7 +58,7 @@ export async function POST(req: Request) {
           const cur = await getOrder(orderId);
           const stripeEmail = session.customer_details?.email ?? session.customer_email ?? null;
           // Email is optional on our form now: when Stripe collected it, store it so delivery emails go out.
-          await update(orderId, { paidCents: session.amount_total, currency: session.currency === "brl" ? "brl" : "usd", ...(!cur?.email && stripeEmail ? { email: stripeEmail } : {}) });
+          await update(orderId, { paidCents: session.amount_total, currency: session.currency === "brl" ? "brl" : session.currency === "eur" ? "eur" : "usd", ...(!cur?.email && stripeEmail ? { email: stripeEmail } : {}) });
         }
       } catch (e) {
         console.error("[webhook] could not store paidCents", e);

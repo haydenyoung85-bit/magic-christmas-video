@@ -3,8 +3,8 @@ import type { Order } from "./orders";
 import { toLocale, type Locale } from "./locale";
 import { chicagoDate } from "./funnel";
 
-export type RevenueSplit = { usdCents: number; brlCents: number; orders: Record<Locale, number>; pixOrders: number };
-const zero = (): RevenueSplit => ({ usdCents: 0, brlCents: 0, orders: { en: 0, es: 0, "pt-br": 0 }, pixOrders: 0 });
+export type RevenueSplit = { usdCents: number; brlCents: number; eurCents: number; orders: Record<Locale, number>; pixOrders: number };
+const zero = (): RevenueSplit => ({ usdCents: 0, brlCents: 0, eurCents: 0, orders: { en: 0, es: 0, "pt-br": 0, de: 0 }, pixOrders: 0 });
 export type WaOrder = { id: string; names: string; whatsapp: string; status: string; product: string; createdAt: number; cents: number };
 
 /**
@@ -38,10 +38,11 @@ export async function getRevenue(today: string): Promise<{ today: RevenueSplit; 
         if (!locks[j] || o.sample) return;
         // Stripe's real amount_total (set by the webhook) first; falls back to the order amount.
         const cents = o.paidCents ?? o.amountCents ?? 0;
-        const brl = (o.currency ?? (o.locale === "pt-br" ? "brl" : "usd")) === "brl";
+        const cur = o.currency ?? (o.locale === "pt-br" ? "brl" : o.locale === "de" ? "eur" : "usd");
         const lang = toLocale(o.locale);
         for (const bucket of chicagoDate(new Date(o.createdAt)) === today ? [out.today, out.all] : [out.all]) {
-          if (brl) bucket.brlCents += cents;
+          if (cur === "brl") bucket.brlCents += cents;
+          else if (cur === "eur") bucket.eurCents += cents;
           else bucket.usdCents += cents;
           bucket.orders[lang] += 1;
           if (o.payMethod === "pix") bucket.pixOrders += 1;

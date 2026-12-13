@@ -37,7 +37,7 @@ export async function sendPaidMail(o: { to: string; locale?: Locale; orderId: st
   const link = `${siteUrl()}/processing/${o.orderId}${qLang(L)}`;
   await send({
     to: o.to,
-    subject: tr(L, "We got your order! Your video is being made 🎁", "¡Recibimos tu pedido! Estamos haciendo tu video 🎁", "Recebemos seu pedido! Seu vídeo está sendo feito 🎁"),
+    subject: tr(L, "We got your order! Your video is being made 🎁", "¡Recibimos tu pedido! Estamos haciendo tu video 🎁", "Recebemos seu pedido! Seu vídeo está sendo feito 🎁", "Wir haben Ihre Bestellung erhalten! Ihr Video wird gerade erstellt 🎁"),
     html: shell(
       tr(
         L,
@@ -53,6 +53,10 @@ export async function sendPaidMail(o: { to: string; locale?: Locale; orderId: st
           p("Normalmente leva de 2 a 5 minutos. Vamos te mandar outro e-mail assim que ficar pronto. Você também pode acompanhar aqui:") +
           button(link, "Ver a página do meu vídeo", "#1F6B3A") +
           p("Feliz Natal!"),
+        h1("Vielen Dank! Wir erstellen Ihr Video.") +
+          p("Das dauert meist 2 bis 5 Minuten. Sobald es fertig ist, schreiben wir Ihnen noch einmal. Den Fortschritt können Sie auch hier verfolgen:") +
+          button(link, "Meine Video-Seite öffnen", "#1F6B3A") +
+          p("Frohe Weihnachten!"),
       ),
     ),
   });
@@ -68,20 +72,22 @@ export async function sendVideoReadyMail(o: { to: string; locale?: Locale; downl
         p("You also have a second video included. Use a different photo and names:") + button(o.bonusUrl, "Create Your Second Video (Already Paid!)", "#1F6B3A"),
         p("También pagaste por un segundo video. Usa otra foto y otros nombres:") + button(o.bonusUrl, "Crear mi segundo video (¡ya está pagado!)", "#1F6B3A"),
         p("Você também tem um segundo vídeo incluído. Use outra foto e outros nomes:") + button(o.bonusUrl, "Criar meu segundo vídeo (já está pago!)", "#1F6B3A"),
+        p("Ein zweites Video ist ebenfalls inklusive. Verwenden Sie ein anderes Foto und andere Namen:") + button(o.bonusUrl, "Zweites Video erstellen (bereits bezahlt!)", "#1F6B3A"),
       )
     : "";
   await send({
     to: o.to,
-    subject: tr(L, "Your Christmas video is ready 🎄", "Tu video de Navidad está listo 🎄", "Seu vídeo de Natal está pronto 🎄"),
+    subject: tr(L, "Your Christmas video is ready 🎄", "Tu video de Navidad está listo 🎄", "Seu vídeo de Natal está pronto 🎄", "Ihr Weihnachtsvideo ist fertig 🎄"),
     html: shell(
       tr(
         L,
         h1("Your Christmas video is ready!") + p("Tap the button below to download it and share it with your family.") + button(o.downloadUrl, "Download My Video"),
         h1("¡Tu video de Navidad está listo!") + p("Toca el botón para descargarlo y compartirlo con tu familia.") + button(o.downloadUrl, "Descargar mi video"),
         h1("Seu vídeo de Natal está pronto!") + p("Toque no botão abaixo para baixar e compartilhar com sua família.") + button(o.downloadUrl, "Baixar meu vídeo"),
+        h1("Ihr Weihnachtsvideo ist fertig!") + p("Tippen Sie auf den Button, um es herunterzuladen und mit Ihrer Familie zu teilen.") + button(o.downloadUrl, "Mein Video herunterladen"),
       ) +
         bonus +
-        p(tr(L, "Merry Christmas!", "¡Feliz Navidad!", "Feliz Natal!")),
+        p(tr(L, "Merry Christmas!", "¡Feliz Navidad!", "Feliz Natal!", "Frohe Weihnachten!")),
     ),
   });
 }
@@ -94,7 +100,7 @@ export async function sendPhotoReadyMail(o: { to: string; locale?: Locale; order
   const up = moneyFor(L, priceTable(await getSiteConfig(), L).upgrade);
   await send({
     to: o.to,
-    subject: tr(L, "Your Christmas photo is ready 🎄", "Tu foto de Navidad está lista 🎄", "Sua foto de Natal está pronta 🎄"),
+    subject: tr(L, "Your Christmas photo is ready 🎄", "Tu foto de Navidad está lista 🎄", "Sua foto de Natal está pronta 🎄", "Ihr Weihnachtsfoto ist fertig 🎄"),
     html: shell(
       tr(
         L,
@@ -110,6 +116,10 @@ export async function sendPhotoReadyMail(o: { to: string; locale?: Locale; order
           p("Quer ver ela ganhar vida? Sua foto vira um vídeo animado com música e neve caindo.") +
           button(page, `Transformar em vídeo animado por só mais ${up}`, "#1F6B3A") +
           p("Feliz Natal!"),
+        h1("Ihr Weihnachtsfoto ist fertig!") + img + button(o.downloadUrl, "Mein Foto herunterladen") + hr +
+          p("Möchten Sie es zum Leben erwecken? Aus Ihrem Foto wird ein animiertes Video mit Musik und fallendem Schnee.") +
+          button(page, `Für nur ${up} mehr zum animierten Video upgraden`, "#1F6B3A") +
+          p("Frohe Weihnachten!"),
       ),
     ),
   });
@@ -119,7 +129,7 @@ export async function sendPhotoReadyMail(o: { to: string; locale?: Locale; order
 export async function scheduleAbandonedMail(o: { to: string; locale?: Locale; imageUrl: string; unsubscribeUrl: string; sendAt: Date }): Promise<string | null> {
   const L = o.locale;
   const create = `${siteUrl()}${localePath(L ?? "en", "/create")}`;
-  const alt = tr(L, "Your Christmas preview", "Tu vista previa de Navidad", "Sua prévia de Natal");
+  const alt = tr(L, "Your Christmas preview", "Tu vista previa de Navidad", "Sua prévia de Natal", "Ihre Weihnachtsvorschau");
   const img = `<p style="text-align:center"><a href="${esc(create)}"><img src="${esc(o.imageUrl)}" alt="${alt}" width="300" style="max-width:100%;border-radius:14px;border:3px solid #E0A526"></a></p>`;
   const unsub = `<a href="${esc(o.unsubscribeUrl)}" style="color:#6b5a50">`;
   const optOut = `<p style="font-size:14px;color:#6b5a50;margin-top:28px">${tr(
@@ -127,6 +137,7 @@ export async function scheduleAbandonedMail(o: { to: string; locale?: Locale; im
     `This is the only reminder we will send. If you would rather not get emails from us, ${unsub}unsubscribe here</a>.`,
     `Este es el único recordatorio que te enviaremos. Si no quieres recibir más correos, ${unsub}cancela la suscripción aquí</a>.`,
     `Este é o único lembrete que vamos enviar. Se preferir não receber nossos e-mails, ${unsub}cancele a inscrição aqui</a>.`,
+    `Dies ist die einzige Erinnerung, die wir Ihnen schicken. Wenn Sie keine E-Mails von uns möchten, ${unsub}melden Sie sich hier ab</a>.`,
   )}</p>`;
   const cfg = await getSiteConfig();
   const LL = L ?? "en";

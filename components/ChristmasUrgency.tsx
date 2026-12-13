@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 const DEFAULT_TEXT = "Make your Christmas video tonight";
 const DEFAULT_TEXT_ES = "Haz tu video de Navidad hoy";
 const DEFAULT_TEXT_PT = "Faça seu vídeo de Natal hoje";
-type L = "en" | "es" | "pt-br";
+const DEFAULT_TEXT_DE = "Erstellen Sie heute Ihr Weihnachtsvideo";
+type L = "en" | "es" | "pt-br" | "de";
 
 /** Whole days from today until December 25, counted on the America/Chicago calendar. */
 function daysUntilChristmas(now: Date): number {
@@ -17,6 +18,12 @@ function daysUntilChristmas(now: Date): number {
 }
 
 function urgencyText(days: number, locale: L): string {
+  if (locale === "de") {
+    if (days > 1) return `Noch ${days} Tage bis Weihnachten – erstellen Sie Ihres heute`;
+    if (days === 1) return "Noch 1 Tag bis Weihnachten – erstellen Sie Ihres heute";
+    if (days === 0) return "Frohe Weihnachten! Erstellen Sie Ihres heute";
+    return DEFAULT_TEXT_DE;
+  }
   if (locale === "pt-br") {
     if (days > 1) return `Faltam ${days} dias para o Natal — faça o seu hoje`;
     if (days === 1) return "Falta 1 dia para o Natal — faça o seu hoje";
@@ -36,7 +43,7 @@ function urgencyText(days: number, locale: L): string {
 }
 
 export default function ChristmasUrgency({ locale = "en" }: { locale?: L }) {
-  const [text, setText] = useState(locale === "es" ? DEFAULT_TEXT_ES : locale === "pt-br" ? DEFAULT_TEXT_PT : DEFAULT_TEXT);
+  const [text, setText] = useState(locale === "es" ? DEFAULT_TEXT_ES : locale === "pt-br" ? DEFAULT_TEXT_PT : locale === "de" ? DEFAULT_TEXT_DE : DEFAULT_TEXT);
 
   useEffect(() => {
     setText(urgencyText(daysUntilChristmas(new Date()), locale));

@@ -11,4 +11,5 @@ export const IAB_TIP = {
   en: "Tip: if the gallery won't open in Facebook, tap the 3 dots ⋮ and choose 'Open in browser'.",
   es: "Consejo: si la galería no abre en Facebook, toca los 3 puntitos ⋮ y elige 'Abrir en el navegador'.",
   "pt-br": "Dica: se a galeria não abrir no Facebook, toque nos 3 pontinhos ⋮ e escolha 'Abrir no navegador'.",
+  de: "Tipp: Falls sich die Galerie in Facebook nicht öffnet, tippen Sie auf die 3 Punkte ⋮ und wählen Sie „Im Browser öffnen“.",
 } as const;

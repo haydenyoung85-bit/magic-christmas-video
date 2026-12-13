@@ -4,6 +4,7 @@ const BADGE: Record<Locale, string> = {
   en: "🎬 Animated preview — the final version includes music and full HD animation",
   es: "🎬 Vista previa animada — la versión final incluye música y animación completa en HD",
   "pt-br": "🎬 Prévia animada — a versão final inclui música e animação completa em HD",
+  de: "🎬 Animierte Vorschau — die fertige Version enthält Musik und volle HD-Animation",
 };
 
 // Deterministic flakes (no Math.random: identical on server and client, no hydration mismatch).

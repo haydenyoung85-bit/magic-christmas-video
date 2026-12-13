@@ -142,7 +142,7 @@ export async function getFunnelDays(dates: string[]): Promise<Record<string, Day
 
 /** Per-language counts for one Chicago date. Days logged before language tagging count as English-unknown (0/0). */
 export async function getFunnelLangDay(date: string): Promise<LangDayCounts> {
-  const out: LangDayCounts = { en: emptyCounts(), es: emptyCounts(), "pt-br": emptyCounts() };
+  const out: LangDayCounts = { en: emptyCounts(), es: emptyCounts(), "pt-br": emptyCounts(), de: emptyCounts() };
   try {
     if (!hasRedisEnv()) return out;
     const row = await getRedis().hgetall<Record<string, string | number>>(dayKey(date));
@@ -151,6 +151,7 @@ export async function getFunnelLangDay(date: string): Promise<LangDayCounts> {
       out.en[e] = Number(row[`${e}:en`] ?? 0) || 0;
       out.es[e] = Number(row[`${e}:es`] ?? 0) || 0;
       out["pt-br"][e] = Number(row[`${e}:pt-br`] ?? 0) || 0;
+      out.de[e] = Number(row[`${e}:de`] ?? 0) || 0;
     }
   } catch (e) {
     console.error("[funnel] could not read language counts", e);

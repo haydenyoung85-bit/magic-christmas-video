@@ -14,11 +14,14 @@ const CARRY_RE = /^(utm_[a-z_]+|fbclid|gclid|ttclid|msclkid|ref|src|source|campa
 /** Same page in another language, keeping every query param (UTMs, fbclid...). */
 function otherPath(pathname: string, search: string, to: Locale): string {
   const cur = localeFromPath(pathname);
-  const base = cur ? pathname.replace(/^\/(es|pt-br)/, "") || "/" : pathname;
+  const base = cur ? pathname.replace(/^\/(es|pt-br|de)/, "") || "/" : pathname;
   const q = new URLSearchParams(search);
   q.delete("lang");
   let path: string;
-  if (base === "/" || base === "/create") {
+  if (base === "/start") {
+    // Ad landing pages exist for /pt-br and /de; EN/ES use the regular create page.
+    path = to === "pt-br" || to === "de" ? `/${to}/start` : to === "en" ? "/create" : `/${to}/create`;
+  } else if (base === "/" || base === "/create") {
     path = to === "en" ? base : base === "/" ? `/${to}` : `/${to}/create`;
   } else {
     // Other pages (processing, cancel...) keep their path and carry ?lang=
@@ -74,6 +77,7 @@ const LANGS: { code: Locale; label: string }[] = [
   { code: "en", label: "English" },
   { code: "es", label: "Español" },
   { code: "pt-br", label: "Português" },
+  { code: "de", label: "Deutsch" },
 ];
 
 export default function SiteHeader() {
@@ -135,9 +139,9 @@ export default function SiteHeader() {
       <div className="mx-auto flex min-h-[52px] max-w-md items-center justify-between gap-1.5 px-2">
         <Link href={home} className="flex min-w-0 shrink items-center gap-1 whitespace-nowrap font-heading text-[13px] font-semibold leading-tight text-white sm:text-xl">
           <span aria-hidden>🎄</span>
-          <span className="truncate">{tr(locale, "Magic Christmas Video", "Video de Navidad", "Vídeo Mágico de Natal")}</span>
+          <span className="truncate">{tr(locale, "Magic Christmas Video", "Video de Navidad", "Vídeo Mágico de Natal", "Magisches Weihnachtsvideo")}</span>
         </Link>
-        <nav aria-label={tr(locale, "Language", "Idioma", "Idioma")} className="flex shrink-0 items-center rounded-full bg-white/15 p-0.5 text-[11px] font-bold sm:text-sm">
+        <nav aria-label={tr(locale, "Language", "Idioma", "Idioma", "Sprache")} className="flex shrink-0 items-center rounded-full bg-white/15 p-0.5 text-[11px] font-bold sm:text-sm">
           {LANGS.map((l) => {
             const href = otherPath(pathname, search, l.code);
             const on = locale === l.code;

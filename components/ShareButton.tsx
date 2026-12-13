@@ -9,8 +9,8 @@ export default function ShareButton({ url, locale, kind }: { url: string; locale
   const LOC = locale;
   const text =
     kind === "video"
-      ? tr(LOC, "Look at our Magic Christmas Video! 🎄", "¡Mira nuestro video mágico de Navidad! 🎄", "Olha nosso Vídeo Mágico de Natal! 🎄")
-      : tr(LOC, "Look at our Magic Christmas photo! 🎄", "¡Mira nuestra foto mágica de Navidad! 🎄", "Olha nossa Foto Mágica de Natal! 🎄");
+      ? tr(LOC, "Look at our Magic Christmas Video! 🎄", "¡Mira nuestro video mágico de Navidad! 🎄", "Olha nosso Vídeo Mágico de Natal! 🎄", "Schauen Sie sich unser magisches Weihnachtsvideo an! 🎄")
+      : tr(LOC, "Look at our Magic Christmas photo! 🎄", "¡Mira nuestra foto mágica de Navidad! 🎄", "Olha nossa Foto Mágica de Natal! 🎄", "Schauen Sie sich unser magisches Weihnachtsfoto an! 🎄");
 
   async function share() {
     const abs = new URL(url, window.location.origin).toString();
@@ -27,13 +27,13 @@ export default function ShareButton({ url, locale, kind }: { url: string; locale
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
     } catch {
-      window.prompt(tr(LOC, "Copy this link:", "Copia este enlace:", "Copie este link:"), abs);
+      window.prompt(tr(LOC, "Copy this link:", "Copia este enlace:", "Copie este link:", "Link kopieren:"), abs);
     }
   }
 
   return (
     <button type="button" onClick={() => void share()} className="btn btn-green !min-h-[80px] !px-3 !text-xl">
-      {copied ? (tr(LOC, "Link copied!", "¡Enlace copiado!", "Link copiado!")) : tr(LOC, "📤 Share", "📤 Compartir", "📤 Compartilhar")}
+      {copied ? (tr(LOC, "Link copied!", "¡Enlace copiado!", "Link copiado!", "Link kopiert!")) : tr(LOC, "📤 Share", "📤 Compartir", "📤 Compartilhar", "📤 Teilen")}
     </button>
   );
 }

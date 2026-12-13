@@ -7,6 +7,7 @@ const T: Record<Locale, { prep: string; paint: string; stay: string; prepSub: st
   en: { prep: "Getting your photo ready…", paint: "Painting your magical Christmas preview… 🎄", stay: "Please stay on this screen — it takes about 20–35 seconds.", prepSub: "Just a moment, almost there." },
   es: { prep: "Preparando tu foto…", paint: "Pintando tu vista previa mágica de Navidad… 🎄", stay: "Quédate en esta pantalla: tarda unos 20–35 segundos.", prepSub: "Un momento, ya casi." },
   "pt-br": { prep: "Preparando sua foto…", paint: "Pintando sua prévia mágica de Natal… 🎄", stay: "Fique nesta tela — leva cerca de 20–35 segundos.", prepSub: "Só um instante, já está quase." },
+  de: { prep: "Ihr Foto wird vorbereitet…", paint: "Ihre magische Weihnachtsvorschau wird gemalt… 🎄", stay: "Bitte bleiben Sie auf dieser Seite – es dauert etwa 20–35 Sekunden.", prepSub: "Einen Moment, gleich geschafft." },
 };
 
 /**

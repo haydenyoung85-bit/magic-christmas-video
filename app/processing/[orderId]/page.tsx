@@ -47,7 +47,7 @@ export default function Processing({ params }: { params: { orderId: string } }) 
         const data = await res.json();
         if (stop) return;
         setStatus(data.status);
-        if (data.locale === "es" || data.locale === "en" || data.locale === "pt-br") setLocale(data.locale);
+        if (data.locale === "es" || data.locale === "en" || data.locale === "pt-br" || data.locale === "de") setLocale(data.locale);
         if (data.product === "photo") setProduct("photo");
         if (Array.isArray(data.names)) setNames(data.names);
         if (data.downloadUrl) setDownloadUrl(data.downloadUrl);

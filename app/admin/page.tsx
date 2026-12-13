@@ -175,7 +175,7 @@ export default async function AdminPage({ searchParams }: { searchParams?: { key
         ))}
       </section>
 
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="card !p-4 text-center">
           <p className="font-bold text-pine">Revenue today · USD (EN + ES)</p>
           <p className="font-heading text-3xl font-semibold text-berry">{money(revenue.today.usdCents, "usd")}</p>
@@ -185,6 +185,11 @@ export default async function AdminPage({ searchParams }: { searchParams?: { key
           <p className="font-bold text-pine">Revenue today · R$ BRL (PT-BR)</p>
           <p className="font-heading text-3xl font-semibold text-berry">{money(revenue.today.brlCents, "brl")}</p>
           <p className="text-sm text-ink/70">All stored orders: {money(revenue.all.brlCents, "brl")} · {revenue.all.orders["pt-br"]} paid ({revenue.all.pixOrders} Pix 10% OFF) · Stripe amount_total · never added to USD</p>
+        </div>
+        <div className="card !p-4 text-center" data-testid="revenue-eur">
+          <p className="font-bold text-pine">Revenue today · € EUR (DE)</p>
+          <p className="font-heading text-3xl font-semibold text-berry">{money(revenue.today.eurCents, "eur")}</p>
+          <p className="text-sm text-ink/70">All stored orders: {money(revenue.all.eurCents, "eur")} · {revenue.all.orders.de} paid · Stripe amount_total · never added to USD</p>
         </div>
       </section>
 
@@ -228,7 +233,8 @@ export default async function AdminPage({ searchParams }: { searchParams?: { key
                 <th className="py-2 pr-2">Step</th>
                 <th className="py-2 pr-2 text-right">English</th>
                 <th className="py-2 pr-2 text-right">Español</th>
-                <th className="py-2 text-right">PT-BR</th>
+                <th className="py-2 pr-2 text-right">PT-BR</th>
+                <th className="py-2 text-right">Deutsch</th>
               </tr>
             </thead>
             <tbody>
@@ -237,7 +243,8 @@ export default async function AdminPage({ searchParams }: { searchParams?: { key
                   <td className="py-2 pr-2">{FUNNEL_LABELS[e]}</td>
                   <td className="py-2 pr-2 text-right font-bold">{langToday.en[e]}</td>
                   <td className="py-2 pr-2 text-right font-bold">{langToday.es[e]}</td>
-                  <td className="py-2 text-right font-bold">{langToday["pt-br"][e]}</td>
+                  <td className="py-2 pr-2 text-right font-bold">{langToday["pt-br"][e]}</td>
+                  <td className="py-2 text-right font-bold">{langToday.de[e]}</td>
                 </tr>
               ))}
             </tbody>

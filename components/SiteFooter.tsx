@@ -9,8 +9,9 @@ const GUARANTEE: Record<Locale, string> = {
   en: "🛡️ 14-day money-back guarantee",
   es: "🛡️ Garantía de devolución de 14 días",
   "pt-br": "🛡️ Garantia de 14 dias ou seu dinheiro de volta",
+  de: "🛡️ 14 Tage Geld-zurück-Garantie",
 };
-const HELP: Record<Locale, string> = { en: "Help", es: "Ayuda", "pt-br": "Ajuda" };
+const HELP: Record<Locale, string> = { en: "Help", es: "Ayuda", "pt-br": "Ajuda", de: "Hilfe" };
 
 export default function SiteFooter({ text }: { text: Record<Locale, string> }) {
   const pathname = usePathname() || "/";

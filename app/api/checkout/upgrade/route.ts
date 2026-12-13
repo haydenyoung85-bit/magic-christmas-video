@@ -33,7 +33,7 @@ export async function POST(req: Request) {
     const PIX_DISCOUNT_TAG = cfg.prices.pixDiscountPct + "pct";
     const ptMeta = isPt ? { payMethod: pay!, ...(pay === "pix" ? { pixDiscount: PIX_DISCOUNT_TAG } : {}), ...(photo.whatsapp ? { whatsapp: photo.whatsapp } : {}) } : {};
     const currency = currencyFor(LOC);
-    if (photo.upgradedTo) return NextResponse.json({ url: `/processing/${photo.upgradedTo}${tr(LOC, "", "?lang=es", "?lang=pt-br")}` });
+    if (photo.upgradedTo) return NextResponse.json({ url: `/processing/${photo.upgradedTo}${tr(LOC, "", "?lang=es", "?lang=pt-br", "?lang=de")}` });
 
     const id = crypto.randomUUID();
     const order: Order = {
@@ -71,12 +71,12 @@ export async function POST(req: Request) {
           price_data: {
             currency,
             unit_amount: PRICE.upgrade,
-            product_data: { name: tr(LOC, "Upgrade to Magic Christmas Video", "Mejora a video animado de Navidad", "Upgrade para o Vídeo Mágico de Natal animado") },
+            product_data: { name: tr(LOC, "Upgrade to Magic Christmas Video", "Mejora a video animado de Navidad", "Upgrade para o Vídeo Mágico de Natal animado", "Upgrade auf das animierte magische Weihnachtsvideo") },
           },
         },
       ],
-      success_url: `${base}/processing/${id}?paid=1${tr(LOC, "", "&lang=es", "&lang=pt-br")}`,
-      cancel_url: `${base}/processing/${photo.id}${tr(LOC, "", "?lang=es", "?lang=pt-br")}`,
+      success_url: `${base}/processing/${id}?paid=1${tr(LOC, "", "&lang=es", "&lang=pt-br", "&lang=de")}`,
+      cancel_url: `${base}/processing/${photo.id}${tr(LOC, "", "?lang=es", "?lang=pt-br", "?lang=de")}`,
     }, LOC, pay);
     if (!session.url) throw new Error("No checkout URL");
     await logFunnelEvent("checkout_started", { email: photo.email, orderId: id, lang: photo.locale });

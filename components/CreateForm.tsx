@@ -49,7 +49,9 @@ async function shrinkPhoto(file: File): Promise<Blob> {
 
 export default function CreateForm({ locale, config, variant = "default", startHeader }: { locale: Locale; config?: PublicConfig; variant?: "start" | "default"; startHeader?: ReactNode }) {
   const cfgP = config ?? publicConfig(DEFAULT_CONFIG, locale);
-  const isStart = variant === "start" && locale === "pt-br";
+  const isDe = locale === "de";
+  const isStart = variant === "start" && (locale === "pt-br" || isDe);
+  const isDeStart = isStart && isDe;
   const offer: "start" | "default" = isStart ? "start" : "default";
   // Pricing helpers only need prices; the rest of SiteConfig is not used here.
   const cfgFull = { ...DEFAULT_CONFIG, prices: cfgP.prices, toggles: cfgP.toggles } as SiteConfig;
@@ -297,8 +299,8 @@ export default function CreateForm({ locale, config, variant = "default", startH
       setTimeout(() => {
         if (seq === pickSeq.current) setPrep(null);
       }, 450);
-      // Zero extra taps: on the PT-BR pages the free preview starts as soon as the photo is ready.
-      if (isPt && !bonus) void makePreview(ready);
+      // Zero extra taps: on the PT-BR and DE pages the free preview starts as soon as the photo is ready.
+      if ((isPt || isDe) && !bonus) void makePreview(ready);
     } catch (err) {
       if (seq !== pickSeq.current) return;
       const reason = err instanceof PhotoPrepError ? err.reason : "other";
@@ -473,7 +475,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
     if (busy || makingPreview) return;
     const pm = payOverride ?? pay;
     fireInitiate(product, payOverride);
-    if (product === "video" && !bundle && !(isPt && cartoon && pm === "pix")) {
+    if (product === "video" && !bundle && !isDeStart && !(isPt && cartoon && pm === "pix")) {
       setBumpOpen({ pay: payOverride });
       return;
     }
@@ -706,6 +708,29 @@ export default function CreateForm({ locale, config, variant = "default", startH
       <PtTrustLines items={trustItems} />
     </div>
   ) : null;
+  const showAnchor = isDe && cfgP.prices.anchorEur > cfgP.prices.eur.video;
+  // /de/start: one honest offer. Video price (with the crossed-out price when set), card / Apple Pay / Google Pay via Stripe, no Pix, no WhatsApp.
+  const deStartBuyBlock = isDeStart ? (
+    <div className="space-y-3" data-testid="start-buy">
+      <div className="text-center" data-testid="de-price">
+        {showAnchor ? <span className="mr-2 text-[18px] font-bold text-ink/55 line-through" data-testid="de-anchor">{vars.anchor}</span> : null}
+        <span className="text-[28px] font-extrabold text-pine" data-testid="de-video-price">{m(PRICE.video)}</span>
+      </div>
+      <button ref={buyBtnRef} type="button" data-testid="result-buy" onClick={() => buy()} disabled={busy} className="btn btn-green !min-h-[64px] !px-3 !text-[21px] leading-tight disabled:opacity-70">
+        {busy ? t.oneMoment : F.startBuy}
+      </button>
+      <div className="space-y-1" data-testid="start-trust">
+        <ProofLine text={F.proofLine} className="!text-[15px]" />
+        <Closers deadline="" guarantee={F.guaranteeLine} className="!text-[15px]" />
+        <p className="text-center text-[15px] font-bold text-pine">💳 {F.startPayLine}</p>
+        <p className="text-center text-[14px] text-ink/75">{F.startPayNote}</p>
+      </div>
+      <div className="space-y-2 rounded-3xl border-2 border-gold bg-white/60 p-3">
+        {emailBlock}
+      </div>
+      <PtTrustLines items={trustItems} />
+    </div>
+  ) : null;
   const waHelpText = "Oi! Estou fazendo meu Vídeo Mágico de Natal e preciso de uma ajudinha com o pagamento. 🎄";
   const helpBtnCls = "flex w-[66px] shrink-0 flex-col items-center justify-center rounded-2xl border-2 border-[#1F8F4A] bg-white px-1 text-[11px] font-extrabold leading-tight text-[#1F8F4A]";
   const helpInner = (
@@ -825,7 +850,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
       <label htmlFor={pickId} data-testid="sample-own" className="btn btn-red !min-h-[60px] cursor-pointer !text-xl">{U.sampleOwn}</label>
       {isStart ? (
         <div className="space-y-1 rounded-2xl border-2 border-pine/30 bg-white p-2.5 text-center" data-testid="start-sample-price">
-          <p className="text-[17px] font-extrabold leading-tight text-pine">Vídeo Completo em HD no Pix — {qPixVideo.label}</p>
+          <p className="text-[17px] font-extrabold leading-tight text-pine">{isDe ? F.startSampleLine : "Vídeo Completo em HD no Pix — " + qPixVideo.label}</p>
           <ProofLine text={F.proofLine} className="!text-[15px]" />
           <Closers deadline="" guarantee={F.guaranteeLine} className="!text-[15px]" />
         </div>
@@ -887,7 +912,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
             />
             </PreviewStage>
           </div>
-          {isStart ? startBuyBlock : isPt ? ptBuyBlock : <div className="space-y-2" data-testid="en-buy">
+          {isStart ? (isDe ? deStartBuyBlock : startBuyBlock) : isPt ? ptBuyBlock : <div className="space-y-2" data-testid="en-buy">
             {tierPicker(enTiers)}
             <button
               ref={buyBtnRef}
@@ -916,11 +941,11 @@ export default function CreateForm({ locale, config, variant = "default", startH
           {pickerBlock}
           {namesSection}
           {!fallbackNote && !samplePreview && (
-            <button type="submit" data-testid="start-cta" disabled={busy || makingPreview || !!prep || !photoReady} aria-disabled={!photoReady} className={`btn btn-red !min-h-[60px] whitespace-nowrap !text-[22px] disabled:opacity-50${pulseCls}`}>
+            <button type="submit" data-testid="start-cta" disabled={busy || makingPreview || !!prep || !photoReady} aria-disabled={!photoReady} className={`btn btn-red !min-h-[60px] whitespace-nowrap ${isDe ? "!px-2 !text-[18px]" : "!text-[22px]"} disabled:opacity-50${pulseCls}`}>
               {makingPreview ? t.painting : U.previewCta}
             </button>
           )}
-          <p className="text-center text-sm font-bold text-pine">Grátis · sem cadastro · pague só se amar</p>
+          <p className="text-center text-sm font-bold text-pine">{isDe ? F.startFree : "Grátis · sem cadastro · pague só se amar"}</p>
         </section>
       )}
 

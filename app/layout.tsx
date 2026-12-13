@@ -7,6 +7,7 @@ import Snow from "@/components/Snow";
 import { TopBar } from "@/components/SiteChrome";
 import { getSiteConfig } from "@/lib/site-config";
 import { fill, priceVars, themeCss } from "@/lib/site-config-shared";
+import type { Locale } from "@/lib/locale";
 import "./globals.css";
 
 const fredoka = Fredoka({ subsets: ["latin"], variable: "--font-fredoka", display: "swap" });
@@ -17,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: fill(c.copy.en.seo.title, priceVars(c, "en")),
     description: fill(c.copy.en.seo.description, priceVars(c, "en")),
-    alternates: { languages: { en: "/", es: "/es", "pt-BR": "/pt-br" } },
+    alternates: { languages: { en: "/", es: "/es", "pt-BR": "/pt-br", de: "/de" } },
   };
 }
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
@@ -25,7 +26,7 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const c = await getSiteConfig();
   const custom = c.theme.customCss.replace(/<\/style/gi, "");
-  const per = (f: (l: "en" | "es" | "pt-br") => string) => ({ en: f("en"), es: f("es"), "pt-br": f("pt-br") });
+  const per = (f: (l: Locale) => string) => ({ en: f("en"), es: f("es"), "pt-br": f("pt-br"), de: f("de") });
   return (
     <html lang="en" className={fredoka.variable + " " + nunito.variable}>
       <head>

@@ -37,19 +37,19 @@ export async function POST(req: Request) {
   const LOC = parent.locale;
 
   const photo = form.get("photo");
-  if (!(photo instanceof File) || photo.size === 0) return fail(tr(LOC, "Please choose a photo first.", "Primero elige una foto.", "Primeiro escolha uma foto."));
-  if (photo.size > MAX_PHOTO_BYTES) return fail(tr(LOC, "That photo is too big. Please choose one smaller than 10 MB.", "Esa foto es muy grande. Elige una de menos de 10 MB.", "Essa foto é muito grande. Escolha uma com menos de 10 MB."));
+  if (!(photo instanceof File) || photo.size === 0) return fail(tr(LOC, "Please choose a photo first.", "Primero elige una foto.", "Primeiro escolha uma foto.", "Bitte wählen Sie zuerst ein Foto aus."));
+  if (photo.size > MAX_PHOTO_BYTES) return fail(tr(LOC, "That photo is too big. Please choose one smaller than 10 MB.", "Esa foto es muy grande. Elige una de menos de 10 MB.", "Essa foto é muito grande. Escolha uma com menos de 10 MB.", "Dieses Foto ist zu groß. Bitte wählen Sie eines unter 10 MB."));
   const bytes = new Uint8Array(await photo.arrayBuffer());
   const kind = sniffImage(bytes);
-  if (!kind) return fail(tr(LOC, "That file is not a photo we can use. Please choose a JPG, PNG, HEIC or WebP picture.", "Ese archivo no es una foto que podamos usar.", "Esse arquivo não é uma foto que possamos usar."));
+  if (!kind) return fail(tr(LOC, "That file is not a photo we can use. Please choose a JPG, PNG, HEIC or WebP picture.", "Ese archivo no es una foto que podamos usar.", "Esse arquivo não é uma foto que possamos usar.", "Diese Datei ist leider kein Foto, das wir verwenden können."));
   const names = form.getAll("names").map((n) => cleanText(String(n)).slice(0, MAX_NAME_LENGTH)).filter(Boolean).slice(0, MAX_NAMES);
-  if (names.length === 0) return fail(tr(LOC, "Please type at least one name.", "Escribe al menos un nombre.", "Escreva pelo menos um nome."));
+  if (names.length === 0) return fail(tr(LOC, "Please type at least one name.", "Escribe al menos un nombre.", "Escreva pelo menos um nome.", "Bitte geben Sie mindestens einen Namen ein."));
   const message = cleanText(String(form.get("message") ?? ""));
-  if (message.length > MAX_MESSAGE_LENGTH) return fail(tr(LOC, `Please keep your message under ${MAX_MESSAGE_LENGTH} letters.`, "Tu mensaje es muy largo.", "Sua mensagem está muito longa."));
+  if (message.length > MAX_MESSAGE_LENGTH) return fail(tr(LOC, `Please keep your message under ${MAX_MESSAGE_LENGTH} letters.`, "Tu mensaje es muy largo.", "Sua mensagem está muito longa.", "Ihre Nachricht ist zu lang."));
 
   // Atomically use the credit: only one second video per purchase.
   if (!(await consumeBonus(parentId, token))) {
-    return fail(tr(LOC, "This second video has already been used.", "Este segundo video ya fue usado.", "Este segundo vídeo já foi usado."), 409);
+    return fail(tr(LOC, "This second video has already been used.", "Este segundo video ya fue usado.", "Este segundo vídeo já foi usado.", "Dieses zweite Video wurde bereits verwendet."), 409);
   }
   const id = crypto.randomUUID();
   try {
@@ -75,12 +75,12 @@ export async function POST(req: Request) {
     await saveOrder(order);
     await update(parent.id, { bonusOrderId: id });
     await markPaidAndStart(id);
-    return NextResponse.json({ url: `/processing/${id}${tr(LOC, "", "?lang=es", "?lang=pt-br")}` });
+    return NextResponse.json({ url: `/processing/${id}${tr(LOC, "", "?lang=es", "?lang=pt-br", "?lang=de")}` });
   } catch (e) {
     console.error("bonus redeem failed", e);
     const cur = await getOrder(parent.id);
     if (cur?.bonusOrderId === id) await update(parent.id, { bonusOrderId: undefined });
     await restoreBonus(parentId, token).catch(() => {});
-    return fail(tr(LOC, "Something went wrong on our side. Please try again in a moment.", "Algo salió mal. Inténtalo de nuevo en un momento.", "Algo deu errado. Tente de novo daqui a pouco."), 500);
+    return fail(tr(LOC, "Something went wrong on our side. Please try again in a moment.", "Algo salió mal. Inténtalo de nuevo en un momento.", "Algo deu errado. Tente de novo daqui a pouco.", "Bei uns ist etwas schiefgelaufen. Bitte versuchen Sie es gleich noch einmal."), 500);
   }
 }

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { SiteConfig } from "@/lib/site-config-shared";
 
 type Audit = { at: number; action: string; summary: string };
-const LANGS = [["en", "EN"], ["es", "ES"], ["pt-br", "PT-BR"]] as const;
+const LANGS = [["en", "EN"], ["es", "ES"], ["pt-br", "PT-BR"], ["de", "DE"]] as const;
 const TOGGLES: [keyof SiteConfig["toggles"], string][] = [
   ["showTicker", "Ticker"], ["showPhotoEntry", "Photo entry ($ photo option, PT-BR)"], ["showWhatsAppField", "WhatsApp field (PT-BR)"],
   ["showSnow", "Falling snow"], ["showAnnouncement", "Announcement banner"], ["showHeroNames", "Animated hero names"], ["showSlider", "Before/after slider"],
@@ -29,7 +29,7 @@ export default function AdminConfigEditor() {
   const [busy, setBusy] = useState(false);
   const [raw, setRaw] = useState("");
   const [rawErr, setRawErr] = useState<string | null>(null);
-  const [lang, setLang] = useState<"en" | "es" | "pt-br">("en");
+  const [lang, setLang] = useState<"en" | "es" | "pt-br" | "de">("en");
 
   async function load() {
     const r = await fetch(api(), { cache: "no-store" });
@@ -51,7 +51,7 @@ export default function AdminConfigEditor() {
 
   if (!cfg) return <section className="card !p-4">Loading site settings…{msg && <p className="text-berry">{msg.text}</p>}</section>;
   const money = (cents: number) => (cents / 100).toFixed(2);
-  const priceInput = (cur: "usd" | "brl", k: keyof SiteConfig["prices"]["usd"], label: string) => (
+  const priceInput = (cur: "usd" | "brl" | "eur", k: keyof SiteConfig["prices"]["usd"], label: string) => (
     <label className="block text-sm font-bold">{label}
       <input type="number" step="0.01" min="0.5" className="field !min-h-[40px] !text-base" defaultValue={money(cfg.prices[cur][k])} key={cur + k + cfg.prices[cur][k]}
         onChange={(e) => setCfg(setPath(cfg, "prices." + cur + "." + k, Math.round(parseFloat(e.target.value || "0") * 100)))} />
@@ -72,6 +72,12 @@ export default function AdminConfigEditor() {
           <div className="grid grid-cols-2 gap-2">{priceInput("usd", "video", "Video $")}{priceInput("usd", "photo", "Photo only $")}{priceInput("usd", "bundleAddOn", "2nd video add-on $")}{priceInput("usd", "upgrade", "Photo→video upgrade $")}</div>
           <h3 className="font-bold text-berry">Prices · PT-BR (R$)</h3>
           <div className="grid grid-cols-2 gap-2">{priceInput("brl", "video", "Vídeo R$")}{priceInput("brl", "photo", "Foto R$")}{priceInput("brl", "bundleAddOn", "2º vídeo R$")}{priceInput("brl", "upgrade", "Upgrade R$")}</div>
+          <h3 className="font-bold text-berry">Prices · DE (EUR)</h3>
+          <div className="grid grid-cols-2 gap-2">{priceInput("eur", "video", "Video €")}{priceInput("eur", "photo", "Foto €")}{priceInput("eur", "bundleAddOn", "2. Video €")}{priceInput("eur", "upgrade", "Upgrade €")}</div>
+          <label className="block text-sm font-bold">DE crossed-out anchor price € (display only)
+            <input type="number" step="0.01" min="0.5" className="field !min-h-[40px] !text-base" defaultValue={money(cfg.prices.anchorEur)} key={"anchor" + cfg.prices.anchorEur} data-testid="anchor-eur"
+              onChange={(e) => setCfg(setPath(cfg, "prices.anchorEur", Math.round(parseFloat(e.target.value || "0") * 100)))} />
+          </label>
           <div className="grid grid-cols-2 gap-2">
             <label className="block text-sm font-bold">Pix discount %
               <input type="number" min="0" max="50" className="field !min-h-[40px] !text-base" value={cfg.prices.pixDiscountPct} onChange={(e) => setCfg(setPath(cfg, "prices.pixDiscountPct", Number(e.target.value)))} data-testid="pix-pct" />

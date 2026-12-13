@@ -20,7 +20,8 @@ import {
 const W = 720;
 const H = 1280;
 const DEFAULT_MARK = /^PREVIEW\s+\u2022\s+magicchristmasvideo\.shop$/i;
-const BADGE: Record<"en" | "es" | "pt-br", string> = {
+const BADGE: Record<"en" | "es" | "pt-br" | "de", string> = {
+  de: "Vorschau \u00B7 magicchristmasvideo.shop",
   en: "Preview \u00B7 magicchristmasvideo.shop",
   es: "Vista previa \u00B7 magicchristmasvideo.shop",
   "pt-br": "Pr\u00E9via \u00B7 magicchristmasvideo.shop",
@@ -39,10 +40,10 @@ export async function downscalePhoto(inputPath: string, outputPath: string, max 
   if (code !== 0) throw new Error(`ffmpeg downscale failed (${code}): ${stderr.trim().split("\n").slice(-4).join("\n")}`);
 }
 
-function buildPreviewAss(names: string[], locale: "en" | "es" | "pt-br" = "en", watermark = true, markText?: string): string {
+function buildPreviewAss(names: string[], locale: "en" | "es" | "pt-br" | "de" = "en", watermark = true, markText?: string): string {
   // The stock admin text ("PREVIEW • …") is swapped for the localized badge; a custom admin text is kept.
   const badge = markText && !DEFAULT_MARK.test(markText.trim()) ? markText : BADGE[locale];
-  const greeting = layoutText(sanitizeOverlayText(greetingText(names, locale)) || (locale === "es" ? "Feliz Navidad!" : locale === "pt-br" ? "Feliz Natal!" : "Merry Christmas!"), GREETING_TIERS);
+  const greeting = layoutText(sanitizeOverlayText(greetingText(names, locale)) || (locale === "es" ? "Feliz Navidad!" : locale === "pt-br" ? "Feliz Natal!" : locale === "de" ? "Frohe Weihnachten!" : "Merry Christmas!"), GREETING_TIERS);
   const head = [
     "[Script Info]",
     "ScriptType: v4.00+",
@@ -76,7 +77,7 @@ function buildPreviewAss(names: string[], locale: "en" | "es" | "pt-br" = "en", 
 }
 
 /** Cartoon still -> 720x1280 JPEG with "Merry Christmas, {names}!" and a small corner badge. */
-export async function renderWatermarkedPreview(opts: { inputPath: string; outputPath: string; names: string[]; locale?: "en" | "es" | "pt-br"; /** false = clean greeting photo (paid photo-only product). */ watermark?: boolean; ffmpegPath?: string; watermarkText?: string }): Promise<void> {
+export async function renderWatermarkedPreview(opts: { inputPath: string; outputPath: string; names: string[]; locale?: "en" | "es" | "pt-br" | "de"; /** false = clean greeting photo (paid photo-only product). */ watermark?: boolean; ffmpegPath?: string; watermarkText?: string }): Promise<void> {
   const bin = opts.ffmpegPath || defaultFfmpeg();
   const dir = await mkdtemp(path.join(os.tmpdir(), "mcv-preview-"));
   try {

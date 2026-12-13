@@ -15,6 +15,11 @@ const ICON: Record<string, string> = {
   "Tu foto solo se usa para tu video": "📷",
   "Pronto hoje à noite": "🎄",
   "Foto usada só para criar o vídeo": "📷",
+  "Kostenlose Vorschau": "✓",
+  "Sichere Zahlung über Stripe": "🔒",
+  "Karte · Apple Pay · Google Pay": "💳",
+  "Heute Abend fertig": "🎄",
+  "Foto wird nur für Ihr Video verwendet": "📷",
 };
 
 /** The 5 PT-BR trust lines. */

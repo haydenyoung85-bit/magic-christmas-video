@@ -32,18 +32,19 @@ export const MIME_FOR: Record<PhotoKind, string> = {
 };
 
 /** Client-side check (name/type/size only). Returns a plain-language error or null. */
-export function checkPhotoClient(file: { name: string; type: string; size: number }, locale: "en" | "es" | "pt-br" = "en"): string | null {
+export function checkPhotoClient(file: { name: string; type: string; size: number }, locale: "en" | "es" | "pt-br" | "de" = "en"): string | null {
   const es = locale === "es";
   const pt = locale === "pt-br";
+  const de = locale === "de";
   const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
   const okType = ALLOWED_MIME.includes(file.type) || (file.type === "" && ALLOWED_EXT.includes(ext));
   if (!okType && !ALLOWED_EXT.includes(ext)) {
-    return pt ? "Esse arquivo não é uma foto que possamos usar. Escolha uma foto JPG, PNG, HEIC ou WebP." : es ? "Ese archivo no es una foto que podamos usar. Elige una foto JPG, PNG, HEIC o WebP." : "That file is not a photo we can use. Please choose a JPG, PNG, HEIC or WebP picture.";
+    return de ? "Diese Datei ist leider kein Foto, das wir verwenden können. Bitte wählen Sie ein JPG-, PNG-, HEIC- oder WebP-Bild." : pt ? "Esse arquivo não é uma foto que possamos usar. Escolha uma foto JPG, PNG, HEIC ou WebP." : es ? "Ese archivo no es una foto que podamos usar. Elige una foto JPG, PNG, HEIC o WebP." : "That file is not a photo we can use. Please choose a JPG, PNG, HEIC or WebP picture.";
   }
   if (file.size > MAX_PHOTO_BYTES) {
-    return pt ? "Essa foto é muito grande. Escolha uma com menos de 10 MB." : es ? "Esa foto es muy grande. Elige una de menos de 10 MB." : "That photo is too big. Please choose one smaller than 10 MB.";
+    return de ? "Dieses Foto ist zu groß. Bitte wählen Sie eines unter 10 MB." : pt ? "Essa foto é muito grande. Escolha uma com menos de 10 MB." : es ? "Esa foto es muy grande. Elige una de menos de 10 MB." : "That photo is too big. Please choose one smaller than 10 MB.";
   }
-  if (file.size === 0) return pt ? "Esse arquivo parece vazio. Escolha outra foto." : es ? "Ese archivo parece vacío. Elige otra foto." : "That file looks empty. Please choose a different photo.";
+  if (file.size === 0) return de ? "Diese Datei scheint leer zu sein. Bitte wählen Sie ein anderes Foto." : pt ? "Esse arquivo parece vazio. Escolha outra foto." : es ? "Ese archivo parece vacío. Elige otra foto." : "That file looks empty. Please choose a different photo.";
   return null;
 }
 

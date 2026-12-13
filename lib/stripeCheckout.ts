@@ -19,6 +19,8 @@ const PIX_IOF: "never" | "always" = process.env.PIX_IOF === "never" ? "never" : 
  */
 export async function createCheckoutSession(params: Stripe.Checkout.SessionCreateParams, locale: Locale, pay?: Pay): Promise<Stripe.Checkout.Session> {
   const stripe = getStripe();
+  // /de: EUR, card only (Apple Pay / Google Pay / Link ride on card). No Pix, no local-method clutter.
+  if (locale === "de") return stripe.checkout.sessions.create({ ...params, allowed_payment_method_types: ["card"] });
   if (locale !== "pt-br") return stripe.checkout.sessions.create(params);
   if (pay === "pix") {
     return stripe.checkout.sessions.create({

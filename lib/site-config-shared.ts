@@ -32,6 +32,10 @@ export interface SiteConfig {
   prices: {
     usd: { video: number; photo: number; upgrade: number; bundleAddOn: number };
     brl: { video: number; photo: number; upgrade: number; bundleAddOn: number };
+    /** /de (Germany): EUR cents. */
+    eur: { video: number; photo: number; upgrade: number; bundleAddOn: number };
+    /** /de crossed-out "regular" video price, display only (never charged). */
+    anchorEur: number;
     pixDiscountPct: number;
     absorbPixIof: boolean;
     /** /pt-br/start ad offer: full video price on Pix, in centavos (4990 = R$ 49,90). */
@@ -180,6 +184,81 @@ const FUNNEL_PT: Record<string, string> = {
   bumpNo: "Não, obrigado, só um vídeo",
 };
 
+
+const DE_HOME: Record<string, string> = {
+  title: "Verwandeln Sie Ihr Foto in Ihren eigenen Weihnachtsfilm",
+  sub: "Für Paare, Familien, Großeltern – und Haustiere. Wählen Sie ein Foto, geben Sie die Namen ein und sehen Sie zuerst die kostenlose Vorschau.",
+  cta: "Meine kostenlose Vorschau ansehen",
+  price: "Erst die kostenlose Vorschau – zahlen Sie nur, wenn sie Ihnen gefällt · Heute Abend fertig",
+  guarantee: "14 Tage Geld-zurück-Garantie.",
+  heroNamesLead: "Gemacht für:",
+  swipeHint: "Wischen Sie für mehr →",
+  sliderTitle: "Sehen Sie die Magie",
+  sliderBefore: "Ihr Foto",
+  sliderAfter: "Ihr Film",
+  sliderHint: "Ziehen Sie für Vorher und Nachher ↔",
+  heroLabel: "Ihr Film",
+  heroPhotoLabel: "Ihr Foto",
+  pricingTitle: "Wählen Sie, wie Sie starten",
+  photoTag: "Hier beginnen",
+  photoTitle: "📸 Magisches Foto",
+  photoText: "Aus Ihrem Foto wird eine Weihnachtskarte im Zeichentrickstil, ohne Wasserzeichen. Der einfachste Einstieg.",
+  photoUpgrade: "Gefällt es Ihnen? Upgrade auf das Video für +{upgrade}",
+  videoTitle: "🎬 Vollständiges Video",
+  videoText: "Animiertes Video mit Musik und fallendem Schnee, in wenigen Minuten in Ihrem Postfach.",
+  videoBundle: "Zweites Video für +{secondVideo} dazu",
+  pricingFoot: "Erst die kostenlose Vorschau – zahlen Sie nur, wenn sie Ihnen gefällt.",
+  see: "Sehen Sie, was Sie bekommen",
+  how: "So funktioniert es",
+  qa: "Häufige Fragen",
+  sticky: "Meine kostenlose Vorschau ansehen",
+};
+const DE_FAQS: Faq[] = [
+  { q: "Wie erhalte ich mein Video?", a: "Es kommt in wenigen Minuten per E-Mail zu Ihnen und ist sofort bereit zum Teilen." },
+  { q: "Wie lange dauert es?", a: "Nach der Zahlung nur wenige Minuten." },
+  { q: "Wie kann ich bezahlen?", a: "Sicher über Stripe – per Karte, Apple Pay oder Google Pay. Sie zahlen einmalig {video} für das Video, ohne Abo." },
+  { q: "Kann ich ein Foto von meinem Hund oder meiner Katze verwenden?", a: "Sehr gern – Haustiere sind wunderbare Weihnachtsstars. Ein scharfes Foto vom Gesicht funktioniert am besten." },
+  { q: "Welches Foto eignet sich am besten?", a: "Ein scharfes Foto der Personen, die im Video vorkommen sollen. Gut sichtbare Gesichter geben das schönste Ergebnis." },
+  { q: "Kann ich es an meine Familie schicken?", a: "Natürlich! Leiten Sie die E-Mail weiter oder teilen Sie das Video per Messenger." },
+  { q: "Kann ich es ansehen, bevor ich bezahle?", a: "Ja – zuerst erstellen wir eine kostenlose Vorschau mit Ihrem Foto. Sie zahlen nur, wenn sie Ihnen gefällt." },
+  { q: "Und wenn es mir nicht gefällt?", a: "Dann erstatten wir Ihnen Ihr Geld – 14 Tage Geld-zurück-Garantie, ohne Wenn und Aber." },
+  { q: "Ist das ein Abonnement?", a: "Nein. Sie zahlen einmal, es gibt keine monatlichen Kosten." },
+];
+const FUNNEL_DE: Record<string, string> = {
+  proofLine: "★★★★★ 4,98 · 868 von 874 Personen gaben 5 Sterne",
+  deadlineLine: "🎄 Bis 22. Dezember bestellen – rechtzeitig zu Weihnachten",
+  guaranteeLine: "🛡️ 14 Tage Geld-zurück-Garantie",
+  emotionLine: "Gemacht für das Strahlen in Mamas Gesicht am Weihnachtsmorgen.",
+  pairCaption: "Ihr echtes Foto ➜ Ihr Weihnachtsfilm",
+  progress1: "Schritt 1 von 3 · Dauert weniger als 1 Minute",
+  progress2: "Schritt 2 von 3 · Foto bereit – sehen Sie Ihre kostenlose Vorschau",
+  progress3: "Schritt 3 von 3 · Ihr Film ist bereit zum Freischalten",
+  progress4: "Fast geschafft – Ihr Film wird freigeschaltet",
+  ownershipTitle: "🎬 Das Weihnachtsfilm-Poster von {names} ist fertig!",
+  ownershipSub: "Das haben Sie gerade selbst erstellt – sehen Sie Ihr eigenes Filmposter, bevor Sie einen Cent zahlen. Schalten Sie es frei, und der vollständige Film mit Musik und HD-Animation gehört Ihnen für immer.",
+  tiersTitle: "Wählen Sie Ihr Weihnachtsgeschenk",
+  mostChosen: "⭐ Am häufigsten gewählt",
+  tierPhoto: "📸 Magisches Foto",
+  tierPhotoDesc: "Weihnachtskarte ohne Wasserzeichen",
+  tierVideo: "🎬 Vollständiges Weihnachtsvideo",
+  tierVideoDesc: "Film mit Musik und fallendem Schnee",
+  tierBundle: "🎁 Familien-Paket mit 2 Videos",
+  tierBundleDesc: "2. Video zum halben Preis",
+  buyPhoto: "Mein Foto holen — {price}",
+  bumpTitle: "🎁 50 % Rabatt: Ein 2. Weihnachtsvideo für nur +{addOn} (sonst {reg})",
+  bumpSub: "Erstellen Sie eines für die andere Seite der Familie – mit einem Fingertipp.",
+  bumpHeading: "Noch ein Geschenk vor der Kasse?",
+  bumpContinue: "Weiter zur sicheren Zahlung — {total}",
+  bumpNo: "Nein danke, nur ein Video",
+  startTitle: "Verwandeln Sie ein Familienfoto in einen magischen Weihnachtsfilm 🎄",
+  startFree: "Kostenlos · ohne Anmeldung · zahlen Sie nur, wenn es Ihnen gefällt",
+  startBuy: "Vollständiges Video freischalten — {video}",
+  startPayLine: "Sicher bezahlen mit Karte, Apple Pay oder Google Pay",
+  startPayNote: "Einmalzahlung, kein Abo. Sie zahlen genau {video}.",
+  startAnchorLabel: "Weihnachtspreis",
+  startSampleLine: "Vollständiges Video in HD — {video}",
+};
+
 const placeholderTestimonials = (): Testimonial[] => [1, 2, 3].map((n) => ({ quote: "[Depoimento " + n + " — aguardando aprovação]", who: "[Nome — Cidade, UF]", approved: false }));
 
 export const DEFAULT_CONFIG: SiteConfig = {
@@ -187,6 +266,8 @@ export const DEFAULT_CONFIG: SiteConfig = {
   prices: {
     usd: { video: 3999, photo: 1499, upgrade: 2500, bundleAddOn: 1999 },
     brl: { video: 4990, photo: 2490, upgrade: 2500, bundleAddOn: 2490 },
+    eur: { video: 3490, photo: 1790, upgrade: 1700, bundleAddOn: 1745 },
+    anchorEur: 6990,
     pixDiscountPct: 0,
     absorbPixIof: true,
     startPixBrl: 4990,
@@ -247,6 +328,22 @@ export const DEFAULT_CONFIG: SiteConfig = {
       email: { abandonedSubject: "Seu vídeo de Natal está esperando por você 🎄", abandonedHeading: "Seu vídeo de Natal está esperando por você", abandonedBody: "Seu vídeo de Natal está esperando — finalize por {video} e ele chega no seu e-mail em poucos minutos.", abandonedButton: "Finalizar meu vídeo" },
       funnel: FUNNEL_PT,
     },
+    de: {
+      seo: { title: "Magisches Weihnachtsvideo — Ihr Foto wird zum Weihnachtsfilm", description: "Verwandeln Sie jedes Foto in ein magisches Weihnachtsvideo. Erst kostenlose Vorschau. {video} einmalig." },
+      announcement: "🎄 Bis 22. Dezember bestellen – heute Abend fertig, rechtzeitig zu Weihnachten!",
+      footer: "",
+      home: DE_HOME,
+      heroNames: ["Oma", "Mama & Papa", "unser Hund", "mein Schatz", "die ganze Familie"],
+      exampleTitles: ["Für Ihren Liebsten", "Der Weihnachtsfilm Ihres Hundes", "Die ganze Familie", "Ein kleiner Weihnachtswunsch", "Frohe Weihnachten, Oma!"],
+      steps: ["Wählen Sie ein Foto.", "Geben Sie die Namen ein.", "Sehen Sie zuerst Ihre kostenlose Vorschau – zahlen Sie nur, wenn sie Ihnen gefällt.", "Erhalten Sie Ihr Video in wenigen Minuten per E-Mail."],
+      faqs: DE_FAQS,
+      trustLines: ["Kostenlose Vorschau", "Sichere Zahlung über Stripe", "Karte · Apple Pay · Google Pay", "Heute Abend fertig", "Foto wird nur für Ihr Video verwendet"],
+      testimonials: [],
+      create: strings(CREATE_T.de),
+      delivery: strings(DELIVERY_T.de),
+      email: { abandonedSubject: "Ihr Weihnachtsvideo wartet auf Sie 🎄", abandonedHeading: "Ihr Weihnachtsvideo wartet auf Sie", abandonedBody: "Ihr Weihnachtsvideo wartet auf Sie – schließen Sie es für {video} ab, und es landet in wenigen Minuten in Ihrem Postfach.", abandonedButton: "Mein Video fertigstellen" },
+      funnel: FUNNEL_DE,
+    },
   },
 };
 
@@ -275,9 +372,10 @@ export function mergeConfig(stored: unknown): SiteConfig {
 /** Problems that would break the site; returns [] when the config is OK. */
 export function validateConfig(c: SiteConfig): string[] {
   const errs: string[] = [];
-  for (const cur of ["usd", "brl"] as const) for (const [k, v] of Object.entries(c.prices[cur])) {
+  for (const cur of ["usd", "brl", "eur"] as const) for (const [k, v] of Object.entries(c.prices[cur])) {
     if (!Number.isInteger(v) || v < 50 || v > 100000) errs.push("prices." + cur + "." + k + " must be whole cents between 50 and 100000 (e.g. 3999 = $39.99)");
   }
+  if (!Number.isInteger(c.prices.anchorEur) || (c.prices.anchorEur !== 0 && c.prices.anchorEur < 50) || c.prices.anchorEur > 100000) errs.push("prices.anchorEur must be 0 (hide the crossed-out price) or whole cents between 50 and 100000 (6990 = 69,90 €)");
   if (!Number.isInteger(c.prices.startPixBrl) || c.prices.startPixBrl < 500 || c.prices.startPixBrl > 100000) errs.push("prices.startPixBrl must be whole centavos between 500 and 100000 (4990 = R$ 49,90)");
   if (c.settings.supportWhatsapp && !/^\d{12,13}$/.test(c.settings.supportWhatsapp)) errs.push("settings.supportWhatsapp must be digits with country code, e.g. 5511999999999 (or empty)");
   if (c.settings.pixRecoveryMinutes < 10 || c.settings.pixRecoveryMinutes > 1440) errs.push("settings.pixRecoveryMinutes must be 10–1440");
@@ -297,7 +395,7 @@ export type PriceTable = { video: number; photo: number; upgrade: number; bundle
 export type PayKind = "pix" | "card";
 
 export function priceTable(c: SiteConfig, locale: Locale | null | undefined, pay: PayKind = "card"): PriceTable {
-  const base = locale === "pt-br" ? c.prices.brl : c.prices.usd;
+  const base = locale === "pt-br" ? c.prices.brl : locale === "de" ? c.prices.eur : c.prices.usd;
   if (locale !== "pt-br" || pay !== "pix") return { ...base };
   const p = c.prices.pixDiscountPct;
   return { video: pixCents(base.video, p), photo: pixCents(base.photo, p), upgrade: pixCents(base.upgrade, p), bundleAddOn: pixCents(base.bundleAddOn, p) };
@@ -329,12 +427,13 @@ export function quote(c: SiteConfig, product: "video" | "photo" | "upgrade", bun
 
 /** Placeholder values available in every copy string: {video} {photo} {upgrade} {secondVideo} {bundleTotal} {pixPct} {videoPix} ... */
 export function priceVars(c: SiteConfig, locale: Locale): Record<string, string> {
-  const cur = locale === "pt-br" ? "brl" : "usd";
+  const cur = locale === "pt-br" ? "brl" : locale === "de" ? "eur" : "usd";
   const P = priceTable(c, locale, "card");
   const v: Record<string, string> = {
     video: money(P.video, cur), photo: money(P.photo, cur), upgrade: money(P.upgrade, cur), secondVideo: money(P.bundleAddOn, cur),
     bundleTotal: money(P.video + P.bundleAddOn, cur), pixPct: String(c.prices.pixDiscountPct), max: "",
   };
+  if (locale === "de") v.anchor = money(c.prices.anchorEur, "eur");
   if (locale === "pt-br") {
     const q = quote(c, "video", false, "pix"), qp = quote(c, "photo", false, "pix"), qu = quote(c, "upgrade", false, "pix"), qb = quote(c, "video", true, "pix");
     Object.assign(v, { videoPix: q.label, videoPixIof: q.iofLabel, videoPixTotal: q.totalLabel, photoPix: qp.label, upgradePix: qu.label, bundlePix: qb.label, secondVideoPix: money(priceTable(c, "pt-br", "pix").bundleAddOn, "brl") });
