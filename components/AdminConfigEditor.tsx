@@ -6,7 +6,7 @@ import type { SiteConfig } from "@/lib/site-config-shared";
 type Audit = { at: number; action: string; summary: string };
 const LANGS = [["en", "EN"], ["es", "ES"], ["pt-br", "PT-BR"]] as const;
 const TOGGLES: [keyof SiteConfig["toggles"], string][] = [
-  ["showTestimonials", "Testimonials"], ["showTicker", "Ticker"], ["showPhotoEntry", "Photo entry ($ photo option, PT-BR)"], ["showWhatsAppField", "WhatsApp field (PT-BR)"],
+  ["showTicker", "Ticker"], ["showPhotoEntry", "Photo entry ($ photo option, PT-BR)"], ["showWhatsAppField", "WhatsApp field (PT-BR)"],
   ["showSnow", "Falling snow"], ["showAnnouncement", "Announcement banner"], ["showHeroNames", "Animated hero names"], ["showSlider", "Before/after slider"],
   ["showCarousel", "Examples carousel"], ["showSteps", "3-step visual"], ["showFaq", "FAQ"], ["showStickyCta", "Sticky mobile CTA"], ["showUrgency", "Christmas countdown"],
 ];

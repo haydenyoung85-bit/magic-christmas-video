@@ -79,8 +79,8 @@ const PT_HOME: Record<string, string> = {
   qa: "Perguntas frequentes",
   sticky: "Ver minha prévia grátis",
 };
-const EN_EXTRA = { swipeHint: "Swipe to see more →", priceCardTitle: "One price. No subscription.", priceCardVideo: "{video}", priceCardText: "Your full Christmas movie with music and snow — free preview first.", priceCardPhoto: "Just the photo? {photo} · Second video +{secondVideo}", heroNamesLead: "Made for:", sliderTitle: "See the magic happen", sliderBefore: "Your photo", sliderAfter: "Your movie", sliderHint: "Drag to see before and after ↔", testimonialsTitle: "What families are saying" };
-const ES_EXTRA = { swipeHint: "Desliza para ver más →", priceCardTitle: "Un solo precio. Sin suscripción.", priceCardVideo: "{video}", priceCardText: "Tu película de Navidad completa con música y nieve — vista previa gratis primero.", priceCardPhoto: "¿Solo la foto? {photo} · Segundo video +{secondVideo}", heroNamesLead: "Hecho para:", sliderTitle: "Mira la magia", sliderBefore: "Tu foto", sliderAfter: "Tu película", sliderHint: "Desliza para ver el antes y después ↔", testimonialsTitle: "Lo que dicen las familias" };
+const EN_EXTRA = { pricingTitle: "Pick how to start", photoTag: "Start here", photoTitle: "📸 Magic Photo", photoText: "Your photo becomes a storybook Christmas card with no watermark. The easiest way to start.", photoUpgrade: "Love it? Upgrade to the video for +{upgrade}", videoTitle: "🎬 Full Video", videoText: "Animated video with music and falling snow, delivered to your email in minutes.", videoBundle: "2-Video Bundle: add a 2nd video for +{secondVideo}", videoBundleTotal: "Both videos for {bundleTotal}", payNote: "💳 Pay securely with Card, Apple Pay or Google Pay · One-time payment, no subscription", pricingFoot: "Free preview first — pay only if you love it.", swipeHint: "Swipe to see more →", priceCardTitle: "One price. No subscription.", priceCardVideo: "{video}", priceCardText: "Your full Christmas movie with music and snow — free preview first.", priceCardPhoto: "Just the photo? {photo} · Second video +{secondVideo}", heroNamesLead: "Made for:", sliderTitle: "See the magic happen", sliderBefore: "Your photo", sliderAfter: "Your movie", sliderHint: "Drag to see before and after ↔", testimonialsTitle: "What families are saying" };
+const ES_EXTRA = { pricingTitle: "Elige cómo empezar", photoTag: "Empieza aquí", photoTitle: "📸 Foto Mágica", photoText: "Tu foto se convierte en una tarjeta navideña de cuento, sin marca de agua. La forma más fácil de empezar.", photoUpgrade: "¿Te encanta? Mejórala al video por +{upgrade}", videoTitle: "🎬 Video Completo", videoText: "Video animado con música y nieve cayendo, llega a tu correo en minutos.", videoBundle: "Paquete de 2 videos: agrega un 2º video por +{secondVideo}", videoBundleTotal: "Los dos videos por {bundleTotal}", payNote: "💳 Pago seguro con tarjeta, Apple Pay o Google Pay · Pago único, sin suscripción", pricingFoot: "Vista previa gratis primero — paga solo si te encanta.", swipeHint: "Desliza para ver más →", priceCardTitle: "Un solo precio. Sin suscripción.", priceCardVideo: "{video}", priceCardText: "Tu película de Navidad completa con música y nieve — vista previa gratis primero.", priceCardPhoto: "¿Solo la foto? {photo} · Segundo video +{secondVideo}", heroNamesLead: "Hecho para:", sliderTitle: "Mira la magia", sliderBefore: "Tu foto", sliderAfter: "Tu película", sliderHint: "Desliza para ver el antes y después ↔", testimonialsTitle: "Lo que dicen las familias" };
 
 const PT_FAQS: Faq[] = [
   { q: "Como eu recebo meu vídeo?", a: "Ele chega no seu e-mail em poucos minutos, pronto para compartilhar. Se quiser, também pode receber no WhatsApp." },
@@ -105,7 +105,7 @@ export const DEFAULT_CONFIG: SiteConfig = {
     absorbPixIof: false,
   },
   toggles: {
-    showSnow: false, showAnnouncement: false, showTestimonials: true, showTicker: false, showPhotoEntry: true, showWhatsAppField: true,
+    showSnow: false, showAnnouncement: false, showTestimonials: false, showTicker: false, showPhotoEntry: true, showWhatsAppField: true,
     showSlider: true, showCarousel: true, showSteps: true, showFaq: true, showStickyCta: true, showHeroNames: true, showUrgency: true,
   },
   settings: { metaPixelId: "", previewLimitPer24h: 3, watermarkText: "PREVIEW  •  magicchristmasvideo.shop", abandonedDelayMinutes: 60, tickerText: "" },
@@ -121,7 +121,7 @@ export const DEFAULT_CONFIG: SiteConfig = {
       exampleTitles: [...HOME_T.en.titles],
       steps: [...HOME_T.en.steps],
       faqs: HOME_T.en.faqs.map((f) => ({ ...f })),
-      trustLines: ["Free preview", "Secure Stripe checkout", "Ready tonight", "Photo only used to make your video"],
+      trustLines: ["Free preview", "Secure Stripe checkout", "Card · Apple Pay · Google Pay", "Ready tonight", "Photo only used to make your video"],
       testimonials: [],
       create: strings(CREATE_T.en),
       delivery: strings(DELIVERY_T.en),
@@ -136,7 +136,7 @@ export const DEFAULT_CONFIG: SiteConfig = {
       exampleTitles: [...(HOME_T.es.titles ?? [])],
       steps: [...HOME_T.es.steps],
       faqs: HOME_T.es.faqs.map((f) => ({ ...f })),
-      trustLines: ["Vista previa gratis", "Pago seguro con Stripe", "Lista esta noche", "Tu foto solo se usa para tu video"],
+      trustLines: ["Vista previa gratis", "Pago seguro con Stripe", "Tarjeta · Apple Pay · Google Pay", "Lista esta noche", "Tu foto solo se usa para tu video"],
       testimonials: [],
       create: strings(CREATE_T.es),
       delivery: strings(DELIVERY_T.es),

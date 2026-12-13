@@ -81,7 +81,8 @@ export default function PtBrHome({ config }: { config: SiteConfig }) {
         <ExamplesRow title={t.see} hint={t.swipeHint} examples={examples} locale="pt-br" />
       ) : null}
 
-      {toggles.showTestimonials ? <PtTestimonials items={testimonials} title={t.testimonialsTitle} /> : null}
+      {/* Testimonials are hidden on every page by Hayden's rule (t879u) — never rendered. */}
+      {false && testimonials.length ? null : null}
 
       {toggles.showSteps ? (
         <StepsVisual title={t.how} steps={steps} />
