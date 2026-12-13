@@ -88,3 +88,10 @@ export async function scheduleAbandoned(o: { email: string; previewId: string; l
     console.error("[abandon] schedule failed", err);
   }
 }
+
+/** Creates a 90-day unsubscribe token for this address (used by the Pix recovery email). */
+export async function unsubToken(email: string): Promise<string> {
+  const token = crypto.randomUUID();
+  await getRedis().set(tokKey(token), norm(email), { ex: 60 * 60 * 24 * 90 });
+  return token;
+}

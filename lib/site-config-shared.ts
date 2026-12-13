@@ -32,13 +32,15 @@ export interface SiteConfig {
     brl: { video: number; photo: number; upgrade: number; bundleAddOn: number };
     pixDiscountPct: number;
     absorbPixIof: boolean;
+    /** /pt-br/start ad offer: full video price on Pix, in centavos (4990 = R$ 49,90). */
+    startPixBrl: number;
   };
   toggles: {
     showSnow: boolean; showAnnouncement: boolean; showTestimonials: boolean; showTicker: boolean;
     showPhotoEntry: boolean; showWhatsAppField: boolean; showSlider: boolean; showCarousel: boolean;
     showSteps: boolean; showFaq: boolean; showStickyCta: boolean; showHeroNames: boolean; showUrgency: boolean;
   };
-  settings: { metaPixelId: string; previewLimitPer24h: number; watermarkText: string; abandonedDelayMinutes: number; tickerText: string };
+  settings: { metaPixelId: string; previewLimitPer24h: number; watermarkText: string; abandonedDelayMinutes: number; tickerText: string; supportWhatsapp: string; pixRecoveryMinutes: number };
   theme: { pine: string; berry: string; gold: string; cream: string; ink: string; customCss: string };
   media: { heroVideo: string; heroPoster: string; heroPhoto: string; sliderBefore: string; sliderAfter: string; examples: ExampleMedia[] };
   copy: Record<Locale, LangCopy>;
@@ -103,12 +105,13 @@ export const DEFAULT_CONFIG: SiteConfig = {
     brl: { video: 9990, photo: 4990, upgrade: 5000, bundleAddOn: 4990 },
     pixDiscountPct: 10,
     absorbPixIof: false,
+    startPixBrl: 4990,
   },
   toggles: {
     showSnow: false, showAnnouncement: false, showTestimonials: false, showTicker: false, showPhotoEntry: true, showWhatsAppField: true,
     showSlider: true, showCarousel: true, showSteps: true, showFaq: true, showStickyCta: true, showHeroNames: true, showUrgency: true,
   },
-  settings: { metaPixelId: "", previewLimitPer24h: 3, watermarkText: "PREVIEW  •  magicchristmasvideo.shop", abandonedDelayMinutes: 60, tickerText: "" },
+  settings: { metaPixelId: "", previewLimitPer24h: 3, watermarkText: "PREVIEW  •  magicchristmasvideo.shop", abandonedDelayMinutes: 60, tickerText: "", supportWhatsapp: "", pixRecoveryMinutes: 20 },
   theme: { pine: "#165B33", berry: "#B3121F", gold: "#E0A526", cream: "#FFF8EC", ink: "#2B1A14", customCss: "" },
   media: { heroVideo: "", heroPoster: "", heroPhoto: "", sliderBefore: "", sliderAfter: "", examples: [] },
   copy: {
@@ -188,6 +191,9 @@ export function validateConfig(c: SiteConfig): string[] {
   for (const cur of ["usd", "brl"] as const) for (const [k, v] of Object.entries(c.prices[cur])) {
     if (!Number.isInteger(v) || v < 50 || v > 100000) errs.push("prices." + cur + "." + k + " must be whole cents between 50 and 100000 (e.g. 3999 = $39.99)");
   }
+  if (!Number.isInteger(c.prices.startPixBrl) || c.prices.startPixBrl < 500 || c.prices.startPixBrl > 100000) errs.push("prices.startPixBrl must be whole centavos between 500 and 100000 (4990 = R$ 49,90)");
+  if (c.settings.supportWhatsapp && !/^\d{12,13}$/.test(c.settings.supportWhatsapp)) errs.push("settings.supportWhatsapp must be digits with country code, e.g. 5511999999999 (or empty)");
+  if (c.settings.pixRecoveryMinutes < 10 || c.settings.pixRecoveryMinutes > 1440) errs.push("settings.pixRecoveryMinutes must be 10–1440");
   if (c.prices.pixDiscountPct < 0 || c.prices.pixDiscountPct > 50) errs.push("prices.pixDiscountPct must be 0–50");
   if (c.settings.previewLimitPer24h < 1 || c.settings.previewLimitPer24h > 100) errs.push("settings.previewLimitPer24h must be 1–100");
   if (c.settings.abandonedDelayMinutes < 5 || c.settings.abandonedDelayMinutes > 60 * 24 * 3) errs.push("settings.abandonedDelayMinutes must be 5–4320");
@@ -210,9 +216,20 @@ export function priceTable(c: SiteConfig, locale: Locale | null | undefined, pay
   return { video: pixCents(base.video, p), photo: pixCents(base.photo, p), upgrade: pixCents(base.upgrade, p), bundleAddOn: pixCents(base.bundleAddOn, p) };
 }
 
-export function quote(c: SiteConfig, product: "video" | "photo" | "upgrade", bundle: boolean, pay: PayKind) {
+export type Offer = "start" | "default";
+export const toOffer = (v: unknown): Offer => (v === "start" ? "start" : "default");
+
+/** BRL centavos charged for a /pt-br purchase. The /pt-br/start offer replaces the full-video Pix price. */
+export function ptCents(c: SiteConfig, product: "video" | "photo" | "upgrade", bundle: boolean, pay: PayKind, offer: Offer = "default"): number {
   const P = priceTable(c, "pt-br", pay);
-  const cents = product === "photo" ? P.photo : product === "upgrade" ? P.upgrade : P.video + (bundle ? P.bundleAddOn : 0);
+  if (product === "photo") return P.photo;
+  if (product === "upgrade") return P.upgrade;
+  const video = offer === "start" && pay === "pix" ? c.prices.startPixBrl : P.video;
+  return video + (bundle ? P.bundleAddOn : 0);
+}
+
+export function quote(c: SiteConfig, product: "video" | "photo" | "upgrade", bundle: boolean, pay: PayKind, offer: Offer = "default") {
+  const cents = ptCents(c, product, bundle, pay, offer);
   const iof = pay === "pix" && !c.prices.absorbPixIof ? Math.round(cents * IOF_RATE) : 0;
   return { cents, iof, total: cents + iof, label: money(cents, "brl"), iofLabel: money(iof, "brl"), totalLabel: money(cents + iof, "brl") };
 }
@@ -241,7 +258,7 @@ export function fillAll<T extends Record<string, string>>(o: T, vars: Record<str
 
 /** Public subset sent to the browser (everything is public copy/prices anyway, but keep it lean). */
 export function publicConfig(c: SiteConfig, locale: Locale) {
-  return { prices: c.prices, toggles: c.toggles, copy: { create: c.copy[locale].create, delivery: c.copy[locale].delivery, trustLines: c.copy[locale].trustLines } };
+  return { prices: c.prices, toggles: c.toggles, support: { whatsapp: c.settings.supportWhatsapp }, copy: { create: c.copy[locale].create, delivery: c.copy[locale].delivery, trustLines: c.copy[locale].trustLines } };
 }
 export type PublicConfig = ReturnType<typeof publicConfig>;
 

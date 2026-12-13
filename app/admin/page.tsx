@@ -7,6 +7,7 @@ import {
   FUNNEL_LABELS,
   getFunnelDays,
   getFunnelLangDay,
+  getFunnelMatrix,
   getRecentFunnelEvents,
   lastChicagoDates,
   type FunnelEvent,
@@ -18,6 +19,8 @@ import { AD_REPLIES } from "@/lib/ptbr-replies";
 import { prettyWhatsapp, waLink, waMessage } from "@/lib/whatsapp";
 import { siteUrl } from "@/lib/env";
 import AdminConfigEditor from "@/components/AdminConfigEditor";
+import { LangDeviceSection, PixAbandonedSection } from "@/components/AdminPixSections";
+import { listPix, maybeSweepPix, PIX_ABANDONED, PIX_PENDING } from "@/lib/pix";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -67,7 +70,13 @@ export default async function AdminPage({ searchParams }: { searchParams?: { key
   if (!authed) return <Login error={searchParams?.error === "1"} />;
 
   const dates = lastChicagoDates(7);
-  const [days, recent, langToday, revenue] = await Promise.all([getFunnelDays(dates), getRecentFunnelEvents(50), getFunnelLangDay(dates[0]), getRevenue(dates[0])]);
+  await maybeSweepPix();
+  const [days, recent, langToday, revenue, mToday, m7, pixPending, pixAbandoned] = await Promise.all([
+    getFunnelDays(dates), getRecentFunnelEvents(50), getFunnelLangDay(dates[0]), getRevenue(dates[0]),
+    getFunnelMatrix([dates[0]]), getFunnelMatrix(dates), listPix(PIX_PENDING, 20).catch(() => []), listPix(PIX_ABANDONED, 40).catch(() => []),
+  ]);
+  const dv = mToday.devices;
+  const vr = mToday.variants;
   const today = days[dates[0]];
   const copySummary = [
     `Magic Christmas Video Funnel (${dates[0]}, Central Time)`,
@@ -79,6 +88,9 @@ export default async function AdminPage({ searchParams }: { searchParams?: { key
     `- Checkout started: ${today.checkout_started} (${pct(today.checkout_started, today.preview_requested)} of previews)`,
     `- Payment completed: ${today.payment_completed} (${pct(today.payment_completed, today.checkout_started)} of checkouts)`,
     `- Revenue today: ${money(revenue.today.usdCents, "usd")} USD (EN+ES) · ${money(revenue.today.brlCents, "brl")} BRL (PT-BR, kept separate)`,
+    `- By device today (Android / iOS / Desktop): previews ${dv.android.preview_requested} / ${dv.ios.preview_requested} / ${dv.desktop.preview_requested}, checkouts ${dv.android.checkout_started} / ${dv.ios.checkout_started} / ${dv.desktop.checkout_started}, sales ${dv.android.payment_completed} / ${dv.ios.payment_completed} / ${dv.desktop.payment_completed}`,
+    `- /pt-br/start vs default today: previews ${vr.start.preview_requested} vs ${vr.default.preview_requested}, Pix QR ${vr.start.pix_qr_shown} vs ${vr.default.pix_qr_shown}, sales ${vr.start.payment_completed} vs ${vr.default.payment_completed}`,
+    `- Inline Pix today: QR shown ${today.pix_qr_shown}, code copied ${today.pix_copied}, paid ${today.pix_paid}`,
     `- By language (EN / ES / PT-BR): previews ${langToday.en.preview_requested} / ${langToday.es.preview_requested} / ${langToday["pt-br"].preview_requested}, checkouts ${langToday.en.checkout_started} / ${langToday.es.checkout_started} / ${langToday["pt-br"].checkout_started}, sales ${langToday.en.payment_completed} / ${langToday.es.payment_completed} / ${langToday["pt-br"].payment_completed}`,
   ].join("\n");
 
@@ -194,6 +206,9 @@ export default async function AdminPage({ searchParams }: { searchParams?: { key
         </div>
         <p className="text-sm text-ink/70">Language tags start with this update; older events only appear in the totals.</p>
       </section>
+
+      <LangDeviceSection today={mToday} week={m7} />
+      <PixAbandonedSection pending={pixPending} abandoned={pixAbandoned} base={siteUrl()} />
 
       <section className="card !p-4 space-y-2" data-testid="wa-orders">
         <h2 className="font-heading text-xl font-semibold text-pine">PT-BR · entregas no WhatsApp</h2>

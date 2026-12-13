@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { checkPhotoClient, isEmail } from "@/lib/validate";
-import FunnelTracker, { trackFunnel } from "@/components/FunnelTracker";
+import FunnelTracker, { getAttrib, trackFunnel } from "@/components/FunnelTracker";
+import PixInline from "@/components/PixInline";
 import ChristmasLoader from "@/components/ChristmasLoader";
 import ExitReminder from "@/components/ExitReminder";
 import { pixelTrack, pixelTrackCustom } from "@/lib/pixel";
@@ -40,18 +41,21 @@ async function shrinkPhoto(file: File): Promise<Blob> {
   }
 }
 
-export default function CreateForm({ locale, config }: { locale: Locale; config?: PublicConfig }) {
+export default function CreateForm({ locale, config, variant = "default", startHeader }: { locale: Locale; config?: PublicConfig; variant?: "start" | "default"; startHeader?: ReactNode }) {
   const cfgP = config ?? publicConfig(DEFAULT_CONFIG, locale);
+  const isStart = variant === "start" && locale === "pt-br";
+  const offer: "start" | "default" = isStart ? "start" : "default";
   // Pricing helpers only need prices; the rest of SiteConfig is not used here.
   const cfgFull = { ...DEFAULT_CONFIG, prices: cfgP.prices, toggles: cfgP.toggles } as SiteConfig;
   const vars = priceVars(cfgFull, locale);
   const t = Object.fromEntries(Object.entries({ ...(CREATE_T[locale] as Record<string, string>), ...cfgP.copy.create }).map(([k, v]) => [k, fill(v, vars)])) as Record<string, string>;
   const showWa = cfgP.toggles.showWhatsAppField;
   const showPhotoEntry = cfgP.toggles.showPhotoEntry;
-  const ptQuote = (product: "video" | "photo" | "upgrade", b: boolean, p: Pay) => quote(cfgFull, product, b, p);
+  const ptQuote = (product: "video" | "photo" | "upgrade", b: boolean, p: Pay) => quote(cfgFull, product, b, p, product === "video" ? offer : "default");
   const pixTag = fill(t.pixBadge ?? "", vars);
   const trustItems = cfgP.copy.trustLines.map((x) => fill(x, vars));
   const STORE_KEY = locale === "en" ? "mcv:lastPreview" : `mcv:lastPreview:${locale}`;
+  const supportWa = (cfgP as { support?: { whatsapp?: string } }).support?.whatsapp ?? "";
   const PRICE = priceTable(cfgFull, locale);
   const cameraRef = useRef<HTMLInputElement>(null);
   const libraryRef = useRef<HTMLInputElement>(null);
@@ -84,6 +88,10 @@ export default function CreateForm({ locale, config }: { locale: Locale; config?
   // Sticky buy bar on the preview result: only shown once the inline Buy button scrolls out of view.
   const buyBtnRef = useRef<HTMLButtonElement>(null);
   const [buyOffscreen, setBuyOffscreen] = useState(false);
+  // Inline Pix sheet (PT-BR, after a preview) + WhatsApp help fallback sheet.
+  const [pixFor, setPixFor] = useState<"video" | "photo" | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [pixDemo, setPixDemo] = useState<{ png: string; svg: string; data: string; expiresAt: number } | null>(null);
 
   useEffect(() => {
     // /create?admin=<secret> skips payment (the server checks the secret).
@@ -101,6 +109,34 @@ export default function CreateForm({ locale, config }: { locale: Locale; config?
         )
         .catch(() => setBonus({ id: b, token: tok, state: "ok" }));
       return;
+    }
+    // Pix recovery email: ?resume=<orderId> brings back the saved preview so they can make a fresh Pix.
+    const resume = q.get("resume");
+    if (resume && /^[0-9a-f-]{36}$/.test(resume)) {
+      fetch("/api/pix/resume?o=" + encodeURIComponent(resume), { cache: "no-store" })
+        .then((r) => r.json())
+        .then((d: { paid?: boolean; orderId?: string; previewId?: string; previewUrl?: string; names?: string[]; email?: string; whatsapp?: string }) => {
+          if (d.paid && d.orderId) return void (window.location.href = "/processing/" + d.orderId + "?lang=pt-br");
+          if (!d.previewId || !d.previewUrl) return;
+          const saved: SavedPreview = { previewId: d.previewId, previewUrl: d.previewUrl, names: (d.names ?? []).join(" | "), email: d.email ?? "" };
+          setCartoon(saved);
+          if (d.names?.length) setNames(d.names.slice(0, MAX_NAMES));
+          if (d.email) setEmail(d.email);
+          if (d.whatsapp) setWhatsapp(d.whatsapp.replace(/^55/, ""));
+          try {
+            sessionStorage.setItem(STORE_KEY, JSON.stringify(saved));
+          } catch {
+            // ignore
+          }
+        })
+        .catch(() => {});
+    }
+    // Screenshot/test hook only: a demo Pix QR from sessionStorage (never set by real visitors).
+    try {
+      const demo = JSON.parse(sessionStorage.getItem("mcv:pixDemo") || "null");
+      if (demo?.data) setPixDemo(demo);
+    } catch {
+      // ignore
     }
     // Refreshing the page brings back the preview we already made, without making it again.
     try {
@@ -222,6 +258,7 @@ export default function CreateForm({ locale, config }: { locale: Locale; config?
       cleanNames.forEach((n) => fd.append("names", n));
       if (email.trim()) fd.append("email", email.trim());
       fd.append("locale", locale);
+      fd.append("variant", variant);
       if (admin) fd.append("admin", admin);
       if (admin && sample) fd.append("sample", "1");
       const res = await fetch("/api/preview", { method: "POST", body: fd });
@@ -261,6 +298,11 @@ export default function CreateForm({ locale, config }: { locale: Locale; config?
       return;
     }
     if (!photo && !cartoon) return setError(t.errPhoto);
+    // PT-BR Pix with a saved preview: inline QR + Copia e Cola, no redirect.
+    if (isPt && cartoon && (payOverride ?? pay) === "pix") {
+      setPixFor(product);
+      return;
+    }
     setBusy(true);
     try {
       const fd = new FormData();
@@ -276,6 +318,9 @@ export default function CreateForm({ locale, config }: { locale: Locale; config?
         if (whatsapp.trim()) fd.append("whatsapp", whatsapp.trim());
       }
       if (product === "video" && bundle) fd.append("bundle", "1");
+      fd.append("offer", offer);
+      fd.append("variant", variant);
+      fd.append("attrib", getAttrib());
       if (admin) fd.append("admin", admin);
       if (admin && sample) fd.append("sample", "1");
       const res = await fetch("/api/checkout", { method: "POST", body: fd });
@@ -495,10 +540,47 @@ export default function CreateForm({ locale, config }: { locale: Locale; config?
       <PtTrustLines items={trustItems} />
     </div>
   ) : null;
-  const showSticky = !bonus && showForm && !!photo && !cartoon && !fallbackNote && !makingPreview;
+  const qCard = ptQuote("video", bundle, "card");
+  const qPixVideo = ptQuote("video", bundle, "pix");
+  const stickyPixText = `Quero a versão completa no Pix — ${qPixVideo.label}`;
+  const startBuyBlock = isStart ? (
+    <div className="space-y-3" data-testid="start-buy">
+      <div className="space-y-2 rounded-3xl border-4 border-pine bg-paper p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-heading text-2xl font-semibold text-pine">🎬 Vídeo completo</h2>
+          <span className="rounded-full bg-berry px-3 py-1 text-base font-extrabold text-white" data-testid="start-price">{qPixVideo.label} no Pix</span>
+        </div>
+        <p className="text-base text-ink/80">Sem marca d’água · música e neve caindo · chega no seu e-mail em minutos.</p>
+        {qPixVideo.iof > 0 ? <p className="text-sm text-ink/60">Compra internacional: seu banco soma {qPixVideo.iofLabel} de IOF no Pix.</p> : null}
+        {bundleBox}
+        <button ref={buyBtnRef} type="button" data-testid="result-buy" onClick={() => void goToCheckout("video", "pix")} disabled={busy} className="btn btn-green !min-h-[58px] !px-3 !text-xl leading-tight disabled:opacity-70">
+          {busy ? t.oneMoment : stickyPixText}
+        </button>
+        <button type="button" onClick={() => void goToCheckout("video", "card")} disabled={busy} className="mx-auto block min-h-[44px] text-base font-bold text-pine underline underline-offset-4 disabled:opacity-60">
+          Prefere pagar no cartão? {qCard.label} (Apple Pay · Google Pay)
+        </button>
+      </div>
+      <div className="space-y-2 rounded-3xl border-2 border-gold/70 bg-white/60 p-3">
+        <p className="text-base font-bold text-pine">Opcional: onde quer receber?</p>
+        {emailBlock}
+        {waBlock}
+      </div>
+      <PtTrustLines items={trustItems} />
+    </div>
+  ) : null;
+  const waHelpText = "Oi! Estou fazendo meu Vídeo Mágico de Natal e preciso de uma ajudinha com o pagamento. 🎄";
+  const helpBtnCls = "flex w-[66px] shrink-0 flex-col items-center justify-center rounded-2xl border-2 border-[#1F8F4A] bg-white px-1 text-[11px] font-extrabold leading-tight text-[#1F8F4A]";
+  const helpInner = (
+    <>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.4a.5.5 0 0 0 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4 5.1 5.1 0 0 0 3.2.7 2.7 2.7 0 0 0 1.8-1.3 2.2 2.2 0 0 0 .1-1.3c0-.1-.2-.2-.5-.3Z" /></svg>
+      <span>Ajuda no WhatsApp</span>
+    </>
+  );
+  const showSticky = !bonus && showForm && !!photo && !cartoon && !fallbackNote && !makingPreview && !isStart;
   const pulseCls = pulse ? " mcv-pulse" : "";
 
   return (
+    <>
     <form onSubmit={submit} className={`${resultShowing ? "space-y-3 pb-[45vh]" : "space-y-5"}${showSticky ? " pb-32" : ""}`} noValidate>
       {!bonus && <FunnelTracker event="create_view" lang={locale} />}
       {!bonus && (
@@ -514,10 +596,10 @@ export default function CreateForm({ locale, config }: { locale: Locale; config?
       {resultShowing ? (
         <h1 className="text-center font-heading text-[28px] font-semibold leading-tight text-pine sm:text-3xl">{t.previewTitle}</h1>
       ) : (
-        <h1 className="font-heading text-3xl font-semibold text-berry">{bonus ? t.bonusTitle : t.title}</h1>
+        isStart && !bonus ? null : <h1 className="font-heading text-3xl font-semibold text-berry">{bonus ? t.bonusTitle : t.title}</h1>
       )}
       {bonus && <p className="text-xl font-bold text-pine">{t.bonusIntro}</p>}
-      {isPt && !bonus && !resultShowing && <PtTrustLines items={trustItems} />}
+      {isPt && !isStart && !bonus && !resultShowing && <PtTrustLines items={trustItems} />}
 
       {cartoon && !bonus && (
         <section className="space-y-3">
@@ -537,7 +619,7 @@ export default function CreateForm({ locale, config }: { locale: Locale; config?
               style={{ WebkitTouchCallout: "none" }}
             />
           </div>
-          {isPt ? ptBuyBlock : <div className="space-y-1.5">
+          {isStart ? startBuyBlock : isPt ? ptBuyBlock : <div className="space-y-1.5">
             {emailBlock}
             <button
               ref={buyBtnRef}
@@ -561,7 +643,60 @@ export default function CreateForm({ locale, config }: { locale: Locale; config?
         </section>
       )}
 
-      {showForm && (
+      {showForm && isStart && !bonus && (
+        <section className="space-y-2.5 rounded-3xl border-4 border-gold bg-paper p-3 shadow-sm" data-testid="start-configurator">
+          {startHeader}
+          <input ref={cameraRef} type="file" accept="image/*" capture="environment" onChange={onPick} className="hidden" />
+          <input ref={libraryRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" onChange={onPick} className="hidden" />
+          <div className="flex gap-2">
+            <button type="button" onClick={() => libraryRef.current?.click()} data-testid="start-photo" className={"flex min-h-[62px] flex-1 items-center gap-3 rounded-2xl border-2 bg-white p-2 text-left " + (photo ? "border-pine" : "border-dashed border-pine/70")}>
+              {photo && preview && !previewFailed ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={preview} alt={t.chosenAlt} onError={() => setPreviewFailed(true)} className="h-12 w-12 shrink-0 rounded-xl object-cover" />
+              ) : (
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-berry text-2xl text-white" aria-hidden>{photo ? "✓" : "📸"}</span>
+              )}
+              <span className="leading-tight">
+                <b className="block text-[17px] leading-tight text-pine">{photo ? "Foto escolhida ✓" : "1. Escolha uma foto"}</b>
+                <span className="block text-[13px] leading-tight text-ink/70">{photo ? "Toque para trocar" : "Rostos bem visíveis · da galeria"}</span>
+              </span>
+            </button>
+            <button type="button" onClick={() => cameraRef.current?.click()} aria-label={t.take} className="flex w-[62px] shrink-0 flex-col items-center justify-center rounded-2xl border-2 border-pine/40 bg-white text-[11px] font-bold leading-tight text-pine">
+              <span className="text-2xl" aria-hidden>📷</span>Câmera
+            </button>
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="name-0" className="block text-lg font-bold leading-tight">2. Nome(s) no vídeo</label>
+            {names.map((n, i) => (
+              <input
+                key={i}
+                id={`name-${i}`}
+                ref={i === 0 ? nameRef : undefined}
+                name={`name-${i}`}
+                type="text"
+                aria-label={`${t.name} ${i + 1}`}
+                className="field !min-h-[50px] !py-2 !text-lg"
+                value={n}
+                maxLength={30}
+                autoComplete="off"
+                placeholder={i === 0 ? "Ex.: Vovó Ana" : "Outro nome"}
+                onChange={(e) => setNames(names.map((x, j) => (j === i ? e.target.value : x)))}
+              />
+            ))}
+            {names.length < MAX_NAMES && (
+              <button type="button" onClick={() => setNames([...names, ""])} className="min-h-[32px] text-sm font-bold text-pine underline underline-offset-4">+ adicionar outro nome</button>
+            )}
+          </div>
+          {!fallbackNote && (
+            <button type="submit" data-testid="start-cta" disabled={busy || makingPreview} className={`btn btn-red !min-h-[60px] whitespace-nowrap !text-[22px] disabled:opacity-70${pulseCls}`}>
+              {makingPreview ? t.painting : "Ver prévia grátis ✨"}
+            </button>
+          )}
+          <p className="text-center text-sm font-bold text-pine">Grátis · sem cadastro · pague só se amar</p>
+        </section>
+      )}
+
+      {showForm && !isStart && (
         <>
           <section className="space-y-3">
             <h2 className="font-heading text-2xl font-semibold text-pine">{t.s1}</h2>
@@ -653,10 +788,14 @@ export default function CreateForm({ locale, config }: { locale: Locale; config?
 
       {!bonus && showForm && !fallbackNote && (
         <>
-          <button type="submit" disabled={busy || makingPreview} className={`btn btn-red !min-h-[80px] !text-3xl disabled:opacity-70${pulseCls}`}>
-            {makingPreview ? t.painting : t.seePreview}
-          </button>
-          <p className="text-center text-lg">{t.reassure}</p>
+          {!isStart && (
+            <>
+              <button type="submit" disabled={busy || makingPreview} className={`btn btn-red !min-h-[80px] !text-3xl disabled:opacity-70${pulseCls}`}>
+                {makingPreview ? t.painting : t.seePreview}
+              </button>
+              <p className="text-center text-lg">{t.reassure}</p>
+            </>
+          )}
           {messageBlock}
           {isPt ? (
             <div className="text-center text-lg">
@@ -675,7 +814,22 @@ export default function CreateForm({ locale, config }: { locale: Locale; config?
           )}
         </>
       )}
-      {resultShowing && (
+      {resultShowing && isPt && (
+        <div data-testid="pix-sticky" className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-gold bg-paper/95 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-[0_-4px_12px_rgba(0,0,0,0.18)] backdrop-blur">
+          <div className="mx-auto flex max-w-md gap-2">
+            <button type="button" data-testid="pix-sticky-cta" onClick={() => void goToCheckout("video", "pix")} disabled={busy} className="btn btn-green !min-h-[56px] flex-1 !px-2 !text-[17px] !leading-tight disabled:opacity-70">
+              {busy ? t.oneMoment : stickyPixText}
+            </button>
+            {supportWa ? (
+              <a href={`https://wa.me/${supportWa}?text=${encodeURIComponent(waHelpText)}`} target="_blank" rel="noopener noreferrer" data-testid="wa-help" className={helpBtnCls}>{helpInner}</a>
+            ) : (
+              <button type="button" onClick={() => setHelpOpen(true)} data-testid="wa-help" className={helpBtnCls}>{helpInner}</button>
+            )}
+          </div>
+          <p className="mx-auto mt-1 max-w-md text-center text-[13px] font-bold text-pine">✅ Satisfação garantida · Entrega em minutos</p>
+        </div>
+      )}
+      {resultShowing && !isPt && (
         <div
           data-testid="sticky-buy"
           aria-hidden={!buyOffscreen}
@@ -705,5 +859,40 @@ export default function CreateForm({ locale, config }: { locale: Locale; config?
         </p>
       )}
     </form>
+    {pixFor && cartoon && (
+      <PixInline
+        open
+        onClose={() => setPixFor(null)}
+        onCard={() => { const prod = pixFor; setPixFor(null); void goToCheckout(prod, "card"); }}
+        previewId={cartoon.previewId}
+        names={names.map((n) => n.trim()).filter(Boolean)}
+        message={message.trim()}
+        product={pixFor}
+        bundle={pixFor === "video" && bundle}
+        offer={pixFor === "video" ? offer : "default"}
+        variant={variant}
+        email={email.trim()}
+        whatsapp={whatsapp}
+        priceLabel={ptQuote(pixFor, pixFor === "video" && bundle, "pix").label + " no Pix"}
+        iofNote={ptQuote(pixFor, pixFor === "video" && bundle, "pix").iof > 0 ? "(+ " + ptQuote(pixFor, pixFor === "video" && bundle, "pix").iofLabel + " de IOF do seu banco)" : undefined}
+        admin={admin || undefined}
+        demo={pixDemo}
+      />
+    )}
+    {helpOpen && (
+      <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50" role="dialog" aria-modal="true" aria-label="Ajuda" onClick={() => setHelpOpen(false)}>
+        <div className="w-full max-w-md space-y-2 rounded-t-[28px] border-t-4 border-gold bg-cream px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()} data-testid="help-sheet">
+          <h2 className="font-heading text-2xl font-semibold text-pine">Precisa de ajuda? 💬</h2>
+          <ul className="space-y-1 text-base">
+            <li>• <b>Pix:</b> copie o código, abra o app do banco → Pix Copia e Cola → pague. Confirmamos sozinhos.</li>
+            <li>• <b>Entrega:</b> o vídeo chega no seu e-mail em poucos minutos.</li>
+            <li>• <b>Não amou?</b> Devolvemos seu dinheiro.</li>
+          </ul>
+          <a href={`mailto:${process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@magicchristmasvideo.shop"}?subject=${encodeURIComponent("Ajuda - Vídeo Mágico de Natal")}`} className="btn btn-green !min-h-[52px] !text-lg">Falar com a gente por e-mail</a>
+          <button type="button" onClick={() => setHelpOpen(false)} className="mx-auto block min-h-[44px] font-bold text-pine underline">Fechar</button>
+        </div>
+      </div>
+    )}
+    </>
   );
 }

@@ -11,7 +11,9 @@ import { createCheckoutSession } from "@/lib/stripeCheckout";
 import { currencyFor, stripeLocale, toLocale, tr } from "@/lib/locale";
 import { toPay } from "@/lib/ptbr";
 import { getSiteConfig } from "@/lib/site-config";
-import { priceTable } from "@/lib/site-config-shared";
+import { priceTable, ptCents, toOffer } from "@/lib/site-config-shared";
+import { deviceFromReq, toVariant } from "@/lib/device";
+import { cleanAttrib } from "@/lib/pix";
 import { scheduleAbandoned } from "@/lib/abandon";
 import { normalizeWhatsapp } from "@/lib/whatsapp";
 import { cleanText, MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH, MAX_NAMES } from "@/lib/prompt";
@@ -92,6 +94,12 @@ export async function POST(req: Request) {
     const whatsapp = rawWa ? normalizeWhatsapp(rawWa) : null;
     if (rawWa && !whatsapp) return fail("Confira seu WhatsApp. Ex.: (11) 99999-9999.");
     const ptMeta = isPt ? { payMethod: pay!, ...(pay === "pix" ? { pixDiscount: PIX_DISCOUNT_TAG } : {}), ...(whatsapp ? { whatsapp } : {}) } : {};
+    // /pt-br/start ad offer: its Pix price replaces the full-video Pix price (card stays regular).
+    const offer = isPt ? toOffer(form.get("offer")) : "default";
+    const variant = toVariant(form.get("variant"));
+    const device = deviceFromReq(req);
+    const attrib = cleanAttrib(form.get("attrib"));
+    if (isPt && pay === "pix" && offer === "start" && product === "video") PRICE.video = ptCents(cfg, "video", false, "pix", "start");
     const amountCents = product === "photo" ? PRICE.photo : PRICE.video + (bundle ? PRICE.bundleAddOn : 0);
     const order: Order = {
       id,
@@ -108,6 +116,10 @@ export async function POST(req: Request) {
       ...(isPt ? { payMethod: pay!, ...(whatsapp ? { whatsapp } : {}) } : {}),
       ...(product === "photo" && preview ? { cleanPhotoUrl: preview.cleanGreetingUrl || preview.cleanCartoonUrl } : {}),
       ...(bundle ? { bundle: true, bonusToken: crypto.randomUUID() } : {}),
+      device,
+      variant,
+      ...(offer === "start" ? { offer } : {}),
+      ...(Object.keys(attrib).length ? { attrib } : {}),
       createdAt: Date.now(),
     };
     await saveOrder(order);
@@ -139,7 +151,7 @@ export async function POST(req: Request) {
       branding_settings: { display_name: "Magic Christmas Video" },
       ...(email ? { customer_email: email } : {}),
       client_reference_id: id,
-      metadata: { orderId: id, product, locale, app: "magic-christmas-video", market: locale, lang: locale, currency, ...ptMeta, ...(bundle ? { bundle: "1" } : {}) },
+      metadata: { orderId: id, product, locale, app: "magic-christmas-video", market: locale, lang: locale, currency, device, variant, ...(offer === "start" ? { offer } : {}), ...ptMeta, ...(bundle ? { bundle: "1" } : {}), ...attrib },
       payment_intent_data: { metadata: { orderId: id, product, app: "magic-christmas-video", market: locale, lang: locale, currency, ...ptMeta } },
       ...(stripeLocale(locale) ? { locale: stripeLocale(locale) } : {}),
       line_items,
@@ -147,7 +159,7 @@ export async function POST(req: Request) {
       cancel_url: `${base}${tr(LOC, "/cancel", "/cancel?lang=es", "/cancel?lang=pt-br")}`,
     }, locale, pay);
     if (!session.url) throw new Error("No checkout URL");
-    await logFunnelEvent("checkout_started", { ...(email ? { email } : {}), orderId: id, lang: locale });
+    await logFunnelEvent("checkout_started", { ...(email ? { email } : {}), orderId: id, lang: locale, device, variant });
     // Email typed on the preview card (not at the first step): now the one abandoned reminder can be scheduled.
     if (email && preview && !preview.email) await scheduleAbandoned({ email, previewId: preview.previewId, locale }).catch((e) => console.error("[checkout] abandoned schedule failed", e));
     return NextResponse.json({ url: session.url, value: amountCents / 100 });

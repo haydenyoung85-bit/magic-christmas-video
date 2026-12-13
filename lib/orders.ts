@@ -63,6 +63,17 @@ export interface Order {
   payMethod?: "pix" | "card";
   /** Optional normalized WhatsApp (55 + DDD + number), /pt-br only. Never shown on public pages. */
   whatsapp?: string;
+  /** Analytics: device bucket and landing variant when the order was created. */
+  device?: "android" | "ios" | "desktop";
+  variant?: "start" | "default";
+  /** "start" = /pt-br/start ad offer price. */
+  offer?: "start" | "default";
+  /** UTM / fbclid captured on landing (short strings). */
+  attrib?: Record<string, string>;
+  /** Inline Pix (PaymentIntent) fields. */
+  pixIntentId?: string;
+  pixExpiresAt?: number;
+  pixRecoveryAt?: number;
 }
 
 const key = (id: string) => `mcv:order:${id}`;

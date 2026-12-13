@@ -78,6 +78,19 @@ export default function AdminConfigEditor() {
             </label>
             <label className="flex items-center gap-2 pt-5 text-sm font-bold"><input type="checkbox" checked={cfg.prices.absorbPixIof} onChange={(e) => setCfg(setPath(cfg, "prices.absorbPixIof", e.target.checked))} /> We absorb Pix IOF</label>
           </div>
+          <h3 className="font-bold text-berry">/pt-br/start ad offer &amp; Pix help</h3>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="block text-sm font-bold">/pt-br/start vídeo no Pix R$
+              <input type="number" step="0.01" min="5" className="field !min-h-[40px] !text-base" defaultValue={money(cfg.prices.startPixBrl)} key={"start" + cfg.prices.startPixBrl} data-testid="start-pix-price"
+                onChange={(e) => setCfg(setPath(cfg, "prices.startPixBrl", Math.round(parseFloat(e.target.value || "0") * 100)))} />
+            </label>
+            <label className="block text-sm font-bold">Pix recovery after (min)
+              <input type="number" min="10" className="field !min-h-[40px] !text-base" value={cfg.settings.pixRecoveryMinutes} onChange={(e) => setCfg(setPath(cfg, "settings.pixRecoveryMinutes", Number(e.target.value)))} />
+            </label>
+          </div>
+          <label className="block text-sm font-bold">Support WhatsApp (55 + DDD + número; empty = e-mail help sheet)
+            <input className="field !min-h-[40px] !text-base" placeholder="5511999999999" value={cfg.settings.supportWhatsapp} data-testid="support-wa" onChange={(e) => setCfg(setPath(cfg, "settings.supportWhatsapp", e.target.value.replace(/\D/g, "")))} />
+          </label>
         </div>
         <div className="space-y-2">
           <h3 className="font-bold text-berry">Sections on/off</h3>

@@ -15,6 +15,7 @@ import { cartoonize } from "@/lib/video/replicate";
 import { downscalePhoto, renderWatermarkedPreview } from "@/lib/video/previewImage";
 import { scheduleAbandoned } from "@/lib/abandon";
 import { toLocale, tr } from "@/lib/locale";
+import { deviceFromReq, toVariant } from "@/lib/device";
 
 export const runtime = "nodejs";
 export const maxDuration = 60; // cartoonize (~5-15 s) + watermark render (~1 s)
@@ -51,7 +52,7 @@ export async function POST(req: Request) {
   const normEmail = email.toLowerCase();
   const admin = isAdmin(form.get("admin"));
   const sample = admin && form.get("sample") === "1";
-  if (!admin) await logFunnelEvent("preview_requested", { ...(normEmail ? { email: normEmail } : {}), lang: locale });
+  if (!admin) await logFunnelEvent("preview_requested", { ...(normEmail ? { email: normEmail } : {}), lang: locale, device: deviceFromReq(req), variant: toVariant(form.get("variant")) });
   const cfg = await getSiteConfig();
 
   try {

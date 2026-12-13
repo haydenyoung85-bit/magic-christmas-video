@@ -4,6 +4,7 @@ import { getStripe } from "@/lib/clients";
 import { getOrder, handlePaid, lockOnce, unlock, update } from "@/lib/orders";
 import { markEmailPaid } from "@/lib/abandon";
 import { logFunnelEvent } from "@/lib/funnel";
+import { abandonPix, fulfillPixIntent } from "@/lib/pix";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,6 +25,22 @@ export async function POST(req: Request) {
 
   // Card payments arrive as completed+paid. Pix (async) arrives as completed+unpaid, then
   // checkout.session.async_payment_succeeded once the bank confirms: both paths fulfill here (idempotent).
+  // Inline Pix (PaymentIntent created by /api/pix/create, metadata.inline = "1"). Checkout's own PaymentIntents are ignored here.
+  if (event.type === "payment_intent.succeeded" || event.type === "payment_intent.payment_failed" || event.type === "payment_intent.canceled") {
+    const pi = event.data.object as Stripe.PaymentIntent;
+    if (pi.metadata?.inline !== "1" || pi.metadata?.app !== "magic-christmas-video" || !pi.metadata?.orderId) return NextResponse.json({ received: true });
+    if (!(await lockOnce(`event:${event.id}`))) return NextResponse.json({ received: true, duplicate: true });
+    try {
+      if (event.type === "payment_intent.succeeded") await fulfillPixIntent(pi);
+      else if (pi.metadata?.test !== "1") await abandonPix(pi.metadata.orderId); // expired / failed Pix: recovery flow
+    } catch (e) {
+      console.error("pix webhook processing failed", e);
+      await unlock(`event:${event.id}`);
+      return new NextResponse("Retry", { status: 500 });
+    }
+    return NextResponse.json({ received: true });
+  }
+
   if (event.type !== "checkout.session.completed" && event.type !== "checkout.session.async_payment_succeeded") {
     return NextResponse.json({ received: true });
   }
@@ -51,7 +68,9 @@ export async function POST(req: Request) {
       try {
         if (await lockOnce(`funnel:paid:${orderId}`)) {
           const paidOrder = await getOrder(orderId);
-          await logFunnelEvent("payment_completed", { email: paidOrder?.email ?? session.customer_details?.email ?? undefined, orderId, lang: paidOrder?.locale });
+          const extra = { email: paidOrder?.email ?? session.customer_details?.email ?? undefined, orderId, lang: paidOrder?.locale, device: paidOrder?.device ?? null, variant: paidOrder?.variant ?? null };
+          if (paidOrder?.payMethod === "pix") await logFunnelEvent("pix_paid", extra);
+          await logFunnelEvent("payment_completed", extra);
         }
       } catch (e) {
         console.error("[funnel] payment_completed log failed", e);

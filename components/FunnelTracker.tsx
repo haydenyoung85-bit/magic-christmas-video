@@ -3,7 +3,35 @@
 import { useEffect } from "react";
 import { localeFromPath, toLocale, type Locale } from "@/lib/locale";
 
-type ClientEvent = "homepage_view" | "create_view" | "photo_uploaded" | "preview_shown";
+type ClientEvent = "homepage_view" | "create_view" | "photo_uploaded" | "preview_shown" | "pix_copied";
+
+const ATTRIB_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "fbclid"];
+/** Keeps UTM + fbclid from the ad landing for this tab session, so checkout / Pix can carry them. */
+export function captureAttrib(): void {
+  try {
+    const q = new URLSearchParams(window.location.search);
+    const found: Record<string, string> = {};
+    for (const k of ATTRIB_KEYS) { const v = q.get(k); if (v) found[k] = v.slice(0, 255); }
+    if (Object.keys(found).length) sessionStorage.setItem("mcv:attrib", JSON.stringify(found));
+  } catch {
+    // ignore
+  }
+}
+export function getAttrib(): string {
+  try {
+    return sessionStorage.getItem("mcv:attrib") || "{}";
+  } catch {
+    return "{}";
+  }
+}
+/** Ad landing variant from the URL: /pt-br/start = "start". */
+export function pageVariant(): "start" | "default" {
+  try {
+    return /\/start\/?$/.test(window.location.pathname) ? "start" : "default";
+  } catch {
+    return "default";
+  }
+}
 
 export function isAdminVisit(): boolean {
   try {
@@ -23,10 +51,10 @@ function pageLocale(): Locale {
 }
 
 /** Fire-and-forget funnel beacon. Never throws and never affects the page. */
-export function trackFunnel(event: ClientEvent, lang?: Locale): void {
+export function trackFunnel(event: ClientEvent, lang?: Locale, orderId?: string): void {
   try {
     if (typeof window === "undefined" || isAdminVisit()) return;
-    const body = JSON.stringify({ event, lang: lang ?? pageLocale() });
+    const body = JSON.stringify({ event, lang: lang ?? pageLocale(), variant: pageVariant(), ...(orderId ? { orderId } : {}) });
     if (navigator.sendBeacon) {
       const ok = navigator.sendBeacon("/api/funnel", new Blob([body], { type: "application/json" }));
       if (ok) return;
@@ -45,6 +73,7 @@ export function trackFunnel(event: ClientEvent, lang?: Locale): void {
 /** Logs a page view once per mount. Renders nothing. */
 export default function FunnelTracker({ event, lang }: { event: "homepage_view" | "create_view"; lang?: Locale }) {
   useEffect(() => {
+    captureAttrib();
     trackFunnel(event, lang);
   }, [event, lang]);
   return null;

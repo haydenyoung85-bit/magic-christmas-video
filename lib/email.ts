@@ -144,3 +144,21 @@ export async function scheduleAbandonedMail(o: { to: string; locale?: Locale; im
     ),
   });
 }
+
+/** PT-BR: inline Pix QR expired unpaid. One per order; resume link brings the saved preview back for a fresh QR. */
+export async function sendPixRecoveryMail(o: { to: string; names: string[]; imageUrl: string; resumeUrl: string; unsubscribeUrl: string }): Promise<string | null> {
+  const who = o.names.filter(Boolean).join(", ");
+  const img = o.imageUrl ? `<p style="text-align:center"><a href="${esc(o.resumeUrl)}"><img src="${esc(o.imageUrl)}" alt="Sua prévia de Natal" width="300" style="max-width:100%;border-radius:14px;border:3px solid #E0A526"></a></p>` : "";
+  return send({
+    to: o.to,
+    headers: { "List-Unsubscribe": `<${o.unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+    subject: "Seu Pix expirou — sua prévia ainda está salva! 🎄",
+    html: shell(
+      h1("Seu Pix expirou — mas sua prévia continua salva!") + img +
+        p(who ? `O vídeo de Natal de ${who} está quase pronto. O código Pix vale só por alguns minutos, então ele expirou antes do pagamento.` : "Seu vídeo de Natal está quase pronto. O código Pix vale só por alguns minutos, então ele expirou antes do pagamento.") +
+        p("Toque no botão: sua prévia volta na hora e você gera um Pix novo em 1 segundo.") +
+        button(o.resumeUrl, "Gerar um Pix novo") +
+        `<p style="font-size:14px;color:#6b5a50;margin-top:28px">Se preferir não receber nossos e-mails, <a href="${esc(o.unsubscribeUrl)}" style="color:#6b5a50">cancele a inscrição aqui</a>.</p>`,
+    ),
+  });
+}
