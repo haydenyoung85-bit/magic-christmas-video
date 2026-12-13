@@ -8,32 +8,76 @@ import PtHeroVideo from "@/components/PtHeroVideo";
 import BeforeAfterSlider from "@/components/BeforeAfterSlider";
 import PtTrustLines from "@/components/PtTrustLines";
 import { ExamplesRow, StepsVisual } from "@/components/LandingBits";
-import { localePath, money, type Locale } from "@/lib/locale";
+import { currencyFor, localePath, money, type Locale } from "@/lib/locale";
 import { homeData } from "@/lib/home-data";
-import { fillAll, priceTable, type SiteConfig } from "@/lib/site-config-shared";
+import { fillAll, priceTable, quote, type SiteConfig } from "@/lib/site-config-shared";
 import { Closers, ProofLine, TierGrid, type Tier } from "@/components/Funnel";
 
 /**
- * EN / ES landing page, ordered emotion -> proof -> example -> steps -> dedication -> price.
- * Original copy only; no testimonials, no activity ticker, no crossed-out bundle anchor.
+ * Landing page for every language, same order: emotion -> proof -> example -> steps -> dedication -> price.
+ * Original localized copy only; no testimonials, no activity ticker, no crossed-out anchors.
+ * PT-BR tiers keep Pix/card pricing; DE tiers are EUR. Prices come from live config.
  */
 export default function HomeContent({ locale, config }: { locale: Locale; config: SiteConfig }) {
   const { t, steps, faqs, examples, hero, slider, toggles, heroNames, testimonials, trustLines, vars } = homeData(config, locale);
   const F = fillAll(config.copy[locale].funnel, vars);
   const create = localePath(locale, "/create");
   const P = priceTable(config, locale, "card");
-  const m = (c: number) => money(c, "usd");
-  const tiers: Tier[] = [
-    ...(toggles.showPhotoEntry ? [{ id: "photo" as const, title: F.tierPhoto, price: m(P.photo), desc: F.tierPhotoDesc }] : []),
-    { id: "video", title: F.tierVideo, price: m(P.video), desc: F.tierVideoDesc },
-    // No strike-through: the bundle is sold on "2nd video half price", not a crossed-out anchor.
-    { id: "bundle", title: F.tierBundle, price: m(P.video + P.bundleAddOn), desc: F.tierBundleDesc },
-  ];
+  const m = (c: number) => money(c, currencyFor(locale));
+  const isPt = locale === "pt-br";
+  // PT-BR: Pix/card quotes exactly as before. Other languages: card price table in their currency.
+  const q = (prod: "video" | "photo" | "upgrade", b: boolean, pay: "pix" | "card") => quote(config, prod, b, pay);
+  const ptVid = { reg: q("video", false, "card"), pix: q("video", false, "pix"), bun: q("video", true, "card"), bunPix: q("video", true, "pix") };
+  const ptPho = { reg: q("photo", false, "card"), pix: q("photo", false, "pix") };
+  const ptUpg = { pix: q("upgrade", false, "pix") };
+  const pixSub = (x: ReturnType<typeof q>) => (x.label === ptPho.reg.label || x.cents === ptVid.reg.cents ? "Pix ou cartão" : x.label + " no Pix");
+  const tiers: Tier[] = isPt
+    ? [
+        ...(toggles.showPhotoEntry ? [{ id: "photo" as const, title: F.tierPhoto, price: ptPho.reg.label, sub: pixSub(ptPho.pix), desc: F.tierPhotoDesc }] : []),
+        { id: "video", title: F.tierVideo, price: ptVid.reg.label, sub: pixSub(ptVid.pix), desc: F.tierVideoDesc },
+        // No strike-through: the bundle is sold on "2nd video half price", not a crossed-out anchor.
+        { id: "bundle", title: F.tierBundle, price: ptVid.bun.label, sub: pixSub(ptVid.bunPix), desc: F.tierBundleDesc },
+      ]
+    : [
+        ...(toggles.showPhotoEntry ? [{ id: "photo" as const, title: F.tierPhoto, price: m(P.photo), desc: F.tierPhotoDesc }] : []),
+        { id: "video", title: F.tierVideo, price: m(P.video), desc: F.tierVideoDesc },
+        { id: "bundle", title: F.tierBundle, price: m(P.video + P.bundleAddOn), desc: F.tierBundleDesc },
+      ];
   const closers = <Closers deadline={F.deadlineLine} guarantee={F.guaranteeLine} />;
-  const en = locale === "en";
-  const funnelSteps = en
-    ? ["Tell us who it's for.", "Add your photo.", "See your free poster first.", "Your film arrives by email."]
-    : ["Dinos para quién es.", "Agrega tu foto.", "Mira tu póster gratis primero.", "Tu película llega por correo."];
+  const L = {
+    en: {
+      steps: ["Tell us who it's for.", "Add your photo.", "See your free poster first.", "Your film arrives by email."],
+      dedTitle: "It ends with your words to them", dedAlt: "Example Christmas movie poster",
+      dedQuote: "“Merry Christmas, Mom. We love you.”",
+      dedSub: "Add a short message and it becomes the ending of their film — the part they will replay.",
+      freeFirst: "Free preview first. No card needed to see it.", onePay: "One payment. No subscription.",
+      payNote: "💳 Pay securely with Card, Apple Pay or Google Pay",
+    },
+    es: {
+      steps: ["Dinos para quién es.", "Agrega tu foto.", "Mira tu póster gratis primero.", "Tu película llega por correo."],
+      dedTitle: "Termina con tus palabras para ellos", dedAlt: "Ejemplo de póster de película de Navidad",
+      dedQuote: "«Feliz Navidad, mamá. Te queremos.»",
+      dedSub: "Agrega un mensaje corto y se convierte en el final de su película, la parte que van a repetir.",
+      freeFirst: "Vista previa gratis primero. Sin tarjeta para verla.", onePay: "Un solo pago. Sin suscripción.",
+      payNote: "💳 Pago seguro con tarjeta, Apple Pay o Google Pay",
+    },
+    "pt-br": {
+      steps: ["Conte para quem é.", "Envie sua foto.", "Veja seu pôster grátis primeiro.", "Seu filme chega por e-mail."],
+      dedTitle: "Termina com as suas palavras para eles", dedAlt: "Exemplo de pôster de filme de Natal",
+      dedQuote: "“Feliz Natal, mãe. Nós te amamos.”",
+      dedSub: "Adicione uma mensagem curta e ela vira o final do filme deles — a parte que eles vão rever.",
+      freeFirst: "Prévia grátis primeiro. Sem cartão para ver.", onePay: "Um pagamento só. Sem assinatura.",
+      payNote: "💳 Pague com segurança no Pix, cartão, Apple Pay ou Google Pay",
+    },
+    de: {
+      steps: ["Sagen Sie uns, für wen er ist.", "Fügen Sie Ihr Foto hinzu.", "Sehen Sie zuerst Ihr kostenloses Poster.", "Ihr Film kommt per E-Mail."],
+      dedTitle: "Er endet mit Ihren Worten an sie", dedAlt: "Beispiel für ein Weihnachtsfilm-Poster",
+      dedQuote: "„Frohe Weihnachten, Mama. Wir lieben dich.“",
+      dedSub: "Fügen Sie eine kurze Nachricht hinzu – sie wird zum Ende ihres Films, dem Teil, den sie immer wieder ansehen werden.",
+      freeFirst: "Erst die kostenlose Vorschau. Keine Karte nötig, um sie zu sehen.", onePay: "Einmal zahlen. Kein Abonnement.",
+      payNote: "💳 Sicher bezahlen mit Karte, Apple Pay oder Google Pay",
+    },
+  }[locale];
 
   return (
     <div className="space-y-6 pb-24 md:pb-0">
@@ -69,44 +113,44 @@ export default function HomeContent({ locale, config }: { locale: Locale; config
       {false && testimonials.length ? null : null}
 
       {/* 4. How it works, in four short steps */}
-      {toggles.showSteps ? <StepsVisual title={t.how} steps={funnelSteps.length ? funnelSteps : steps} /> : null}
+      {toggles.showSteps ? <StepsVisual title={t.how} steps={L.steps.length ? L.steps : steps} /> : null}
 
       {/* 5. Dedication: it ends with your words to them */}
       <section className="space-y-3 text-center" data-testid="dedication">
-        <h2 className="font-heading text-3xl font-semibold text-pine">
-          {en ? "It ends with your words to them" : "Termina con tus palabras para ellos"}
-        </h2>
+        <h2 className="font-heading text-3xl font-semibold text-pine">{L.dedTitle}</h2>
         <div className="mx-auto max-w-sm rounded-3xl border-4 border-gold bg-paper p-4 shadow-sm">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={hero.poster || slider.after}
-            alt={en ? "Example Christmas movie poster" : "Ejemplo de póster de película de Navidad"}
+            alt={L.dedAlt}
             className="mx-auto max-h-[38vh] w-auto rounded-2xl object-contain"
             loading="lazy"
           />
           <p className="mt-3 font-heading text-xl font-semibold leading-snug text-berry">
-            {en ? "“Merry Christmas, Mom. We love you.”" : "«Feliz Navidad, mamá. Te queremos.»"}
+            {L.dedQuote}
           </p>
           <p className="mt-1 text-base font-bold leading-snug text-ink/75">
-            {en
-              ? "Add a short message and it becomes the ending of their film — the part they will replay."
-              : "Agrega un mensaje corto y se convierte en el final de su película, la parte que van a repetir."}
+            {L.dedSub}
           </p>
         </div>
         <Link href={create} className="btn btn-red">{t.cta}</Link>
         <p className="text-base font-bold text-pine">
-          {en ? "Free preview first. No card needed to see it." : "Vista previa gratis primero. Sin tarjeta para verla."}
+          {L.freeFirst}
         </p>
       </section>
 
       {/* 6. Price, after the proof */}
       <section className="space-y-3" data-testid="pricing">
         <h2 className="text-center font-heading text-3xl font-semibold text-pine">{F.tiersTitle || t.pricingTitle}</h2>
+        {isPt && config.prices.pixDiscountPct > 0 ? (
+          <div className="text-center"><span className="inline-block rounded-full bg-pine px-2.5 py-0.5 text-sm font-extrabold uppercase tracking-wide text-white">{t.pixBadge}</span></div>
+        ) : null}
         <p className="text-center text-base font-bold text-ink/80">{t.sub}</p>
         <TierGrid tiers={tiers} badge={F.mostChosen} hrefs={{ photo: create + "?plan=photo", video: create + "?plan=video", bundle: create + "?plan=bundle" }} />
-        {toggles.showPhotoEntry ? <p className="text-center text-sm font-bold text-pine">{t.photoUpgrade}</p> : null}
+        {toggles.showPhotoEntry ? <p className="text-center text-sm font-bold text-pine">{t.photoUpgrade}{isPt ? " (" + ptUpg.pix.label + " no Pix)" : ""}</p> : null}
+        {isPt ? <p className="text-center text-base text-ink/75">{config.prices.absorbPixIof ? t.iofNoteAbsorb : t.iofNote}</p> : null}
         <p className="text-center text-base text-ink/75">
-          {en ? "One payment. No subscription." : "Un solo pago. Sin suscripción."} {t.payNote}
+          {L.onePay} {t.payNote || L.payNote}
         </p>
         <Link href={create} className="btn btn-red">{t.cta}</Link>
         {closers}

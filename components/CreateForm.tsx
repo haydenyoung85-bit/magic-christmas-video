@@ -114,8 +114,8 @@ export default function CreateForm({ locale, config, variant = "default", startH
   const [bonus, setBonus] = useState<{ id: string; token: string; state: "checking" | "ok" | "used" | "invalid"; orderId?: string } | null>(null);
   const shownRef = useRef<string | null>(null);
   const [msgOpen, setMsgOpen] = useState(false);
-  // Short English quiz (max 6 taps) before the photo. Skip escape on screen 1; bonus/second/resume bypass it.
-  const quizEligible = locale === "en" && variant === "default";
+  // Short quiz (max 6 taps) before the photo, every language. Skip escape on screen 1; bonus/second/resume bypass it.
+  const quizEligible = true;
   const [quizActive, setQuizActive] = useState(quizEligible);
   const [quizStep, setQuizStep] = useState(0);
   const [quiz, setQuiz] = useState<Record<string, string>>({});
@@ -147,6 +147,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
     else if (plan === "bundle") setBundle(true);
     setSample(q.get("sample") === "1");
     const sec = locale === "pt-br" ? q.get("second") : null;
+    if (sec) setQuizActive(false);
     if (sec && /^[0-9a-f-]{36}$/i.test(sec)) {
       fetch("/api/orders/" + sec, { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
@@ -315,8 +316,8 @@ export default function CreateForm({ locale, config, variant = "default", startH
       setTimeout(() => {
         if (seq === pickSeq.current) setPrep(null);
       }, 450);
-      // Zero extra taps: the free preview starts as soon as the photo is ready (PT-BR, DE and now English).
-      if ((isPt || isDe || locale === "en") && !bonus) void makePreview(ready);
+      // Zero extra taps: the free preview starts as soon as the photo is ready, in every language.
+      if (!bonus) void makePreview(ready);
     } catch (err) {
       if (seq !== pickSeq.current) return;
       const reason = err instanceof PhotoPrepError ? err.reason : "other";
@@ -677,7 +678,8 @@ export default function CreateForm({ locale, config, variant = "default", startH
     return [
       { id: "photo", title: F.tierPhoto, price: ph.label, sub, desc: F.tierPhotoDesc },
       { id: "video", title: F.tierVideo, price: v1.label, sub, desc: F.tierVideoDesc },
-      { id: "bundle", title: F.tierBundle, price: v2.label, sub, strike: money(v1.cents * 2, "brl"), desc: F.tierBundleDesc },
+      // No strike-through anchor: bundle sold on "2nd video half price" copy alone.
+      { id: "bundle", title: F.tierBundle, price: v2.label, sub, desc: F.tierBundleDesc },
     ];
   };
   const qCard = ptQuote("video", bundle, "card");
@@ -726,12 +728,10 @@ export default function CreateForm({ locale, config, variant = "default", startH
       <PtTrustLines items={trustItems} />
     </div>
   ) : null;
-  const showAnchor = isDe && cfgP.prices.anchorEur > cfgP.prices.eur.video;
-  // /de/start: one honest offer. Video price (with the crossed-out price when set), card / Apple Pay / Google Pay via Stripe, no Pix, no WhatsApp.
+  // /de/start: one honest offer. Video price only (no crossed-out anchor), card / Apple Pay / Google Pay via Stripe, no Pix, no WhatsApp.
   const deStartBuyBlock = isDeStart ? (
     <div className="space-y-3" data-testid="start-buy">
       <div className="text-center" data-testid="de-price">
-        {showAnchor ? <span className="mr-2 text-[18px] font-bold text-ink/55 line-through" data-testid="de-anchor">{vars.anchor}</span> : null}
         <span className="text-[28px] font-extrabold text-pine" data-testid="de-video-price">{m(PRICE.video)}</span>
       </div>
       <button ref={buyBtnRef} type="button" data-testid="result-buy" onClick={() => buy()} disabled={busy} className="btn btn-green !min-h-[64px] !px-3 !text-[21px] leading-tight disabled:opacity-70">
@@ -851,29 +851,100 @@ export default function CreateForm({ locale, config, variant = "default", startH
     <button type="button" data-testid="names-toggle" onClick={() => setNamesOpen(true)} className="mx-auto block min-h-[40px] text-[15px] font-bold text-pine underline underline-offset-4">{U.namesToggle}</button>
   ) : namesBlock;
 
-  // ---- Short English quiz (original copy; commitment without 20 questions) ----
+  // ---- Short quiz, localized (original copy; commitment without 20 questions) ----
   const showQuiz = quizActive && showForm && !bonus && !cartoon && !fallbackNote;
-  const QUIZ: { key: string; q: string; options: string[] }[] = [
-    { key: "who", q: "Who is this film for?", options: ["Mom", "Dad", "Grandma", "Partner", "Kids", "Whole family", "Pet"] },
-    { key: "occasion", q: "When will they watch it?", options: ["Christmas morning", "Christmas Eve", "Just because"] },
-    { key: "relationship", q: "They are your…", options: ["Parent", "Partner", "Grandparent", "Family", "Best friend"] },
-    { key: "memory", q: "A favorite memory together?", options: [] },
-    { key: "feeling", q: "How should they feel at the end?", options: ["Happy tears", "Loved", "Laughing", "Remembered"] },
-  ];
+  type QuizOpt = { v: string; label: string };
+  const opt = (pairs: [string, string][]): QuizOpt[] => pairs.map(([v, label]) => ({ v, label }));
+  const QUIZ_T: Record<Locale, {
+    step: (n: number) => string; last: string; free: string; skip: string; back: string;
+    memoryPh: string; memoryLabel: string; cont: string; skipOne: string;
+    photoTitle: string; photoSub: string; progress: string; greet: (who: string) => string;
+    steps: { key: string; q: string; options: QuizOpt[] }[];
+  }> = {
+    en: {
+      step: (n) => "Step " + n + " of 6", last: "Last step — your photo", free: "Free preview · no card needed",
+      skip: "Skip — just upload a photo", back: "← Back",
+      memoryPh: "Optional — e.g. baking cookies at her house", memoryLabel: "A favorite memory together (optional)",
+      cont: "Continue", skipOne: "Skip this one",
+      photoTitle: "Add their photo", photoSub: "We will make your free poster right away. Pay only if you love it.",
+      progress: "Making their Christmas film",
+      greet: (who) => "Merry Christmas" + (who ? ", " + who : "") + "!",
+      steps: [
+        { key: "who", q: "Who is this film for?", options: opt([["mom", "Mom"], ["dad", "Dad"], ["grandma", "Grandma"], ["partner", "Partner"], ["kids", "Kids"], ["family", "Whole family"], ["pet", "Pet"]]) },
+        { key: "occasion", q: "When will they watch it?", options: opt([["morning", "Christmas morning"], ["eve", "Christmas Eve"], ["anytime", "Just because"]]) },
+        { key: "relationship", q: "They are your…", options: opt([["parent", "Parent"], ["partner", "Partner"], ["grandparent", "Grandparent"], ["family", "Family"], ["friend", "Best friend"]]) },
+        { key: "memory", q: "A favorite memory together?", options: [] },
+        { key: "feeling", q: "How should they feel at the end?", options: opt([["tears", "Happy tears"], ["loved", "Loved"], ["laughing", "Laughing"], ["remembered", "Remembered"]]) },
+      ],
+    },
+    es: {
+      step: (n) => "Paso " + n + " de 6", last: "Último paso — tu foto", free: "Vista previa gratis · sin tarjeta",
+      skip: "Saltar — solo subir una foto", back: "← Atrás",
+      memoryPh: "Opcional — ej. hacer galletas en su casa", memoryLabel: "Un recuerdo favorito juntos (opcional)",
+      cont: "Continuar", skipOne: "Saltar esta",
+      photoTitle: "Agrega su foto", photoSub: "Haremos tu póster gratis enseguida. Paga solo si te encanta.",
+      progress: "Haciendo su película de Navidad",
+      greet: (who) => "¡Feliz Navidad" + (who ? ", " + who.toLowerCase() : "") + "!",
+      steps: [
+        { key: "who", q: "¿Para quién es esta película?", options: opt([["mom", "Mamá"], ["dad", "Papá"], ["grandma", "Abuela"], ["partner", "Mi pareja"], ["kids", "Los niños"], ["family", "Toda la familia"], ["pet", "Mi mascota"]]) },
+        { key: "occasion", q: "¿Cuándo la van a ver?", options: opt([["morning", "Mañana de Navidad"], ["eve", "Nochebuena"], ["anytime", "Sin motivo"]]) },
+        { key: "relationship", q: "Es tu…", options: opt([["parent", "Padre o madre"], ["partner", "Pareja"], ["grandparent", "Abuelo o abuela"], ["family", "Familia"], ["friend", "Mejor amigo"]]) },
+        { key: "memory", q: "¿Un recuerdo favorito juntos?", options: [] },
+        { key: "feeling", q: "¿Cómo quieres que se sienta al final?", options: opt([["tears", "Lágrimas de alegría"], ["loved", "Querido"], ["laughing", "Riendo"], ["remembered", "Recordado"]]) },
+      ],
+    },
+    "pt-br": {
+      step: (n) => "Passo " + n + " de 6", last: "Último passo — sua foto", free: "Prévia grátis · sem cartão",
+      skip: "Pular — só enviar uma foto", back: "← Voltar",
+      memoryPh: "Opcional — ex. fazer biscoitos na casa dela", memoryLabel: "Uma lembrança favorita juntos (opcional)",
+      cont: "Continuar", skipOne: "Pular esta",
+      photoTitle: "Envie a foto deles", photoSub: "Fazemos seu pôster grátis na hora. Pague só se amar.",
+      progress: "Fazendo o filme de Natal deles",
+      greet: (who) => "Feliz Natal" + (who ? ", " + who.toLowerCase() : "") + "!",
+      steps: [
+        { key: "who", q: "Para quem é este filme?", options: opt([["mom", "Mãe"], ["dad", "Pai"], ["grandma", "Avó"], ["partner", "Meu amor"], ["kids", "As crianças"], ["family", "A família toda"], ["pet", "Meu pet"]]) },
+        { key: "occasion", q: "Quando eles vão assistir?", options: opt([["morning", "Manhã de Natal"], ["eve", "Véspera de Natal"], ["anytime", "Sem motivo"]]) },
+        { key: "relationship", q: "É seu/sua…", options: opt([["parent", "Pai ou mãe"], ["partner", "Amor"], ["grandparent", "Avô ou avó"], ["family", "Família"], ["friend", "Melhor amigo"]]) },
+        { key: "memory", q: "Uma lembrança favorita juntos?", options: [] },
+        { key: "feeling", q: "Como eles devem se sentir no final?", options: opt([["tears", "Lágrimas de alegria"], ["loved", "Amados"], ["laughing", "Rindo"], ["remembered", "Lembrados"]]) },
+      ],
+    },
+    de: {
+      step: (n) => "Schritt " + n + " von 6", last: "Letzter Schritt — Ihr Foto", free: "Kostenlose Vorschau · keine Karte nötig",
+      skip: "Überspringen — nur ein Foto hochladen", back: "← Zurück",
+      memoryPh: "Optional – z. B. Plätzchen backen bei ihr zu Hause", memoryLabel: "Eine Lieblingserinnerung zusammen (optional)",
+      cont: "Weiter", skipOne: "Diese überspringen",
+      photoTitle: "Fügen Sie ihr Foto hinzu", photoSub: "Wir erstellen Ihr kostenloses Poster sofort. Zahlen Sie nur, wenn es Ihnen gefällt.",
+      progress: "Ihr Weihnachtsfilm entsteht",
+      greet: (who) => "Frohe Weihnachten" + (who ? ", " + who : "") + "!",
+      steps: [
+        { key: "who", q: "Für wen ist dieser Film?", options: opt([["mom", "Mama"], ["dad", "Papa"], ["grandma", "Oma"], ["partner", "Mein Schatz"], ["kids", "Die Kinder"], ["family", "Die ganze Familie"], ["pet", "Mein Haustier"]]) },
+        { key: "occasion", q: "Wann werden sie ihn sehen?", options: opt([["morning", "Weihnachtsmorgen"], ["eve", "Heiligabend"], ["anytime", "Einfach so"]]) },
+        { key: "relationship", q: "Es ist Ihr/Ihre…", options: opt([["parent", "Mutter oder Vater"], ["partner", "Partner"], ["grandparent", "Oma oder Opa"], ["family", "Familie"], ["friend", "Bester Freund"]]) },
+        { key: "memory", q: "Eine Lieblingserinnerung zusammen?", options: [] },
+        { key: "feeling", q: "Wie sollen sie sich am Ende fühlen?", options: opt([["tears", "Freudentränen"], ["loved", "Geliebt"], ["laughing", "Lachend"], ["remembered", "In Erinnerung"]]) },
+      ],
+    },
+  };
+  const QT = QUIZ_T[locale];
+  const QUIZ = QT.steps;
   function quizAdvance(key: string, value: string) {
     const next = { ...quiz, [key]: value };
     setQuiz(next);
     const step = quizStep + 1;
     setQuizStep(step);
-    try { sessionStorage.setItem("mcv:quiz", JSON.stringify({ ...next, memory: quizMemory })); } catch { /* ignore */ }
+    try { sessionStorage.setItem(locale === "en" ? "mcv:quiz" : "mcv:quiz:" + locale, JSON.stringify({ ...next, memory: quizMemory })); } catch { /* ignore */ }
     if (step >= 5) {
       if (!quizDoneRef.current) { quizDoneRef.current = true; trackFunnel("quiz_complete", locale); }
       // Prefill the dedication (existing 120-char message field); the buyer can edit it on the photo screen.
       if (!message.trim()) {
-        const who = next.who && next.who !== "Whole family" && next.who !== "Pet" ? next.who : "";
-        const dedication = (quizMemory.trim() || ("Merry Christmas" + (who ? ", " + who : "") + "!")).slice(0, MAX_MESSAGE);
+        const whoOpt = QUIZ[0].options.find((o) => o.v === next.who);
+        const who = whoOpt && next.who !== "family" && next.who !== "pet" ? whoOpt.label : "";
+        const dedication = (quizMemory.trim() || QT.greet(who)).slice(0, MAX_MESSAGE);
         setMessage(dedication);
       }
+      // Ad landings (/pt-br/start, /de/start): step 6 is the configurator itself (price + Pix/card CTA).
+      if (isStart) setQuizActive(false);
     }
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -884,10 +955,10 @@ export default function CreateForm({ locale, config, variant = "default", startH
   }
   const quizBlock = showQuiz ? (
     <section className="space-y-4" data-testid="quiz" data-step={quizStep}>
-      <div className="space-y-1" role="progressbar" aria-valuemin={0} aria-valuemax={6} aria-valuenow={quizStep + 1} aria-label={"Step " + (quizStep + 1) + " of 6"}>
+      <div className="space-y-1" role="progressbar" aria-valuemin={0} aria-valuemax={6} aria-valuenow={quizStep + 1} aria-label={QT.step(quizStep + 1)}>
         <div className="flex items-center justify-between text-[13px] font-extrabold text-pine">
-          <span>{quizStep < 5 ? "Step " + (quizStep + 1) + " of 6" : "Last step — your photo"}</span>
-          <span>Free preview · no card needed</span>
+          <span>{quizStep < 5 ? QT.step(quizStep + 1) : QT.last}</span>
+          <span>{QT.free}</span>
         </div>
         <div className="h-2 w-full overflow-hidden rounded-full bg-pine/15">
           <div className="h-full rounded-full bg-gradient-to-r from-pine to-[#2E8B57] transition-[width] duration-500" style={{ width: ((quizStep + 1) / 6) * 100 + "%" }} />
@@ -902,42 +973,40 @@ export default function CreateForm({ locale, config, variant = "default", startH
                 type="text"
                 value={quizMemory}
                 maxLength={MAX_MESSAGE}
-                placeholder="Optional — e.g. baking cookies at her house"
-                aria-label="A favorite memory together (optional)"
+                placeholder={QT.memoryPh}
+                aria-label={QT.memoryLabel}
                 className="field !min-h-[56px] !text-lg"
                 onChange={(e) => setQuizMemory(e.target.value)}
               />
               <button type="button" data-testid="quiz-memory-continue" onClick={() => quizAdvance("memory", quizMemory.trim())} className="btn btn-red !min-h-[60px] !text-xl">
-                {quizMemory.trim() ? "Continue" : "Skip this one"}
+                {quizMemory.trim() ? QT.cont : QT.skipOne}
               </button>
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-2" data-testid="quiz-options">
-              {QUIZ[quizStep].options.map((opt) => (
+              {QUIZ[quizStep].options.map((o) => (
                 <button
-                  key={opt}
+                  key={o.v}
                   type="button"
-                  data-quiz-option={opt}
-                  onClick={() => quizAdvance(QUIZ[quizStep].key, opt)}
-                  className={"flex min-h-[64px] items-center justify-center rounded-2xl border-[3px] px-3 text-center text-[18px] font-extrabold leading-tight shadow-sm active:scale-[0.98] " + (quiz[QUIZ[quizStep].key] === opt ? "border-berry bg-white text-berry" : "border-pine/30 bg-paper text-pine")}
+                  data-quiz-option={o.v}
+                  onClick={() => quizAdvance(QUIZ[quizStep].key, o.v)}
+                  className={"flex min-h-[64px] items-center justify-center rounded-2xl border-[3px] px-3 text-center text-[18px] font-extrabold leading-tight shadow-sm active:scale-[0.98] " + (quiz[QUIZ[quizStep].key] === o.v ? "border-berry bg-white text-berry" : "border-pine/30 bg-paper text-pine")}
                 >
-                  {opt}
+                  {o.label}
                 </button>
               ))}
             </div>
           )}
           {quizStep === 0 ? (
             <button type="button" data-testid="quiz-skip" onClick={quizSkip} className="mx-auto block min-h-[48px] px-4 text-[16px] font-bold text-pine underline underline-offset-4">
-              Skip — just upload a photo
+              {QT.skip}
             </button>
           ) : null}
         </>
       ) : (
         <>
-          <h1 className="text-center font-heading text-[28px] font-semibold leading-tight text-berry">Add their photo</h1>
-          <p className="text-center text-[16px] font-bold leading-snug text-ink/80">
-            We will make your free poster right away. Pay only if you love it.
-          </p>
+          <h1 className="text-center font-heading text-[28px] font-semibold leading-tight text-berry">{QT.photoTitle}</h1>
+          <p className="text-center text-[16px] font-bold leading-snug text-ink/80">{QT.photoSub}</p>
           {pickerBlock}
           {namesBlock}
           {messageBlock}
@@ -951,13 +1020,13 @@ export default function CreateForm({ locale, config, variant = "default", startH
       )}
       {quizStep > 0 && !makingPreview ? (
         <button type="button" data-testid="quiz-back" onClick={() => setQuizStep(quizStep - 1)} className="mx-auto block min-h-[44px] px-4 text-[15px] font-bold text-pine underline underline-offset-4">
-          ← Back
+          {QT.back}
         </button>
       ) : null}
     </section>
   ) : null;
   const stepPct = showQuiz ? 15 + quizStep * 12 : pixFor || bumpOpen || busy ? 100 : resultShowing || samplePreview ? 85 : photoReady ? 55 : 20;
-  const stepLabel = showQuiz ? "Making their Christmas film" : stepPct === 100 ? F.progress4 : stepPct === 85 ? F.progress3 : stepPct === 55 ? F.progress2 : F.progress1;
+  const stepLabel = showQuiz ? QT.progress : stepPct === 100 ? F.progress4 : stepPct === 85 ? F.progress3 : stepPct === 55 ? F.progress2 : F.progress1;
   const nameDisplay = names.map((n) => n.trim()).filter(Boolean).join(" & ") || U.defaultName;
   const ownTitle = fill(F.ownershipTitle, { names: nameDisplay });
   const sampleView = samplePreview && !cartoon && !bonus ? (
@@ -1058,7 +1127,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
         </section>
       )}
 
-      {showForm && isStart && !bonus && (
+      {showForm && isStart && !bonus && !showQuiz && (
         <section className="space-y-2.5 rounded-3xl border-4 border-gold bg-paper p-3 shadow-sm" data-testid="start-configurator">
           {startHeader}
           <ProofLine text={F.proofLine} className="!justify-start !text-left !text-[13.5px]" />

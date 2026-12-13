@@ -39,7 +39,7 @@ export const HOME_T = {
     guarantee: "Si no te encanta, te devolvemos tu dinero.",
     see: "Mira lo que recibes",
     how: "Cómo funciona",
-    steps: ["Elige una foto.", "Escribe los nombres.", "Mira tu vista previa gratis — paga {video} solo si te encanta.", "Recibe tu video por correo en unos minutos."],
+    steps: ["Dinos para quién es.", "Agrega tu foto.", "Mira tu póster gratis primero.", "Tu película llega por correo."],
     qa: "Preguntas frecuentes",
     sticky: "Crear mi video",
     faqs: [
@@ -66,7 +66,7 @@ export const HOME_T = {
     guarantee: "Amou ou seu dinheiro de volta.",
     see: "Veja o que você recebe",
     how: "Como funciona",
-    steps: ["Escolha uma foto.", "Escreva os nomes.", "Veja sua prévia grátis primeiro — pague R$ 99,90 só se amar.", "Receba seu vídeo por e-mail em poucos minutos."],
+    steps: ["Conte para quem é.", "Envie sua foto.", "Veja seu pôster grátis primeiro.", "Seu filme chega por e-mail."],
     qa: "Perguntas frequentes",
     sticky: "Criar meu vídeo",
     faqs: [

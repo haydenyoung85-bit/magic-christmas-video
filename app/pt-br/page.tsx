@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import PtBrHome from "@/components/PtBrHome";
+import HomeContent from "@/components/HomeContent";
 import { getSiteConfig } from "@/lib/site-config";
 import { fill, priceVars } from "@/lib/site-config-shared";
 
@@ -20,7 +20,7 @@ export default async function HomePtBr() {
   const config = await getSiteConfig();
   return (
     <div lang="pt-BR">
-      <PtBrHome config={config} />
+      <HomeContent locale="pt-br" config={config} />
     </div>
   );
 }
