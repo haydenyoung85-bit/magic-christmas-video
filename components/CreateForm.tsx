@@ -584,7 +584,7 @@ export default function CreateForm({ locale }: { locale: Locale }) {
         type="tel"
         inputMode="tel"
         autoComplete="tel-national"
-        className="field"
+        className="field !text-base"
         value={whatsapp}
         placeholder="WhatsApp (opcional) — ex: (11) 99999-9999"
         onChange={(e) => setWhatsapp(e.target.value)}
@@ -629,7 +629,7 @@ export default function CreateForm({ locale }: { locale: Locale }) {
           data-testid="result-buy"
           onClick={() => void goToCheckout("photo")}
           disabled={busy}
-          className="btn btn-red mt-2 !min-h-[58px] !px-3 !text-2xl leading-tight disabled:opacity-70"
+          className="btn btn-red mt-2 !min-h-[58px] !px-3 !text-xl leading-tight disabled:opacity-70"
         >
           {busy ? t.oneMoment : `Quero a foto — ${qPhoto.label}`}
         </button>
@@ -639,7 +639,7 @@ export default function CreateForm({ locale }: { locale: Locale }) {
         <h2 className="font-heading text-2xl font-semibold text-pine">🎬 Vídeo Completo</h2>
         <p className="text-xl">{priceLine(qVideo)}</p>
         {bundleBox}
-        <button type="button" onClick={() => void goToCheckout("video")} disabled={busy} className="btn btn-green mt-1 !min-h-[58px] !px-3 !text-2xl leading-tight disabled:opacity-70">
+        <button type="button" onClick={() => void goToCheckout("video")} disabled={busy} className="btn btn-green mt-1 !min-h-[58px] !px-3 !text-xl leading-tight disabled:opacity-70">
           {busy ? t.oneMoment : ptVideoBtnText}
         </button>
       </div>

@@ -76,14 +76,14 @@ export default function PtBrHome() {
 
         <div className="relative rounded-3xl border-4 border-berry bg-paper p-4 shadow-md">
           <span className="absolute -top-3.5 left-4 rounded-full bg-berry px-3 py-0.5 text-sm font-extrabold text-white">Comece por aqui</span>
-          <h3 className="font-heading text-2xl font-semibold text-berry">📸 Foto Mágica — {pho.reg.label}</h3>
+          <h3 className="font-heading text-2xl font-semibold text-berry">📸 Foto Mágica — <span className="whitespace-nowrap">{pho.reg.label}</span></h3>
           <p className="text-xl font-bold text-pine">{pho.pix.label} no Pix <span className="text-base font-semibold text-ink/70">(+ {pho.pix.iofLabel} IOF = {pho.pix.totalLabel} total)</span></p>
           <p className="mt-1 text-lg">Sua foto vira um cartão de Natal de desenho animado, sem marca d’água. O jeito mais fácil de começar.</p>
           <p className="mt-2 rounded-xl bg-white p-2 text-lg font-bold text-pine">Gostou? Faça o upgrade para vídeo por +{upg.reg.label} <span className="font-semibold text-ink/70">({upg.pix.label} no Pix)</span></p>
         </div>
 
         <div className="rounded-3xl border-4 border-pine bg-paper p-4 shadow-md">
-          <h3 className="font-heading text-2xl font-semibold text-pine">🎬 Vídeo Completo — {vid.reg.label}</h3>
+          <h3 className="font-heading text-2xl font-semibold text-pine">🎬 Vídeo Completo — <span className="whitespace-nowrap">{vid.reg.label}</span></h3>
           <p className="text-xl font-bold text-pine">{vid.pix.label} no Pix <span className="text-base font-semibold text-ink/70">(+ {vid.pix.iofLabel} IOF = {vid.pix.totalLabel} total)</span></p>
           <p className="mt-1 text-lg">Vídeo animado com música e neve caindo, entregue no seu e-mail (e no WhatsApp, se quiser).</p>
           <p className="mt-2 rounded-xl bg-white p-2 text-lg font-bold text-pine">+ 2º vídeo por +R$ 49,90 <span className="font-semibold text-ink/70">(os dois por {vid.bun.label} · {vid.bunPix.label} no Pix)</span></p>
