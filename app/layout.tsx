@@ -43,7 +43,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         />
         <SiteHeader />
         <main className="mx-auto max-w-md px-4 py-5">{children}</main>
-        <SiteFooter text={per((l) => c.copy[l].footer)} />
+        <SiteFooter text={per((l) => (/oklahoma/i.test(c.copy[l].footer ?? "") ? "" : c.copy[l].footer))} />
       </body>
     </html>
   );
