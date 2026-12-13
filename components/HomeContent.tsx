@@ -10,14 +10,22 @@ import PtTrustLines from "@/components/PtTrustLines";
 import { ExamplesRow, StepsVisual } from "@/components/LandingBits";
 import { localePath, money, type Locale } from "@/lib/locale";
 import { homeData } from "@/lib/home-data";
-import { priceTable, type SiteConfig } from "@/lib/site-config-shared";
+import { fillAll, priceTable, type SiteConfig } from "@/lib/site-config-shared";
+import { Closers, ProofLine, TierGrid, type Tier } from "@/components/Funnel";
 
 /** EN / ES landing page: same layout as /pt-br (hero video + inset photo, trust strip, slider, photo-first price cards), in USD with no Pix. */
 export default function HomeContent({ locale, config }: { locale: Locale; config: SiteConfig }) {
-  const { t, steps, faqs, examples, hero, slider, toggles, heroNames, testimonials, trustLines } = homeData(config, locale);
+  const { t, steps, faqs, examples, hero, slider, toggles, heroNames, testimonials, trustLines, vars } = homeData(config, locale);
+  const F = fillAll(config.copy[locale].funnel, vars);
   const create = localePath(locale, "/create");
   const P = priceTable(config, locale, "card");
   const m = (c: number) => money(c, "usd");
+  const tiers: Tier[] = [
+    ...(toggles.showPhotoEntry ? [{ id: "photo" as const, title: F.tierPhoto, price: m(P.photo), desc: F.tierPhotoDesc }] : []),
+    { id: "video", title: F.tierVideo, price: m(P.video), desc: F.tierVideoDesc },
+    { id: "bundle", title: F.tierBundle, price: m(P.video + P.bundleAddOn), strike: m(P.video * 2), desc: F.tierBundleDesc },
+  ];
+  const closers = <Closers deadline={F.deadlineLine} guarantee={F.guaranteeLine} />;
 
   return (
     <div className="space-y-6 pb-24 md:pb-0">
@@ -26,10 +34,11 @@ export default function HomeContent({ locale, config }: { locale: Locale; config
 
       <section className="space-y-3 text-center">
         <h1 className="font-heading text-[1.75rem] font-semibold leading-tight text-berry sm:text-4xl">{t.title}</h1>
-        <p className="text-base font-bold leading-snug text-pine sm:text-lg">{t.sub}</p>
+        <p className="text-base font-bold leading-snug text-pine sm:text-lg" data-testid="emotion-line">{F.emotionLine}</p>
         {toggles.showHeroNames ? <HeroNames lead={t.heroNamesLead} names={heroNames} /> : null}
-        <PtHeroVideo ex={hero} photoLabel={t.sliderBefore} filmLabel={t.sliderAfter} />
+        <PtHeroVideo ex={hero} photoLabel={t.sliderBefore} filmLabel={t.sliderAfter} caption={F.pairCaption} />
         <Link id="hero-cta" href={create} className="btn btn-red !min-h-[66px] !text-2xl">{t.cta}</Link>
+        <ProofLine text={F.proofLine} className="-mt-1" />
         <p className="text-base font-bold leading-snug text-pine sm:text-lg">{t.price}</p>
       </section>
 
@@ -47,29 +56,14 @@ export default function HomeContent({ locale, config }: { locale: Locale; config
       ) : null}
 
       <section className="space-y-3" data-testid="pricing">
-        <h2 className="text-center font-heading text-3xl font-semibold text-pine">{t.pricingTitle}</h2>
+        <h2 className="text-center font-heading text-3xl font-semibold text-pine">{F.tiersTitle || t.pricingTitle}</h2>
 
-        {toggles.showPhotoEntry ? (
-          <div className="relative rounded-3xl border-4 border-berry bg-paper p-4 shadow-md">
-            <span className="absolute -top-3.5 left-4 rounded-full bg-berry px-3 py-0.5 text-sm font-extrabold text-white">{t.photoTag}</span>
-            <h3 className="font-heading text-2xl font-semibold text-berry">{t.photoTitle} — <span className="whitespace-nowrap">{m(P.photo)}</span></h3>
-            <p className="mt-1 text-lg">{t.photoText}</p>
-            <p className="mt-2 rounded-xl bg-white p-2 text-lg font-bold text-pine">{t.photoUpgrade}</p>
-          </div>
-        ) : null}
-
-        <div className="rounded-3xl border-4 border-pine bg-paper p-4 shadow-md">
-          <h3 className="font-heading text-2xl font-semibold text-pine">{t.videoTitle} — <span className="whitespace-nowrap">{m(P.video)}</span></h3>
-          <p className="mt-1 text-lg">{t.videoText}</p>
-        </div>
-
-        <div className="rounded-3xl border-4 border-gold bg-paper p-4 shadow-md" data-testid="bundle-card">
-          <h3 className="font-heading text-2xl font-semibold text-pine">🎁 {t.videoBundle}</h3>
-          <p className="mt-1 text-xl font-bold text-pine">{t.videoBundleTotal}</p>
-        </div>
-
+        <p className="text-center text-base font-bold text-ink/80">{t.sub}</p>
+        <TierGrid tiers={tiers} badge={F.mostChosen} hrefs={{ photo: create + "?plan=photo", video: create + "?plan=video", bundle: create + "?plan=bundle" }} />
+        {toggles.showPhotoEntry ? <p className="text-center text-sm font-bold text-pine">{t.photoUpgrade}</p> : null}
         <p className="text-center text-base text-ink/75">{t.payNote}</p>
         <Link href={create} className="btn btn-red">{t.cta}</Link>
+        {closers}
         <p className="text-center text-lg font-bold text-pine">{t.pricingFoot}</p>
       </section>
 
@@ -97,6 +91,8 @@ export default function HomeContent({ locale, config }: { locale: Locale; config
       ) : null}
 
       <Link id="final-cta" href={create} className="btn btn-red">{t.cta}</Link>
+      <ProofLine text={F.proofLine} className="-mt-3" />
+      {closers}
       {toggles.showStickyCta ? <StickyCreateButton href={create} label={t.sticky} /> : null}
     </div>
   );

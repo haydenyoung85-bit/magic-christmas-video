@@ -23,6 +23,8 @@ export interface LangCopy {
   create: Record<string, string>;
   delivery: Record<string, string>;
   email: { abandonedSubject: string; abandonedHeading: string; abandonedBody: string; abandonedButton: string };
+  /** Conversion funnel copy (proof line, closers, head-start bar, ownership, 3 tiers, half-price add-on). */
+  funnel: Record<string, string>;
 }
 
 export interface SiteConfig {
@@ -96,6 +98,88 @@ const PT_FAQS: Faq[] = [
   { q: "É uma assinatura?", a: "Não. Um pagamento, nada de mensalidade." },
 ];
 
+const FUNNEL_EN: Record<string, string> = {
+  proofLine: "★★★★★ 4.98 · 868 of 874 people gave 5 stars",
+  deadlineLine: "🎄 Order by Dec 22 for Christmas",
+  guaranteeLine: "🛡️ 14-day money-back guarantee",
+  emotionLine: "Made for the look on Mom's face on Christmas morning.",
+  pairCaption: "Your real photo ➜ your own Christmas movie",
+  progress1: "Step 1 of 3 · Takes under 60 seconds",
+  progress2: "Step 2 of 3 · Photo ready — see your free preview",
+  progress3: "Step 3 of 3 · Your movie is ready to unlock",
+  progress4: "Almost done — unlocking your movie",
+  ownershipTitle: "🎬 {names}'s Christmas Movie Poster is ready!",
+  ownershipSub: "You just made this — see your own movie poster before paying a cent. Unlock it and it's yours to keep forever.",
+  tiersTitle: "Pick your Christmas gift",
+  mostChosen: "⭐ Most Chosen",
+  tierPhoto: "📸 Magic Photo",
+  tierPhotoDesc: "Christmas card, no watermark",
+  tierVideo: "🎬 Full Christmas Video",
+  tierVideoDesc: "Movie with music & falling snow",
+  tierBundle: "🎁 2-Video Family Bundle",
+  tierBundleDesc: "2nd video half price",
+  buyPhoto: "Get My Photo — {price}",
+  bumpTitle: "🎁 50% OFF Add-On: Add a 2nd Christmas video for just +{addOn} (reg. {reg})",
+  bumpSub: "Make one for the other side of the family too — one tap.",
+  bumpHeading: "One more gift before checkout?",
+  bumpContinue: "Continue to secure checkout — {total}",
+  bumpNo: "No thanks, just one video",
+};
+const FUNNEL_ES: Record<string, string> = {
+  proofLine: "★★★★★ 4.98 · 868 de 874 personas dieron 5 estrellas",
+  deadlineLine: "🎄 Pide antes del 22 de dic para Navidad",
+  guaranteeLine: "🛡️ Garantía de devolución de 14 días",
+  emotionLine: "Hecho para emocionar a tu familia en Navidad.",
+  pairCaption: "Tu foto real ➜ tu propia película de Navidad",
+  progress1: "Paso 1 de 3 · Toma menos de 1 minuto",
+  progress2: "Paso 2 de 3 · Foto lista — mira tu vista previa gratis",
+  progress3: "Paso 3 de 3 · Tu película está lista",
+  progress4: "Casi listo — desbloqueando tu película",
+  ownershipTitle: "🎬 ¡El póster de la película de Navidad de {names} está listo!",
+  ownershipSub: "Acabas de crearlo — mira tu propio póster antes de pagar un centavo. Desbloquéalo y es tuyo para siempre.",
+  tiersTitle: "Elige tu regalo de Navidad",
+  mostChosen: "⭐ Más elegido",
+  tierPhoto: "📸 Foto Mágica",
+  tierPhotoDesc: "Tarjeta navideña sin marca de agua",
+  tierVideo: "🎬 Video de Navidad Completo",
+  tierVideoDesc: "Película con música y nieve",
+  tierBundle: "🎁 Paquete Familiar 2 Videos",
+  tierBundleDesc: "2.º video a mitad de precio",
+  buyPhoto: "Quiero mi foto — {price}",
+  bumpTitle: "🎁 Extra al 50% OFF: Agrega un 2.º video por solo +{addOn} (normal {reg})",
+  bumpSub: "Haz otro para el otro lado de la familia — con un toque.",
+  bumpHeading: "¿Un regalo más antes de pagar?",
+  bumpContinue: "Continuar al pago seguro — {total}",
+  bumpNo: "No, gracias, solo un video",
+};
+const FUNNEL_PT: Record<string, string> = {
+  proofLine: "★★★★★ 4,98 · 868 de 874 pessoas deram 5 estrelas",
+  deadlineLine: "🎄 Peça até 22/12 para o Natal",
+  guaranteeLine: "🛡️ Garantia de 14 dias ou seu dinheiro de volta",
+  emotionLine: "Feito para emocionar sua família na noite de Natal.",
+  pairCaption: "Sua foto de verdade ➜ seu próprio filme de Natal",
+  progress1: "Passo 1 de 3 · Leva menos de 1 minuto",
+  progress2: "Passo 2 de 3 · Foto pronta — veja a prévia grátis",
+  progress3: "Passo 3 de 3 · Seu filme está pronto",
+  progress4: "Quase lá — liberando seu filme",
+  ownershipTitle: "🎬 O Filme de Natal de {names} está pronto!",
+  ownershipSub: "Vocês acabaram de criar isso — veja o seu próprio pôster antes de pagar um centavo. Libere e ele é seu para sempre.",
+  tiersTitle: "Escolha seu presente de Natal",
+  mostChosen: "⭐ Mais escolhido",
+  tierPhoto: "📸 Foto Mágica",
+  tierPhotoDesc: "Cartão de Natal sem marca d’água",
+  tierVideo: "🎬 Vídeo de Natal Completo",
+  tierVideoDesc: "Filme com música e neve caindo",
+  tierBundle: "🎁 Pacote Família 2 Vídeos",
+  tierBundleDesc: "2º vídeo pela metade do preço",
+  buyPhoto: "Quero a foto — {price}",
+  bumpTitle: "🎁 Extra pela metade do preço: Adicione um 2º vídeo de Natal por +{addOn}",
+  bumpSub: "Faça outro para o outro lado da família — com 1 toque.",
+  bumpHeading: "Mais um presente antes de pagar?",
+  bumpContinue: "Continuar para o pagamento seguro — {total}",
+  bumpNo: "Não, obrigado, só um vídeo",
+};
+
 const placeholderTestimonials = (): Testimonial[] => [1, 2, 3].map((n) => ({ quote: "[Depoimento " + n + " — aguardando aprovação]", who: "[Nome — Cidade, UF]", approved: false }));
 
 export const DEFAULT_CONFIG: SiteConfig = {
@@ -129,6 +213,7 @@ export const DEFAULT_CONFIG: SiteConfig = {
       create: strings(CREATE_T.en),
       delivery: strings(DELIVERY_T.en),
       email: { abandonedSubject: "Your Christmas video is waiting 🎄", abandonedHeading: "Your Christmas video is waiting", abandonedBody: "Your Christmas video is waiting — finish it for {video} and it will be in your inbox in a few minutes.", abandonedButton: "Finish My Video" },
+      funnel: FUNNEL_EN,
     },
     es: {
       seo: { title: "Video Mágico de Navidad — Video de Navidad con tu foto", description: "Convierte cualquier foto en un video mágico de Navidad. {video} pago único." },
@@ -144,6 +229,7 @@ export const DEFAULT_CONFIG: SiteConfig = {
       create: strings(CREATE_T.es),
       delivery: strings(DELIVERY_T.es),
       email: { abandonedSubject: "Tu video de Navidad te está esperando 🎄", abandonedHeading: "Tu video de Navidad te está esperando", abandonedBody: "Tu video de Navidad te está esperando — termínalo por {video} y llegará a tu correo en unos minutos.", abandonedButton: "Terminar mi video" },
+      funnel: FUNNEL_ES,
     },
     "pt-br": {
       seo: { title: "Vídeo Mágico de Natal — Seu filme de Natal com a sua foto", description: "Transforme qualquer foto em um vídeo mágico de Natal. Prévia grátis. {pixPct}% OFF no Pix." },
@@ -159,6 +245,7 @@ export const DEFAULT_CONFIG: SiteConfig = {
       create: strings(CREATE_T["pt-br"]),
       delivery: strings(DELIVERY_T["pt-br"]),
       email: { abandonedSubject: "Seu vídeo de Natal está esperando por você 🎄", abandonedHeading: "Seu vídeo de Natal está esperando por você", abandonedBody: "Seu vídeo de Natal está esperando — finalize por {video} e ele chega no seu e-mail em poucos minutos.", abandonedButton: "Finalizar meu vídeo" },
+      funnel: FUNNEL_PT,
     },
   },
 };
@@ -258,7 +345,7 @@ export function fillAll<T extends Record<string, string>>(o: T, vars: Record<str
 
 /** Public subset sent to the browser (everything is public copy/prices anyway, but keep it lean). */
 export function publicConfig(c: SiteConfig, locale: Locale) {
-  return { prices: c.prices, toggles: c.toggles, support: { whatsapp: c.settings.supportWhatsapp }, copy: { create: c.copy[locale].create, delivery: c.copy[locale].delivery, trustLines: c.copy[locale].trustLines } };
+  return { prices: c.prices, toggles: c.toggles, support: { whatsapp: c.settings.supportWhatsapp }, copy: { create: c.copy[locale].create, delivery: c.copy[locale].delivery, trustLines: c.copy[locale].trustLines, funnel: c.copy[locale].funnel } };
 }
 export type PublicConfig = ReturnType<typeof publicConfig>;
 

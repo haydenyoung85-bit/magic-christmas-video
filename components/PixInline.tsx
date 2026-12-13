@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getAttrib, trackFunnel } from "@/components/FunnelTracker";
 import { pixelTrack } from "@/lib/pixel";
+import { BumpBox, Closers } from "@/components/Funnel";
 
 type Qr = { png: string; svg: string; data: string; expiresAt: number };
 
@@ -65,6 +66,9 @@ export interface PixInlineProps {
   admin?: string;
   /** Demo QR (screenshots/tests only): skips the form and shows this QR. */
   demo?: Qr | null;
+  /** Half-price 2nd-video add-on shown right after "yes" (before the QR is generated). */
+  bump?: { checked: boolean; onChange: (v: boolean) => void; title: string; sub?: string; reg: string; add: string };
+  closers?: { deadline: string; guarantee: string };
 }
 
 export default function PixInline(p: PixInlineProps) {
@@ -201,6 +205,7 @@ export default function PixInline(p: PixInlineProps) {
 
         {step === "form" && (
           <form onSubmit={generate} className="mt-2 space-y-2.5" noValidate>
+            {p.bump ? <BumpBox {...p.bump} /> : null}
             <p className="text-sm text-ink/75">O Pix pede só 3 dados do pagador (exigência do banco). Seu CPF vai direto para o processador de pagamento e não fica salvo com a gente.</p>
             <label className="block text-base font-bold">Nome completo
               <input ref={firstRef} className={fieldCls("payerName")} autoComplete="name" value={payerName} onChange={(e) => setPayerName(e.target.value)} placeholder="Maria da Silva" data-testid="pix-name" />
@@ -215,6 +220,7 @@ export default function PixInline(p: PixInlineProps) {
             <button type="submit" disabled={busy} className="btn btn-green !min-h-[56px] !text-xl disabled:opacity-70" data-testid="pix-generate">
               {busy ? "Gerando seu Pix…" : "Gerar QR Code Pix"}
             </button>
+            {p.closers ? <Closers deadline={p.closers.deadline} guarantee={p.closers.guarantee} small /> : null}
             <button type="button" onClick={p.onCard} className="mx-auto block min-h-[44px] text-base font-bold text-pine underline underline-offset-4">Prefere pagar no cartão? (Apple Pay · Google Pay)</button>
           </form>
         )}
@@ -237,6 +243,7 @@ export default function PixInline(p: PixInlineProps) {
               <li className="flex gap-2"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-berry font-extrabold text-white">2</span><span>Escolha <b>Pix Copia e Cola</b> (ou leia o QR)</span></li>
               <li className="flex gap-2"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-berry font-extrabold text-white">3</span><span>Pague e volte aqui — confirmamos sozinhos ✨</span></li>
             </ol>
+            {p.closers ? <Closers deadline={p.closers.deadline} guarantee={p.closers.guarantee} small /> : null}
             <p className="flex items-center justify-center gap-2 text-sm font-bold text-pine"><span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-pine" aria-hidden />Aguardando pagamento…</p>
             <button type="button" onClick={p.onCard} className="mx-auto block min-h-[44px] text-base font-bold text-pine underline underline-offset-4">Prefere pagar no cartão?</button>
           </div>

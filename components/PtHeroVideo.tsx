@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import type { Example } from "@/lib/examples";
 
 /** Above-the-fold autoplay example (muted, looping) with the customer's "before" photo as a small inset. */
-export default function PtHeroVideo({ ex, photoLabel = "Sua foto", filmLabel = "Seu filme" }: { ex: Example; photoLabel?: string; filmLabel?: string }) {
+export default function PtHeroVideo({ ex, photoLabel = "Sua foto", filmLabel = "Seu filme", caption }: { ex: Example; photoLabel?: string; filmLabel?: string; caption?: string }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const v = ref.current;
@@ -13,6 +13,7 @@ export default function PtHeroVideo({ ex, photoLabel = "Sua foto", filmLabel = "
     v.play().catch(() => {});
   }, []);
   return (
+    <figure className="mx-auto w-[224px] space-y-1">
     <div className="relative mx-auto aspect-[4/5] w-[224px] overflow-hidden rounded-3xl border-4 border-gold bg-pine shadow-lg" data-testid="pt-hero-video">
       {/* Poster shows instantly; bottom-anchored crop keeps the faces. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -29,12 +30,14 @@ export default function PtHeroVideo({ ex, photoLabel = "Sua foto", filmLabel = "
         aria-label="Exemplo de vídeo de Natal feito com uma foto de família"
         className="relative h-full w-full object-cover object-bottom"
       />
-      <div className="absolute bottom-2 left-2 w-[58px] overflow-hidden rounded-xl border-2 border-white bg-cream shadow-md">
+      <div className="absolute bottom-2 left-2 w-[70px] overflow-hidden rounded-xl border-2 border-white bg-cream shadow-md">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={ex.photo} alt="Foto original" className="aspect-[3/4] w-full object-cover" />
         <div className="bg-white py-0.5 text-center text-[10px] font-extrabold leading-none text-pine">{photoLabel}</div>
       </div>
       <span className="absolute right-2 top-2 rounded-full bg-berry px-2.5 py-0.5 text-sm font-extrabold text-white">{filmLabel}</span>
     </div>
+    {caption ? <figcaption data-testid="pair-caption" className="text-center text-[12.5px] font-extrabold leading-tight text-pine">{caption}</figcaption> : null}
+    </figure>
   );
 }

@@ -10,7 +10,7 @@ const TOGGLES: [keyof SiteConfig["toggles"], string][] = [
   ["showSnow", "Falling snow"], ["showAnnouncement", "Announcement banner"], ["showHeroNames", "Animated hero names"], ["showSlider", "Before/after slider"],
   ["showCarousel", "Examples carousel"], ["showSteps", "3-step visual"], ["showFaq", "FAQ"], ["showStickyCta", "Sticky mobile CTA"], ["showUrgency", "Christmas countdown"],
 ];
-const COPY: [string, string][] = [["home.title", "Headline"], ["home.sub", "Subheadline"], ["home.cta", "Main button"], ["home.sticky", "Sticky button"], ["announcement", "Announcement text"], ["create.title", "/create heading"], ["create.seePreview", "/create generate button"], ["seo.title", "SEO title"], ["seo.description", "SEO description"]];
+const COPY: [string, string][] = [["funnel.proofLine", "5-star proof line (under main button)"], ["funnel.deadlineLine", "Deadline closer"], ["funnel.guaranteeLine", "Guarantee closer"], ["funnel.emotionLine", "Emotional subhead"], ["home.title", "Headline"], ["home.sub", "Subheadline"], ["home.cta", "Main button"], ["home.sticky", "Sticky button"], ["announcement", "Announcement text"], ["create.title", "/create heading"], ["create.seePreview", "/create generate button"], ["seo.title", "SEO title"], ["seo.description", "SEO description"]];
 const fmt = (ts: number) => new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(ts));
 
 const api = () => { const k = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("key") : null; return "/api/admin/config" + (k ? "?key=" + encodeURIComponent(k) : ""); };

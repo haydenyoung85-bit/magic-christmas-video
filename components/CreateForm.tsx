@@ -7,7 +7,8 @@ import PixInline from "@/components/PixInline";
 import ChristmasLoader from "@/components/ChristmasLoader";
 import ExitReminder from "@/components/ExitReminder";
 import { pixelTrack, pixelTrackCustom } from "@/lib/pixel";
-import { currencyFor, qLang, type Locale } from "@/lib/locale";
+import { currencyFor, money, qLang, type Locale } from "@/lib/locale";
+import { BumpBox, Closers, HeadStartBar, ProofLine, TierGrid, type Tier, type TierId } from "@/components/Funnel";
 import type { Pay } from "@/lib/ptbr";
 import { CREATE_T } from "@/lib/copy-create";
 import { DEFAULT_CONFIG, fill, priceTable, priceVars, publicConfig, quote, type PublicConfig, type SiteConfig } from "@/lib/site-config-shared";
@@ -60,6 +61,9 @@ export default function CreateForm({ locale, config, variant = "default", startH
   const supportWa = (cfgP as { support?: { whatsapp?: string } }).support?.whatsapp ?? "";
   const PRICE = priceTable(cfgFull, locale);
   const U = UPLOAD_T[locale];
+  const F = Object.fromEntries(Object.entries({ ...DEFAULT_CONFIG.copy[locale].funnel, ...((cfgP.copy as { funnel?: Record<string, string> }).funnel ?? {}) }).map(([k, v]) => [k, fill(v, vars)])) as Record<string, string>;
+  const cur = currencyFor(locale);
+  const m = (c: number) => money(c, cur);
   const cameraRef = useRef<HTMLInputElement>(null);
   const libraryRef = useRef<HTMLInputElement>(null);
   const [photo, setPhoto] = useState<File | null>(null);
@@ -79,6 +83,8 @@ export default function CreateForm({ locale, config, variant = "default", startH
   const [admin, setAdmin] = useState("");
   const [sample, setSample] = useState(false);
   const [bundle, setBundle] = useState(false);
+  const [product, setProduct] = useState<"video" | "photo">("video");
+  const [bumpOpen, setBumpOpen] = useState<{ pay?: Pay } | null>(null);
   const isPt = locale === "pt-br";
   const [pay, setPay] = useState<Pay>("pix");
   const [whatsapp, setWhatsapp] = useState("");
@@ -106,6 +112,10 @@ export default function CreateForm({ locale, config, variant = "default", startH
     // /create?admin=<secret> skips payment (the server checks the secret).
     const q = new URLSearchParams(window.location.search);
     setAdmin(q.get("admin") ?? "");
+    // Landing tier links: ?plan=photo|video|bundle pre-selects that tier on the preview.
+    const plan = q.get("plan");
+    if (plan === "photo") setProduct("photo");
+    else if (plan === "bundle") setBundle(true);
     setSample(q.get("sample") === "1");
     const b = q.get("bonus");
     const tok = q.get("token");
@@ -389,6 +399,21 @@ export default function CreateForm({ locale, config, variant = "default", startH
     }
   }
 
+  /** "Yes" click on the unlock button: full video without the 2nd video gets the half-price add-on sheet first (PT-BR Pix shows it inside the Pix sheet). */
+  function buy(payOverride?: Pay) {
+    if (busy || makingPreview) return;
+    const pm = payOverride ?? pay;
+    if (product === "video" && !bundle && !(isPt && cartoon && pm === "pix")) {
+      setBumpOpen({ pay: payOverride });
+      return;
+    }
+    void goToCheckout(product, payOverride);
+  }
+  function selectTier(id: TierId) {
+    setProduct(id === "photo" ? "photo" : "video");
+    setBundle(id === "bundle");
+  }
+
   async function redeemBonus() {
     if (busy || !bonus) return;
     const cleanNames = checkDetails(true, false);
@@ -552,61 +577,58 @@ export default function CreateForm({ locale, config, variant = "default", startH
       </label>
     </fieldset>
   ) : null;
-  const ptVideoBtnText = fill(bundle ? t.videoBuyBundle : t.videoBuy, { price: qVideo.label });
+  const tier: TierId = product === "photo" ? "photo" : bundle ? "bundle" : "video";
+  const closersEl = <Closers deadline={F.deadlineLine} guarantee={F.guaranteeLine} />;
+  const tierPicker = (tiers: Tier[]) => <TierGrid tiers={tiers.filter((x) => x.id !== "photo" || showPhotoEntry)} badge={F.mostChosen} selected={tier} onSelect={selectTier} />;
+  // EN / ES (USD)
+  const enTiers: Tier[] = [
+    { id: "photo", title: F.tierPhoto, price: m(PRICE.photo), desc: F.tierPhotoDesc },
+    { id: "video", title: F.tierVideo, price: m(PRICE.video), desc: F.tierVideoDesc },
+    { id: "bundle", title: F.tierBundle, price: m(PRICE.video + PRICE.bundleAddOn), strike: m(PRICE.video * 2), desc: F.tierBundleDesc },
+  ];
+  const enBuyText = product === "photo" ? fill(F.buyPhoto, { price: m(PRICE.photo) }) : bundle ? t.buyBundle : t.buy;
+  // PT-BR (BRL): prices follow the chosen payment (Pix / card); /pt-br/start is Pix-first with its ad price.
+  const ptTiers = (pm: Pay): Tier[] => {
+    const ph = ptQuote("photo", false, pm), v1 = ptQuote("video", false, pm), v2 = ptQuote("video", true, pm);
+    const sub = pm === "pix" ? "no Pix" : undefined;
+    return [
+      { id: "photo", title: F.tierPhoto, price: ph.label, sub, desc: F.tierPhotoDesc },
+      { id: "video", title: F.tierVideo, price: v1.label, sub, desc: F.tierVideoDesc },
+      { id: "bundle", title: F.tierBundle, price: v2.label, sub, strike: money(v1.cents * 2, "brl"), desc: F.tierBundleDesc },
+    ];
+  };
+  const qCard = ptQuote("video", bundle, "card");
+  const qPixVideo = ptQuote("video", bundle, "pix");
+  const qPixPhoto = ptQuote("photo", false, "pix");
+  const stickyPixText = product === "photo" ? "Quero a foto no Pix — " + qPixPhoto.label : "Quero a versão completa no Pix — " + qPixVideo.label;
+  const ptMainText = product === "photo" ? (pay === "pix" ? stickyPixText : fill(t.photoBuy, { price: qPhoto.label })) : pay === "pix" ? stickyPixText : fill(bundle ? t.videoBuyBundle : t.videoBuy, { price: qVideo.label });
+  const ptMain = (pm?: Pay) => (product === "photo" ? void goToCheckout("photo", pm) : buy(pm));
   const ptBuyBlock = isPt ? (
     <div className="space-y-3" data-testid="pt-buy">
+      {tierPicker(ptTiers(pay))}
+      {product === "photo" ? <p className="text-center text-sm font-bold text-pine">{fill(t.upgradeNote, { upgrade: ptQuote("upgrade", false, "card").label, upgradePix: pay === "pix" ? " (" + qUpg.label + " no Pix)" : "" })}</p> : null}
+      {payBlock}
+      {pay === "pix" && (product === "photo" ? qPhoto : qVideo).iof > 0 ? <p className="text-center text-sm text-ink/60">{priceLine(product === "photo" ? qPhoto : qVideo)}</p> : null}
+      <button ref={buyBtnRef} type="button" data-testid="result-buy" onClick={() => ptMain()} disabled={busy} className="btn btn-green !min-h-[58px] !px-3 !text-xl leading-tight disabled:opacity-70">
+        {busy ? t.oneMoment : ptMainText}
+      </button>
+      {closersEl}
       {emailBlock}
       {waBlock}
-      {payBlock}
-      {showPhotoEntry ? <div className="rounded-3xl border-4 border-berry bg-paper p-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="font-heading text-2xl font-semibold text-berry">{t.photoCardTitle}</h2>
-          <span className="rounded-full bg-berry px-2.5 py-0.5 text-sm font-extrabold text-white">{t.photoCardTag}</span>
-        </div>
-        <p className="text-xl">{priceLine(qPhoto)}</p>
-        <button
-          ref={buyBtnRef}
-          type="button"
-          data-testid="result-buy"
-          onClick={() => void goToCheckout("photo")}
-          disabled={busy}
-          className="btn btn-red mt-2 !min-h-[58px] !px-3 !text-xl leading-tight disabled:opacity-70"
-        >
-          {busy ? t.oneMoment : fill(t.photoBuy, { price: qPhoto.label })}
-        </button>
-        <p className="mt-2 text-base font-bold text-pine">{fill(t.upgradeNote, { upgrade: ptQuote("upgrade", false, "card").label, upgradePix: pay === "pix" ? ` (${qUpg.label} no Pix)` : "" })}</p>
-      </div> : null}
-      <div className="rounded-3xl border-4 border-pine bg-paper p-3">
-        <h2 className="font-heading text-2xl font-semibold text-pine">{t.videoCardTitle}</h2>
-        <p className="text-xl">{priceLine(qVideo)}</p>
-        {bundleBox}
-        <button type="button" onClick={() => void goToCheckout("video")} disabled={busy} className="btn btn-green mt-1 !min-h-[58px] !px-3 !text-xl leading-tight disabled:opacity-70">
-          {busy ? t.oneMoment : ptVideoBtnText}
-        </button>
-      </div>
       <PtTrustLines items={trustItems} />
     </div>
   ) : null;
-  const qCard = ptQuote("video", bundle, "card");
-  const qPixVideo = ptQuote("video", bundle, "pix");
-  const stickyPixText = `Quero a versão completa no Pix — ${qPixVideo.label}`;
   const startBuyBlock = isStart ? (
     <div className="space-y-3" data-testid="start-buy">
-      <div className="space-y-2 rounded-3xl border-4 border-pine bg-paper p-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-heading text-2xl font-semibold text-pine">🎬 Vídeo completo</h2>
-          <span className="rounded-full bg-berry px-3 py-1 text-base font-extrabold text-white" data-testid="start-price">{qPixVideo.label} no Pix</span>
-        </div>
-        <p className="text-base text-ink/80">Sem marca d’água · música e neve caindo · chega no seu e-mail em minutos.</p>
-        {qPixVideo.iof > 0 ? <p className="text-sm text-ink/60">Compra internacional: seu banco soma {qPixVideo.iofLabel} de IOF no Pix.</p> : null}
-        {bundleBox}
-        <button ref={buyBtnRef} type="button" data-testid="result-buy" onClick={() => void goToCheckout("video", "pix")} disabled={busy} className="btn btn-green !min-h-[58px] !px-3 !text-xl leading-tight disabled:opacity-70">
-          {busy ? t.oneMoment : stickyPixText}
-        </button>
-        <button type="button" onClick={() => void goToCheckout("video", "card")} disabled={busy} className="mx-auto block min-h-[44px] text-base font-bold text-pine underline underline-offset-4 disabled:opacity-60">
-          Prefere pagar no cartão? {qCard.label} (Apple Pay · Google Pay)
-        </button>
-      </div>
+      {tierPicker(ptTiers("pix"))}
+      {(product === "photo" ? qPixPhoto : qPixVideo).iof > 0 ? <p className="text-center text-sm text-ink/60">Compra internacional: seu banco soma {(product === "photo" ? qPixPhoto : qPixVideo).iofLabel} de IOF no Pix.</p> : null}
+      <button ref={buyBtnRef} type="button" data-testid="result-buy" onClick={() => ptMain("pix")} disabled={busy} className="btn btn-green !min-h-[58px] !px-3 !text-xl leading-tight disabled:opacity-70">
+        {busy ? t.oneMoment : stickyPixText}
+      </button>
+      {closersEl}
+      <button type="button" onClick={() => ptMain("card")} disabled={busy} className="mx-auto block min-h-[44px] text-base font-bold text-pine underline underline-offset-4 disabled:opacity-60">
+        Prefere pagar no cartão? {product === "photo" ? ptQuote("photo", false, "card").label : qCard.label} (Apple Pay · Google Pay)
+      </button>
       <div className="space-y-2 rounded-3xl border-2 border-gold/70 bg-white/60 p-3">
         <p className="text-base font-bold text-pine">Opcional: onde quer receber?</p>
         {emailBlock}
@@ -709,14 +731,22 @@ export default function CreateForm({ locale, config, variant = "default", startH
       )}
     </div>
   );
+  const stepPct = pixFor || bumpOpen || busy ? 100 : resultShowing || samplePreview ? 85 : photoReady ? 55 : 20;
+  const stepLabel = stepPct === 100 ? F.progress4 : stepPct === 85 ? F.progress3 : stepPct === 55 ? F.progress2 : F.progress1;
+  const nameDisplay = names.map((n) => n.trim()).filter(Boolean).join(" & ") || U.defaultName;
+  const ownTitle = fill(F.ownershipTitle, { names: nameDisplay });
   const sampleView = samplePreview && !cartoon && !bonus ? (
     <section ref={sampleRef} className="space-y-2" data-testid="sample-preview">
-      <p className="rounded-2xl bg-gold/30 px-3 py-2 text-center text-[16px] font-bold leading-snug text-pine">{U.sampleBanner}</p>
+      <h2 className="text-center font-heading text-[24px] font-semibold leading-tight text-pine" data-testid="ownership-title">{ownTitle}</h2>
+      <p className="rounded-2xl bg-gold/30 px-3 py-1.5 text-center text-[14px] font-bold leading-snug text-pine">{U.sampleBanner}</p>
       <div className="rounded-2xl border-2 border-gold bg-paper p-1.5 text-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={"/samples/sample-preview-" + locale + ".jpg"} alt={U.sampleChosen} draggable={false} className="mx-auto max-h-[46vh] w-auto select-none rounded-xl object-contain" />
       </div>
+      <p className="text-center text-[14px] font-bold leading-snug text-ink/80" data-testid="ownership-sub">{F.ownershipSub}</p>
       <label htmlFor={pickId} data-testid="sample-own" className="btn btn-red !min-h-[60px] cursor-pointer !text-xl">{U.sampleOwn}</label>
+      {tierPicker(isPt ? ptTiers(isStart ? "pix" : pay) : enTiers)}
+      {closersEl}
     </section>
   ) : null;
   const pulseCls = pulse ? " mcv-pulse" : "";
@@ -735,11 +765,16 @@ export default function CreateForm({ locale, config, variant = "default", startH
           }}
         />
       )}
+      {!bonus && <HeadStartBar pct={stepPct} label={stepLabel} />}
       {resultShowing ? (
-        <h1 className="text-center font-heading text-[28px] font-semibold leading-tight text-pine sm:text-3xl">{t.previewTitle}</h1>
+        <div className="space-y-1 text-center">
+          <h1 className="font-heading text-[26px] font-semibold leading-tight text-pine sm:text-3xl" data-testid="ownership-title">{ownTitle}</h1>
+          <p className="text-[14px] font-bold leading-snug text-ink/80" data-testid="ownership-sub">{F.ownershipSub}</p>
+        </div>
       ) : (
         isStart && !bonus ? null : <h1 className="font-heading text-3xl font-semibold text-berry">{bonus ? t.bonusTitle : t.title}</h1>
       )}
+      {!bonus && !isStart && !resultShowing && <ProofLine text={F.proofLine} className="-mt-3" />}
       {bonus && <p className="text-xl font-bold text-pine">{t.bonusIntro}</p>}
       {isPt && !isStart && !bonus && !resultShowing && <PtTrustLines items={trustItems} />}
 
@@ -761,24 +796,22 @@ export default function CreateForm({ locale, config, variant = "default", startH
               style={{ WebkitTouchCallout: "none" }}
             />
           </div>
-          {isStart ? startBuyBlock : isPt ? ptBuyBlock : <div className="space-y-1.5">
-            {emailBlock}
+          {isStart ? startBuyBlock : isPt ? ptBuyBlock : <div className="space-y-2" data-testid="en-buy">
+            {tierPicker(enTiers)}
             <button
               ref={buyBtnRef}
               type="button"
               data-testid="result-buy"
-              onClick={() => void goToCheckout("video")}
+              onClick={() => (product === "photo" ? void goToCheckout("photo") : buy())}
               disabled={busy}
-              className="btn btn-red !min-h-[58px] whitespace-nowrap !px-3 !text-[26px] leading-tight disabled:opacity-70 sm:!text-2xl"
+              className="btn btn-red !min-h-[58px] !px-3 !text-[22px] leading-tight disabled:opacity-70 sm:!text-2xl"
             >
-              {busy ? t.oneMoment : bundle ? t.buyBundle : t.buy}
+              {busy ? t.oneMoment : enBuyText}
             </button>
-            <button type="button" onClick={() => void goToCheckout("photo")} disabled={busy} className="mx-auto block min-h-[40px] py-1 text-lg text-ink/80 underline decoration-dotted underline-offset-4 disabled:opacity-60">
-              {t.photoOnly}
-            </button>
+            {closersEl}
+            {emailBlock}
             <p className="text-center text-base font-bold text-pine">🔒 {t.trust}</p>
           </div>}
-          {!isPt && bundleBox}
           <button type="button" onClick={clearCartoon} className="mx-auto block min-h-[48px] px-4 py-2 text-lg font-bold text-pine underline underline-offset-4">
             {t.change}
           </button>
@@ -788,6 +821,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
       {showForm && isStart && !bonus && (
         <section className="space-y-2.5 rounded-3xl border-4 border-gold bg-paper p-3 shadow-sm" data-testid="start-configurator">
           {startHeader}
+          <ProofLine text={F.proofLine} className="!justify-start !text-left !text-[13.5px]" />
           {pickerBlock}
           {namesBlock}
           {!fallbackNote && !samplePreview && (
@@ -839,6 +873,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
           <button type="button" onClick={() => void goToCheckout("video")} disabled={busy} className="btn btn-red !min-h-[80px] !text-2xl disabled:opacity-70">
             {busy ? t.oneMoment : isPt ? fill(bundle ? t.fallbackBuyBundle : t.fallbackBuy, { ...vars, video: qVideo.label, bundleTotal: qVideo.label }) : bundle ? t.fallbackBuyBundle : t.fallbackBuy}
           </button>
+          {closersEl}
           {isPt ? <PtTrustLines items={trustItems} /> : <p className="text-center text-base font-bold text-pine">🔒 {t.trust}</p>}
         </div>
       )}
@@ -875,7 +910,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
       {resultShowing && isPt && (
         <div data-testid="pix-sticky" className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-gold bg-paper/95 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-[0_-4px_12px_rgba(0,0,0,0.18)] backdrop-blur">
           <div className="mx-auto flex max-w-md gap-2">
-            <button type="button" data-testid="pix-sticky-cta" onClick={() => void goToCheckout("video", "pix")} disabled={busy} className="btn btn-green !min-h-[56px] flex-1 !px-2 !text-[17px] !leading-tight disabled:opacity-70">
+            <button type="button" data-testid="pix-sticky-cta" onClick={() => ptMain("pix")} disabled={busy} className="btn btn-green !min-h-[56px] flex-1 !px-2 !text-[17px] !leading-tight disabled:opacity-70">
               {busy ? t.oneMoment : stickyPixText}
             </button>
             {supportWa ? (
@@ -884,7 +919,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
               <button type="button" onClick={() => setHelpOpen(true)} data-testid="wa-help" className={helpBtnCls}>{helpInner}</button>
             )}
           </div>
-          <p className="mx-auto mt-1 max-w-md text-center text-[13px] font-bold text-pine">✅ Satisfação garantida · Entrega em minutos</p>
+          <Closers deadline={F.deadlineLine} guarantee={F.guaranteeLine} small className="mx-auto mt-1 max-w-md" />
         </div>
       )}
       {resultShowing && !isPt && (
@@ -896,12 +931,13 @@ export default function CreateForm({ locale, config, variant = "default", startH
           <button
             type="button"
             tabIndex={buyOffscreen ? 0 : -1}
-            onClick={() => (isPt ? buyBtnRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }) : void goToCheckout("video"))}
+            onClick={() => (product === "photo" ? void goToCheckout("photo") : buy())}
             disabled={busy}
-            className="btn btn-red !min-h-[58px] whitespace-nowrap !px-3 !text-[26px] leading-tight disabled:opacity-70 sm:!text-2xl"
+            className="btn btn-red !min-h-[56px] !px-3 !text-[22px] leading-tight disabled:opacity-70 sm:!text-2xl"
           >
-            {busy ? t.oneMoment : isPt ? t.stickyChoose : bundle ? t.buyBundle : t.buy}
+            {busy ? t.oneMoment : enBuyText}
           </button>
+          <Closers deadline={F.deadlineLine} guarantee={F.guaranteeLine} small className="mt-1" />
         </div>
       )}
       {showSticky && (
@@ -935,8 +971,29 @@ export default function CreateForm({ locale, config, variant = "default", startH
         iofNote={ptQuote(pixFor, pixFor === "video" && bundle, "pix").iof > 0 ? "(+ " + ptQuote(pixFor, pixFor === "video" && bundle, "pix").iofLabel + " de IOF do seu banco)" : undefined}
         admin={admin || undefined}
         demo={pixDemo}
+        bump={pixFor === "video" ? { checked: bundle, onChange: setBundle, title: fill(F.bumpTitle, { addOn: money(priceTable(cfgFull, "pt-br", "pix").bundleAddOn, "brl"), reg: ptQuote("video", false, "pix").label }), sub: F.bumpSub, reg: ptQuote("video", false, "pix").label, add: money(priceTable(cfgFull, "pt-br", "pix").bundleAddOn, "brl") } : undefined}
+        closers={{ deadline: F.deadlineLine, guarantee: F.guaranteeLine }}
       />
     )}
+    {bumpOpen && (() => {
+      const pm: Pay = bumpOpen.pay ?? pay;
+      const add = isPt ? money(priceTable(cfgFull, "pt-br", pm).bundleAddOn, "brl") : m(PRICE.bundleAddOn);
+      const reg = isPt ? ptQuote("video", false, pm).label : m(PRICE.video);
+      const total = isPt ? ptQuote("video", bundle, pm).label : m(PRICE.video + (bundle ? PRICE.bundleAddOn : 0));
+      return (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 sm:items-center" role="dialog" aria-modal="true" aria-label={F.bumpHeading} data-testid="bump-sheet" onClick={() => setBumpOpen(null)}>
+          <div className="w-full max-w-md space-y-2.5 rounded-t-[28px] border-t-4 border-gold bg-cream px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:rounded-[28px] sm:border-4" onClick={(e) => e.stopPropagation()}>
+            <div className="mx-auto h-1.5 w-12 rounded-full bg-ink/20" aria-hidden />
+            <h2 className="font-heading text-2xl font-semibold leading-tight text-pine">{F.bumpHeading}</h2>
+            <BumpBox checked={bundle} onChange={setBundle} title={fill(F.bumpTitle, { addOn: add, reg })} sub={F.bumpSub} reg={reg} add={add} />
+            <button type="button" data-testid="bump-continue" disabled={busy} onClick={() => { const p0 = bumpOpen.pay; setBumpOpen(null); void goToCheckout("video", p0); }} className="btn btn-red !min-h-[58px] !px-3 !text-xl leading-tight disabled:opacity-70">
+              {busy ? t.oneMoment : fill(F.bumpContinue, { total })}
+            </button>
+            <Closers deadline={F.deadlineLine} guarantee={F.guaranteeLine} small />
+          </div>
+        </div>
+      );
+    })()}
     {helpOpen && (
       <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50" role="dialog" aria-modal="true" aria-label="Ajuda" onClick={() => setHelpOpen(false)}>
         <div className="w-full max-w-md space-y-2 rounded-t-[28px] border-t-4 border-gold bg-cream px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()} data-testid="help-sheet">
