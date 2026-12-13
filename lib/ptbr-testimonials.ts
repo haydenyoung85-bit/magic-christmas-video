@@ -14,7 +14,7 @@ export interface Testimonial {
   approved: boolean;
 }
 
-export const HIDE_UNAPPROVED = false;
+export const HIDE_UNAPPROVED = true;
 
 export const TESTIMONIALS: Testimonial[] = [
   { quote: "[Depoimento 1 — aguardando aprovação]", who: "[Nome — Cidade, UF]", approved: false },
