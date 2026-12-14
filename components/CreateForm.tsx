@@ -8,6 +8,7 @@ import dynamic from "next/dynamic";
 const PixInline = dynamic(() => import("@/components/PixInline"), { ssr: false });
 const ChristmasLoader = dynamic(() => import("@/components/ChristmasLoader"), { ssr: false });
 const ExitReminder = dynamic(() => import("@/components/ExitReminder"), { ssr: false });
+const ExpressCheckout = dynamic(() => import("@/components/ExpressCheckout"), { ssr: false });
 import { pixelTrack, pixelTrackCustom } from "@/lib/pixel";
 import { currencyFor, money, qLang, type Locale } from "@/lib/locale";
 import { Closers, HeadStartBar, ProofLine, TierGrid, type Tier, type TierId } from "@/components/Funnel";
@@ -492,6 +493,40 @@ export default function CreateForm({ locale, config, variant = "default", startH
     setBundle(id === "bundle");
   }
 
+  /** On-site Apple Pay / Google Pay / Link above the hosted-checkout button (fallback always stays). */
+  async function createExpressIntent(walletEmail: string) {
+    if (!cartoon) throw new Error("no preview");
+    fireInitiate(product, isPt ? "card" : undefined);
+    const fd = new FormData();
+    fd.append("previewId", cartoon.previewId);
+    names.map((n) => n.trim()).filter(Boolean).forEach((n) => fd.append("names", n));
+    fd.append("message", message.trim());
+    fd.append("email", email.trim());
+    fd.append("walletEmail", walletEmail);
+    fd.append("locale", locale);
+    fd.append("product", product);
+    if (product === "video" && bundle) fd.append("bundle", "1");
+    if (isPt && whatsapp.trim()) fd.append("whatsapp", whatsapp.trim());
+    fd.append("offer", offer);
+    fd.append("variant", variant);
+    fd.append("attrib", getAttrib());
+    const res = await fetch("/api/express/intent", { method: "POST", body: fd });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.clientSecret) throw new Error(data.error || "express failed");
+    pixelTrack("AddPaymentInfo", { value: data.value, currency: currencyFor(locale).toUpperCase(), content_name: product === "photo" ? "Photo" : bundle ? "Video bundle" : "Video", language: locale });
+    return { clientSecret: data.clientSecret as string, orderId: data.orderId as string };
+  }
+  const expressFor = (amountCents: number) => (
+    <ExpressCheckout
+      locale={locale}
+      amountCents={amountCents}
+      currency={currencyFor(locale)}
+      validate={() => !!checkDetails(false)}
+      createIntent={createExpressIntent}
+      onError={setError}
+    />
+  );
+
   async function redeemBonus() {
     if (busy || !bonus) return;
     const cleanNames = checkDetails(true, false);
@@ -695,6 +730,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
       {product === "photo" ? <p className="text-center text-sm font-bold text-pine">{fill(t.upgradeNote, { upgrade: ptQuote("upgrade", false, "card").label, upgradePix: pay === "pix" ? " (" + qUpg.label + " no Pix)" : "" })}</p> : null}
       {payBlock}
       {pay === "pix" && (product === "photo" ? qPhoto : qVideo).iof > 0 ? <p className="text-center text-sm text-ink/60">{priceLine(product === "photo" ? qPhoto : qVideo)}</p> : null}
+      {pay === "card" ? expressFor(ptQuote(product, bundle, "card").cents) : null}
       <button ref={buyBtnRef} type="button" data-testid="result-buy" onClick={() => ptMain()} disabled={busy} className="btn btn-green !min-h-[58px] !px-3 !text-xl leading-tight disabled:opacity-70">
         {busy ? t.oneMoment : ptMainText}
       </button>
@@ -720,6 +756,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
           <p className="text-center text-[15px] text-ink/80">Você paga exatamente {qPixVideo.label} no Pix — sem IOF nem taxa extra.</p>
         )}
       </div>
+      {expressFor(qCard.cents)}
       <button type="button" data-testid="start-card" onClick={() => ptMain("card")} disabled={busy} className="btn !min-h-[56px] !border-pine !bg-white !px-3 !text-[17px] !text-pine leading-tight disabled:opacity-60">
         <span>💳 Pagar com Cartão / Apple Pay / Google Pay<span className="block text-[14px] font-semibold">{qCard.label} no cartão</span></span>
       </button>
@@ -738,6 +775,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
       <div className="text-center" data-testid="de-price">
         <span className="text-[28px] font-extrabold text-pine" data-testid="de-video-price">{m(PRICE.video)}</span>
       </div>
+      {expressFor(PRICE.video)}
       <button ref={buyBtnRef} type="button" data-testid="result-buy" onClick={() => buy()} disabled={busy} className="btn btn-green !min-h-[64px] !px-3 !text-[21px] leading-tight disabled:opacity-70">
         {busy ? t.oneMoment : F.startBuy}
       </button>
@@ -1132,6 +1170,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
             <p className="text-center text-[15px] font-bold leading-snug text-ink/85" data-testid="what-you-get">{WHAT_YOU_GET[locale]}</p>
             <ProofLine text={F.proofLine} />
             {tierPicker(enTiers)}
+            {expressFor(product === "photo" ? PRICE.photo : PRICE.video + (bundle ? PRICE.bundleAddOn : 0))}
             <button
               ref={buyBtnRef}
               type="button"

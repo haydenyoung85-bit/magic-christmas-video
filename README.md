@@ -11,6 +11,7 @@ Copy `.env.example` to `.env.local`. `npm run build` works with none of them set
 | Variable | Where to get it |
 |---|---|
 | `STRIPE_SECRET_KEY` | Stripe Dashboard → Developers → API keys |
+| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Stripe Dashboard → Developers → API keys → Publishable key (`pk_live_...`). Enables on-site Apple Pay / Google Pay / Link express buttons; without it only hosted checkout shows. Also enable Apple Pay + Google Pay + Link in Dashboard → Settings → Payments → Payment methods, and register `magicchristmasvideo.shop` under Settings → Payments → Apple Pay |
 | `STRIPE_WEBHOOK_SECRET` | Stripe Dashboard → Developers → Webhooks → your endpoint → Signing secret (or printed by `stripe listen`) |
 | `NEXT_PUBLIC_SITE_URL` | Your public URL, e.g. `https://yourdomain.com`. Optional on Vercel (falls back to Vercel's URL variables) |
 | `BLOB_READ_WRITE_TOKEN` | Vercel project → Storage → Create Blob store (added automatically when linked) |

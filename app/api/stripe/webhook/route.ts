@@ -5,6 +5,7 @@ import { getOrder, handlePaid, lockOnce, unlock, update } from "@/lib/orders";
 import { markEmailPaid } from "@/lib/abandon";
 import { logFunnelEvent } from "@/lib/funnel";
 import { abandonPix, fulfillPixIntent } from "@/lib/pix";
+import { fulfillExpressIntent } from "@/lib/express";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,11 +29,13 @@ export async function POST(req: Request) {
   // Inline Pix (PaymentIntent created by /api/pix/create, metadata.inline = "1"). Checkout's own PaymentIntents are ignored here.
   if (event.type === "payment_intent.succeeded" || event.type === "payment_intent.payment_failed" || event.type === "payment_intent.canceled") {
     const pi = event.data.object as Stripe.PaymentIntent;
-    if (pi.metadata?.inline !== "1" || pi.metadata?.app !== "magic-christmas-video" || !pi.metadata?.orderId) return NextResponse.json({ received: true });
+    if ((pi.metadata?.inline !== "1" && pi.metadata?.inline !== "express") || pi.metadata?.app !== "magic-christmas-video" || !pi.metadata?.orderId) return NextResponse.json({ received: true });
     if (!(await lockOnce(`event:${event.id}`))) return NextResponse.json({ received: true, duplicate: true });
     try {
-      if (event.type === "payment_intent.succeeded") await fulfillPixIntent(pi);
-      else if (pi.metadata?.test !== "1") await abandonPix(pi.metadata.orderId); // expired / failed Pix: recovery flow
+      if (event.type === "payment_intent.succeeded") {
+        if (pi.metadata?.inline === "express") await fulfillExpressIntent(pi);
+        else await fulfillPixIntent(pi);
+      } else if (pi.metadata?.inline !== "express" && pi.metadata?.test !== "1") await abandonPix(pi.metadata.orderId); // expired / failed Pix: recovery flow
     } catch (e) {
       console.error("pix webhook processing failed", e);
       await unlock(`event:${event.id}`);

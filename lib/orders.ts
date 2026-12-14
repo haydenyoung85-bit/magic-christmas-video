@@ -74,6 +74,8 @@ export interface Order {
   attrib?: Record<string, string>;
   /** Inline Pix (PaymentIntent) fields. */
   pixIntentId?: string;
+  /** On-site express wallet (Apple Pay / Google Pay / Link) PaymentIntent. */
+  expressIntentId?: string;
   pixExpiresAt?: number;
   pixRecoveryAt?: number;
 }

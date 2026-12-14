@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { advanceOrder, bonusLink, getOrder } from "@/lib/orders";
 import { pricesFor } from "@/lib/locale";
 import { checkPixOrder } from "@/lib/pix";
+import { checkExpressOrder } from "@/lib/express";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,6 +12,7 @@ export async function GET(_req: Request, { params }: { params: { orderId: string
   let order = await advanceOrder(params.orderId);
   // Inline Pix still open: ask Stripe directly (auto-confirm even if the webhook is slow).
   if (order && order.status === "awaiting_payment" && order.pixIntentId) order = await checkPixOrder(order);
+  if (order && order.status === "awaiting_payment" && order.expressIntentId) order = await checkExpressOrder(order);
   if (!order) return NextResponse.json({ error: "not_found" }, { status: 404 });
   // Public view only: no email, message or photo. First names are returned only so the
   // loading screen can say "Writing Merry Christmas, <name>…" (the order id is an unguessable UUID).
