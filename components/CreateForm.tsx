@@ -3,9 +3,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { isEmail } from "@/lib/validate";
 import FunnelTracker, { getAttrib, trackFunnel } from "@/components/FunnelTracker";
-import PixInline from "@/components/PixInline";
-import ChristmasLoader from "@/components/ChristmasLoader";
-import ExitReminder from "@/components/ExitReminder";
+import dynamic from "next/dynamic";
+// Speed (Meta in-app browser): heavy conditional UI loads only when needed, not in the initial /create bundle.
+const PixInline = dynamic(() => import("@/components/PixInline"), { ssr: false });
+const ChristmasLoader = dynamic(() => import("@/components/ChristmasLoader"), { ssr: false });
+const ExitReminder = dynamic(() => import("@/components/ExitReminder"), { ssr: false });
 import { pixelTrack, pixelTrackCustom } from "@/lib/pixel";
 import { currencyFor, money, qLang, type Locale } from "@/lib/locale";
 import { BumpBox, Closers, HeadStartBar, ProofLine, TierGrid, type Tier, type TierId } from "@/components/Funnel";
@@ -815,6 +817,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
   const namesBlock = (
     <div className="space-y-1.5">
       <label htmlFor="name-0" className="block text-lg font-bold leading-tight">{U.namesLabel}</label>
+      <p className="text-[13px] font-semibold leading-snug text-ink/70" data-testid="names-help">{U.namesHelp}</p>
       {names.map((n, i) => (
         <input
           key={i}
@@ -1036,7 +1039,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
       <h2 className="text-center font-heading text-[24px] font-semibold leading-tight text-pine" data-testid="ownership-title">{ownTitle}</h2>
       <p className="rounded-2xl bg-gold/30 px-3 py-1.5 text-center text-[14px] font-bold leading-snug text-pine">{U.sampleBanner}</p>
       <div className="rounded-2xl border-2 border-gold bg-paper p-1.5 text-center">
-        <PreviewStage locale={locale} testId="animated-preview">
+        <PreviewStage locale={locale} testId="animated-preview" title={nameDisplay}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={"/samples/sample-preview-" + locale + ".jpg"} alt={U.sampleChosen} draggable={false} className="mx-auto max-h-[58vh] w-full select-none object-contain" />
         </PreviewStage>
@@ -1090,7 +1093,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
       {cartoon && !bonus && (
         <section className="space-y-3">
           <div className="rounded-2xl border-2 border-gold bg-paper p-1.5 text-center">
-            <PreviewStage locale={locale} testId="animated-preview">
+            <PreviewStage locale={locale} testId="animated-preview" title={nameDisplay}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={cartoon.previewUrl}
@@ -1121,7 +1124,8 @@ export default function CreateForm({ locale, config, variant = "default", startH
               {busy ? t.oneMoment : enBuyText}
             </button>
             {emailBlock}
-            <p className="text-center text-base font-bold text-pine">🔒 {t.trust}</p>
+            <p className="text-center text-base font-bold text-pine" data-testid="express-pay">🔒 {t.trust}</p>
+            <p className="text-center text-[13px] font-bold text-ink/70">{locale === "es" ? "Apple Pay · Google Pay · tarjeta en el pago seguro" : "Apple Pay · Google Pay · card at secure checkout"}</p>
           </div>}
           {personalBlock}
           <button type="button" onClick={clearCartoon} className="mx-auto block min-h-[48px] px-4 py-2 text-lg font-bold text-pine underline underline-offset-4">

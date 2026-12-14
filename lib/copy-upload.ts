@@ -5,7 +5,7 @@ import type { UploadFailReason } from "./photo-prep";
 export const UPLOAD_T: Record<Locale, {
   pick: string; pickSub: string; camera: string; sample: string; trust: string;
   reading: string; heic: string; compressing: string; ready: string; change: string;
-  namesLabel: string; namesPh: string; defaultName: string; retry: string; sampleChosen: string; sampleSub: string;
+  namesLabel: string; namesPh: string; namesHelp: string; defaultName: string; retry: string; sampleChosen: string; sampleSub: string;
   sampleBanner: string; sampleOwn: string; sampleNeedOwn: string; errNet: string; previewCta: string; needPhotoHint: string;
   retryTitle: string; retryNote: string; retryBtn: string; otherPhoto: string; namesToggle: string;
   err: Record<UploadFailReason, string>;
@@ -22,6 +22,7 @@ export const UPLOAD_T: Record<Locale, {
     ready: "Photo ready! ✓",
     change: "Change photo",
     namesLabel: "Names (optional)",
+    namesHelp: "Their name appears in the movie title and credits.",
     namesPh: "E.g. Mary, John and Sophie",
     defaultName: "Our Family",
     retry: "Try another photo",
@@ -60,6 +61,7 @@ export const UPLOAD_T: Record<Locale, {
     ready: "¡Foto lista! ✓",
     change: "Cambiar foto",
     namesLabel: "Nombres (opcional)",
+    namesHelp: "Su nombre aparece en el título y los créditos de la película.",
     namesPh: "Ej.: María, Juan y Sofía",
     defaultName: "Nuestra Familia",
     retry: "Probar otra foto",
@@ -98,6 +100,7 @@ export const UPLOAD_T: Record<Locale, {
     ready: "Foto pronta! ✓",
     change: "Trocar foto",
     namesLabel: "Nomes (opcional)",
+    namesHelp: "O nome aparece no título e nos créditos do filme.",
     namesPh: "Ex.: Maria, João e Sofia",
     defaultName: "Nossa Família",
     retry: "Tentar outra foto",
@@ -136,6 +139,7 @@ export const UPLOAD_T: Record<Locale, {
     ready: "Foto bereit! ✓",
     change: "Foto ändern",
     namesLabel: "Namen (optional)",
+    namesHelp: "Ihr Name erscheint im Filmtitel und im Abspann.",
     namesPh: "z. B. Maria, Hans und Sophie",
     defaultName: "Familie Schmidt",
     retry: "Anderes Foto versuchen",

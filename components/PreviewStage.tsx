@@ -17,7 +17,7 @@ const FLAKES = Array.from({ length: 16 }, (_, i) => ({
 }));
 
 /** Makes a still preview feel like a moving movie: slow Ken-Burns zoom, falling snow and a golden glow frame. Pure CSS, zero latency. */
-export default function PreviewStage({ locale, children, testId }: { locale: Locale; children: React.ReactNode; testId?: string }) {
+export default function PreviewStage({ locale, children, testId, title }: { locale: Locale; children: React.ReactNode; testId?: string; title?: string }) {
   return (
     <div className="space-y-1.5" data-testid={testId}>
       <div className="mcv-stage relative mx-auto w-fit max-w-full overflow-hidden rounded-xl">
@@ -31,6 +31,11 @@ export default function PreviewStage({ locale, children, testId }: { locale: Loc
             />
           ))}
         </div>
+        {title ? (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent px-3 pb-2.5 pt-10 text-center" data-testid="poster-title">
+            <p className="font-heading text-[22px] font-semibold leading-tight text-white drop-shadow">{title}</p>
+          </div>
+        ) : null}
       </div>
       <p data-testid="preview-badge" className="rounded-xl bg-white/80 px-2.5 py-1 text-center text-[13.5px] font-bold leading-snug text-pine">{BADGE[locale]}</p>
     </div>

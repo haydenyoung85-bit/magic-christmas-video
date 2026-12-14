@@ -30,6 +30,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" className={fredoka.variable + " " + nunito.variable}>
       <head>
+        <link rel="preconnect" href="https://connect.facebook.net" />
         <style id="mcv-theme" dangerouslySetInnerHTML={{ __html: themeCss(c) }} />
         {custom ? <style id="mcv-custom-css" dangerouslySetInnerHTML={{ __html: custom }} /> : null}
       </head>
