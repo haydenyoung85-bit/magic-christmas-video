@@ -51,13 +51,13 @@ export function TierGrid({ tiers, badge, selected = "video", hrefs, onSelect, fo
         {tiers.map((t) => {
           const best = t.id === "video";
           const on = selected === t.id;
-          const cls = "relative flex h-full flex-col items-center rounded-2xl border-[3px] px-1 pb-2 text-center shadow-sm transition " + (best ? "pt-4 " : "pt-2.5 ") + (on ? (best ? "border-berry bg-white ring-2 ring-berry/30 " : "border-pine bg-white ") : "border-pine/25 bg-paper ") + (best ? "-mt-1.5 " : "");
+          const cls = "relative flex h-full flex-col items-center rounded-2xl border-[3px] px-1 pb-2 text-center shadow-sm transition " + (best ? "pt-4 " : "pt-2.5 ") + (on ? (best ? "border-berry bg-white shadow-md ring-4 ring-berry/25 " : "border-pine bg-white ") : "border-pine/25 bg-paper ") + (best ? "-mt-1.5 " : "");
           const inner = (
             <>
               {best ? <span data-testid="most-chosen" className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-berry px-2 py-0.5 text-[11px] font-extrabold text-white shadow">{badge}</span> : null}
               <span className="text-[13.5px] font-extrabold leading-tight text-pine">{t.title}</span>
               {t.strike ? <s className="mt-0.5 text-[11px] font-bold text-ink/50">{t.strike}</s> : null}
-              <span className={"whitespace-nowrap font-heading font-semibold leading-tight " + (best ? "text-[19px] text-berry" : "text-[17px] text-ink")}>{t.price}</span>
+              <span className={"whitespace-nowrap font-heading font-semibold leading-tight " + (best ? "text-[21px] text-berry" : "text-[17px] text-ink")}>{t.price}</span>
               {t.sub ? <span className="text-[10.5px] font-bold leading-tight text-pine">{t.sub}</span> : null}
               <span className="mt-1 text-[11.5px] leading-tight text-ink/75">{t.desc}</span>
               {onSelect ? <span aria-hidden className={"mt-auto pt-1.5 text-[18px] leading-none " + (on ? "text-berry" : "text-ink/25")}>{on ? "●" : "○"}</span> : null}

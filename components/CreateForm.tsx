@@ -126,9 +126,8 @@ export default function CreateForm({ locale, config, variant = "default", startH
   const pulsedRef = useRef(false);
   const nameRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
-  // Sticky buy bar on the preview result: only shown once the inline Buy button scrolls out of view.
+  // Sticky buy bar on the preview result: always visible with price (preview->checkout leak fix).
   const buyBtnRef = useRef<HTMLButtonElement>(null);
-  const [buyOffscreen, setBuyOffscreen] = useState(false);
   // Inline Pix sheet (PT-BR, after a preview) + WhatsApp help fallback sheet.
   const [pixFor, setPixFor] = useState<"video" | "photo" | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -255,16 +254,6 @@ export default function CreateForm({ locale, config, variant = "default", startH
   }, [waitingForPreview, photo]);
 
   const resultShowing = !!cartoon && !bonus;
-  useEffect(() => {
-    const el = buyBtnRef.current;
-    if (!resultShowing || !el || typeof IntersectionObserver === "undefined") {
-      setBuyOffscreen(false);
-      return;
-    }
-    const io = new IntersectionObserver(([entry]) => setBuyOffscreen(!entry.isIntersecting), { threshold: 0 });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [resultShowing]);
 
   function focusField(el: HTMLInputElement | null) {
     if (!el) return;
@@ -561,7 +550,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
 
   const showForm = !cartoon || !!bonus;
   const emailBlock = (
-    <div>
+    <div className="rounded-2xl border-2 border-pine/20 bg-white/60 p-3" data-testid="email-optional">
       <label htmlFor="email" className="mb-1 block text-lg font-bold">{t.emailLabel}</label>
       <input
         ref={emailRef}
@@ -663,7 +652,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
   ) : null;
   const tier: TierId = product === "photo" ? "photo" : bundle ? "bundle" : "video";
   const closersEl = <Closers deadline={F.deadlineLine} guarantee={F.guaranteeLine} />;
-  const tierPicker = (tiers: Tier[]) => <TierGrid tiers={tiers.filter((x) => x.id !== "photo" || showPhotoEntry)} badge={F.mostChosen} selected={tier} onSelect={selectTier} />;
+  const tierPicker = (tiers: Tier[]) => (<div className="space-y-1"><p className="text-center font-heading text-[20px] font-semibold leading-tight text-pine" data-testid="tiers-title">{F.tiersTitle}</p><TierGrid tiers={tiers.filter((x) => x.id !== "photo" || showPhotoEntry)} badge={F.mostChosen} selected={tier} onSelect={selectTier} /></div>);
   // EN / ES (USD)
   const enTiers: Tier[] = [
     { id: "photo", title: F.tierPhoto, price: m(PRICE.photo), desc: F.tierPhotoDesc },
@@ -697,7 +686,6 @@ export default function CreateForm({ locale, config, variant = "default", startH
       <button ref={buyBtnRef} type="button" data-testid="result-buy" onClick={() => ptMain()} disabled={busy} className="btn btn-green !min-h-[58px] !px-3 !text-xl leading-tight disabled:opacity-70">
         {busy ? t.oneMoment : ptMainText}
       </button>
-      {closersEl}
       {emailBlock}
       {waBlock}
       <PtTrustLines items={trustItems} />
@@ -710,7 +698,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
       </button>
       <div className="space-y-1" data-testid="start-trust">
         <ProofLine text={F.proofLine} className="!text-[15px]" />
-        <Closers deadline="" guarantee={F.guaranteeLine} className="!text-[15px]" />
+        <Closers deadline={F.deadlineLine} guarantee={F.guaranteeLine} className="!text-[15px]" />
         {qPixVideo.iof > 0 ? (
           <p className="text-center text-[15px] text-ink/80">Seu banco soma {qPixVideo.iofLabel} de IOF no Pix.</p>
         ) : (
@@ -739,7 +727,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
       </button>
       <div className="space-y-1" data-testid="start-trust">
         <ProofLine text={F.proofLine} className="!text-[15px]" />
-        <Closers deadline="" guarantee={F.guaranteeLine} className="!text-[15px]" />
+        <Closers deadline={F.deadlineLine} guarantee={F.guaranteeLine} className="!text-[15px]" />
         <p className="text-center text-[15px] font-bold text-pine">💳 {F.startPayLine}</p>
         <p className="text-center text-[14px] text-ink/75">{F.startPayNote}</p>
       </div>
@@ -1036,7 +1024,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
       <div className="rounded-2xl border-2 border-gold bg-paper p-1.5 text-center">
         <PreviewStage locale={locale} testId="animated-preview">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={"/samples/sample-preview-" + locale + ".jpg"} alt={U.sampleChosen} draggable={false} className="mx-auto max-h-[40vh] w-auto select-none object-contain" />
+          <img src={"/samples/sample-preview-" + locale + ".jpg"} alt={U.sampleChosen} draggable={false} className="mx-auto max-h-[58vh] w-full select-none object-contain" />
         </PreviewStage>
       </div>
       <p className="text-center text-[14px] font-bold leading-snug text-ink/80" data-testid="ownership-sub">{F.ownershipSub}</p>
@@ -1045,7 +1033,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
         <div className="space-y-1 rounded-2xl border-2 border-pine/30 bg-white p-2.5 text-center" data-testid="start-sample-price">
           <p className="text-[17px] font-extrabold leading-tight text-pine">{isDe ? F.startSampleLine : "Vídeo Completo em HD no Pix — " + qPixVideo.label}</p>
           <ProofLine text={F.proofLine} className="!text-[15px]" />
-          <Closers deadline="" guarantee={F.guaranteeLine} className="!text-[15px]" />
+          <Closers deadline={F.deadlineLine} guarantee={F.guaranteeLine} className="!text-[15px]" />
         </div>
       ) : (
         tierPicker(isPt ? ptTiers(pay) : enTiers)
@@ -1057,7 +1045,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
 
   return (
     <>
-    <form onSubmit={submit} className={`${resultShowing ? "space-y-3 pb-[45vh]" : "space-y-5"}${showSticky ? " pb-32" : ""}`} noValidate>
+    <form onSubmit={submit} className={`${resultShowing ? "space-y-3 pb-40" : "space-y-5"}${showSticky ? " pb-32" : ""}`} noValidate>
       {!bonus && <FunnelTracker event="create_view" lang={locale} />}
       {!bonus && (
         <ExitReminder
@@ -1100,11 +1088,12 @@ export default function CreateForm({ locale, config, variant = "default", startH
                 clearCartoon();
                 setFallbackNote(U.retryNote);
               }}
-              className="mx-auto max-h-[40vh] w-auto select-none object-contain"
+              className="mx-auto max-h-[58vh] w-full select-none object-contain"
               style={{ WebkitTouchCallout: "none" }}
             />
             </PreviewStage>
           </div>
+          {closersEl}
           {isStart ? (isDe ? deStartBuyBlock : startBuyBlock) : isPt ? ptBuyBlock : <div className="space-y-2" data-testid="en-buy">
             {tierPicker(enTiers)}
             <button
@@ -1117,7 +1106,6 @@ export default function CreateForm({ locale, config, variant = "default", startH
             >
               {busy ? t.oneMoment : enBuyText}
             </button>
-            {closersEl}
             {emailBlock}
             <p className="text-center text-base font-bold text-pine">🔒 {t.trust}</p>
           </div>}
@@ -1217,12 +1205,10 @@ export default function CreateForm({ locale, config, variant = "default", startH
       {resultShowing && !isPt && (
         <div
           data-testid="sticky-buy"
-          aria-hidden={!buyOffscreen}
-          className={`fixed inset-x-0 bottom-0 z-40 border-t-2 border-gold bg-paper/95 px-3 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] shadow-[0_-4px_12px_rgba(0,0,0,0.18)] backdrop-blur transition-transform duration-300 ${buyOffscreen ? "translate-y-0" : "pointer-events-none translate-y-full"}`}
+          className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-gold bg-paper/95 px-3 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] shadow-[0_-4px_12px_rgba(0,0,0,0.18)] backdrop-blur"
         >
           <button
             type="button"
-            tabIndex={buyOffscreen ? 0 : -1}
             onClick={() => (product === "photo" ? void goToCheckout("photo") : buy())}
             disabled={busy}
             className="btn btn-red !min-h-[56px] !px-3 !text-[22px] leading-tight disabled:opacity-70 sm:!text-2xl"
