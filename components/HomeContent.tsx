@@ -52,6 +52,8 @@ export default function HomeContent({ locale, config }: { locale: Locale; config
       dedSub: "Add a short message and it becomes the ending of their film — the part they will replay.",
       freeFirst: "Free preview first. No card needed to see it.", onePay: "One payment. No subscription.",
       payNote: "💳 Pay securely with Card, Apple Pay or Google Pay",
+      reaction: "You are not buying a video. You are buying the look on their face when they see themselves in it — happy tears included.",
+      baCaption: "A real family photo on the left. Their Christmas movie on the right. Yours starts the same way — with one photo.",
     },
     es: {
       steps: ["Dinos para quién es.", "Agrega tu foto.", "Mira tu póster gratis primero.", "Tu película llega por correo."],
@@ -60,6 +62,8 @@ export default function HomeContent({ locale, config }: { locale: Locale; config
       dedSub: "Agrega un mensaje corto y se convierte en el final de su película, la parte que van a repetir.",
       freeFirst: "Vista previa gratis primero. Sin tarjeta para verla.", onePay: "Un solo pago. Sin suscripción.",
       payNote: "💳 Pago seguro con tarjeta, Apple Pay o Google Pay",
+      reaction: "No compras un video. Compras la cara que pondrán al verse en él — lágrimas de alegría incluidas.",
+      baCaption: "Una foto familiar real a la izquierda. Su película de Navidad a la derecha. La tuya empieza igual: con una foto.",
     },
     "pt-br": {
       steps: ["Conte para quem é.", "Envie sua foto.", "Veja seu pôster grátis primeiro.", "Seu filme chega por e-mail."],
@@ -68,6 +72,8 @@ export default function HomeContent({ locale, config }: { locale: Locale; config
       dedSub: "Adicione uma mensagem curta e ela vira o final do filme deles — a parte que eles vão rever.",
       freeFirst: "Prévia grátis primeiro. Sem cartão para ver.", onePay: "Um pagamento só. Sem assinatura.",
       payNote: "💳 Pague com segurança no Pix, cartão, Apple Pay ou Google Pay",
+      reaction: "Você não está comprando um vídeo. Está comprando a reação deles ao se verem nele — lágrimas de alegria incluídas.",
+      baCaption: "Uma foto de família de verdade à esquerda. O filme de Natal deles à direita. O seu começa igual: com uma foto.",
     },
     de: {
       steps: ["Sagen Sie uns, für wen er ist.", "Fügen Sie Ihr Foto hinzu.", "Sehen Sie zuerst Ihr kostenloses Poster.", "Ihr Film kommt per E-Mail."],
@@ -76,6 +82,8 @@ export default function HomeContent({ locale, config }: { locale: Locale; config
       dedSub: "Fügen Sie eine kurze Nachricht hinzu – sie wird zum Ende ihres Films, dem Teil, den sie immer wieder ansehen werden.",
       freeFirst: "Erst die kostenlose Vorschau. Keine Karte nötig, um sie zu sehen.", onePay: "Einmal zahlen. Kein Abonnement.",
       payNote: "💳 Sicher bezahlen mit Karte, Apple Pay oder Google Pay",
+      reaction: "Sie kaufen kein Video. Sie kaufen den Blick in ihrem Gesicht, wenn sie sich darin sehen – Freudentränen inklusive.",
+      baCaption: "Links ein echtes Familienfoto. Rechts ihr Weihnachtsfilm. Ihrer beginnt genauso – mit einem Foto.",
     },
   }[locale];
 
@@ -101,6 +109,7 @@ export default function HomeContent({ locale, config }: { locale: Locale; config
         <section className="space-y-3">
           <h2 className="text-center font-heading text-3xl font-semibold text-pine">{t.sliderTitle}</h2>
           <BeforeAfterSlider before={slider.before} after={slider.after} beforeLabel={t.sliderBefore} afterLabel={t.sliderAfter} hint={t.sliderHint} alt={t.sliderTitle} />
+          <p className="text-center text-[15px] font-bold leading-snug text-ink/80" data-testid="ba-caption">{L.baCaption}</p>
         </section>
       ) : null}
 
@@ -133,7 +142,9 @@ export default function HomeContent({ locale, config }: { locale: Locale; config
             {L.dedSub}
           </p>
         </div>
+        <p className="mx-auto max-w-md text-[16px] font-bold leading-snug text-berry" data-testid="reaction-line">{L.reaction}</p>
         <Link href={create} className="btn btn-red">{t.cta}</Link>
+        <ProofLine text={F.proofLine} className="-mt-1" />
         <p className="text-base font-bold text-pine">
           {L.freeFirst}
         </p>
@@ -153,6 +164,7 @@ export default function HomeContent({ locale, config }: { locale: Locale; config
           {L.onePay} {t.payNote || L.payNote}
         </p>
         <Link href={create} className="btn btn-red">{t.cta}</Link>
+        <ProofLine text={F.proofLine} className="-mt-1" />
         {closers}
         <p className="text-center text-lg font-bold text-pine">{t.pricingFoot}</p>
       </section>

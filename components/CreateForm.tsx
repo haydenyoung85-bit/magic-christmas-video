@@ -655,6 +655,12 @@ export default function CreateForm({ locale, config, variant = "default", startH
     "pt-br": "Filme completo com música e neve caindo, no seu e-mail em poucos minutos. Pagamento único, sem assinatura — seu para guardar e compartilhar.",
     de: "Kompletter Film mit Musik und fallendem Schnee, in wenigen Minuten per E-Mail. Einmal zahlen, kein Abo — zum Behalten und Teilen.",
   };
+  const REACTION: Record<Locale, string> = {
+    en: "Picture their face when they see themselves in it. That reaction is the gift.",
+    es: "Imagina su cara al verse en la película. Esa reacción es el regalo.",
+    "pt-br": "Imagine a reação deles ao se verem no filme. Essa reação é o presente.",
+    de: "Stellen Sie sich ihr Gesicht vor, wenn sie sich im Film sehen. Diese Reaktion ist das Geschenk.",
+  };
   const closersEl = <Closers deadline={F.deadlineLine} guarantee={F.guaranteeLine} />;
   const tierPicker = (tiers: Tier[]) => (<div className="space-y-1"><p className="text-center font-heading text-[20px] font-semibold leading-tight text-pine" data-testid="tiers-title">{F.tiersTitle}</p><TierGrid layout="stack" tiers={tiers.filter((x) => x.id !== "photo" || showPhotoEntry)} badge={F.mostChosen} selected={tier} onSelect={selectTier} /></div>);
   // EN / ES (USD)
@@ -692,6 +698,8 @@ export default function CreateForm({ locale, config, variant = "default", startH
       <button ref={buyBtnRef} type="button" data-testid="result-buy" onClick={() => ptMain()} disabled={busy} className="btn btn-green !min-h-[58px] !px-3 !text-xl leading-tight disabled:opacity-70">
         {busy ? t.oneMoment : ptMainText}
       </button>
+      <ProofLine text={F.proofLine} className="!text-[15px]" />
+      <Closers deadline={F.deadlineLine} guarantee={F.guaranteeLine} className="!text-[15px]" />
       <PtTrustLines items={trustItems} />
       {emailBlock}
       {waBlock}
@@ -854,7 +862,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
   const opt = (pairs: [string, string][]): QuizOpt[] => pairs.map(([v, label]) => ({ v, label }));
   const QUIZ_T: Record<Locale, {
     step: (n: number) => string; last: string; free: string; skip: string; back: string;
-    memoryPh: string; memoryLabel: string; cont: string; skipOne: string;
+    memoryPh: string; memoryLabel: string; cont: string; skipOne: string; effort: string;
     photoTitle: string; photoSub: string; progress: string; personalTitle: string; personalSub: string; greet: (who: string) => string;
     steps: { key: string; q: string; options: QuizOpt[] }[];
   }> = {
@@ -862,7 +870,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
       step: (n) => "Step " + n + " of 2", last: "Step 2 of 2 — your photo", free: "Free preview · no card needed",
       skip: "Skip — just upload a photo", back: "← Back",
       memoryPh: "Optional — e.g. baking cookies at her house", memoryLabel: "A favorite memory together (optional)",
-      cont: "Continue", skipOne: "Skip this one",
+      cont: "Continue", skipOne: "Skip this one", effort: "Takes under a minute — just 2 quick steps",
       photoTitle: "Add their photo", photoSub: "We will make your free poster right away. Pay only if you love it.",
       progress: "Making their Christmas film", personalTitle: "Make it more personal (optional)", personalSub: "These only change the words at the end of the film. Skip them if you like.",
       greet: (who) => "Merry Christmas" + (who ? ", " + who : "") + "!",
@@ -878,7 +886,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
       step: (n) => "Paso " + n + " de 2", last: "Paso 2 de 2 — tu foto", free: "Vista previa gratis · sin tarjeta",
       skip: "Saltar — solo subir una foto", back: "← Atrás",
       memoryPh: "Opcional — ej. hacer galletas en su casa", memoryLabel: "Un recuerdo favorito juntos (opcional)",
-      cont: "Continuar", skipOne: "Saltar esta",
+      cont: "Continuar", skipOne: "Saltar esta", effort: "Menos de un minuto — solo 2 pasos rápidos",
       photoTitle: "Agrega su foto", photoSub: "Haremos tu póster gratis enseguida. Paga solo si te encanta.",
       progress: "Haciendo su película de Navidad", personalTitle: "Hazla más personal (opcional)", personalSub: "Solo cambian las palabras al final de la película. Sáltalas si quieres.",
       greet: (who) => "¡Feliz Navidad" + (who ? ", " + who.toLowerCase() : "") + "!",
@@ -894,7 +902,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
       step: (n) => "Passo " + n + " de 2", last: "Passo 2 de 2 — sua foto", free: "Prévia grátis · sem cartão",
       skip: "Pular — só enviar uma foto", back: "← Voltar",
       memoryPh: "Opcional — ex. fazer biscoitos na casa dela", memoryLabel: "Uma lembrança favorita juntos (opcional)",
-      cont: "Continuar", skipOne: "Pular esta",
+      cont: "Continuar", skipOne: "Pular esta", effort: "Menos de um minuto — só 2 passos rápidos",
       photoTitle: "Envie a foto deles", photoSub: "Fazemos seu pôster grátis na hora. Pague só se amar.",
       progress: "Fazendo o filme de Natal deles", personalTitle: "Deixe mais pessoal (opcional)", personalSub: "Isso só muda as palavras no final do filme. Pule se quiser.",
       greet: (who) => "Feliz Natal" + (who ? ", " + who.toLowerCase() : "") + "!",
@@ -910,7 +918,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
       step: (n) => "Schritt " + n + " von 2", last: "Schritt 2 von 2 — Ihr Foto", free: "Kostenlose Vorschau · keine Karte nötig",
       skip: "Überspringen — nur ein Foto hochladen", back: "← Zurück",
       memoryPh: "Optional – z. B. Plätzchen backen bei ihr zu Hause", memoryLabel: "Eine Lieblingserinnerung zusammen (optional)",
-      cont: "Weiter", skipOne: "Diese überspringen",
+      cont: "Weiter", skipOne: "Diese überspringen", effort: "Unter einer Minute – nur 2 kurze Schritte",
       photoTitle: "Fügen Sie ihr Foto hinzu", photoSub: "Wir erstellen Ihr kostenloses Poster sofort. Zahlen Sie nur, wenn es Ihnen gefällt.",
       progress: "Ihr Weihnachtsfilm entsteht", personalTitle: "Persönlicher machen (optional)", personalSub: "Das ändert nur die Worte am Ende des Films. Überspringen ist völlig okay.",
       greet: (who) => "Frohe Weihnachten" + (who ? ", " + who : "") + "!",
@@ -951,14 +959,15 @@ export default function CreateForm({ locale, config, variant = "default", startH
   }
   const quizBlock = showQuiz ? (
     <section className="space-y-4" data-testid="quiz" data-step={quizStep}>
-      <div className="space-y-1" role="progressbar" aria-valuemin={0} aria-valuemax={2} aria-valuenow={quizStep + 1} aria-label={QT.step(quizStep + 1)}>
+      <div className="space-y-1" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={quizStep < 1 ? 20 : 55} aria-label={QT.step(quizStep + 1)} data-testid="quiz-progress" data-pct={quizStep < 1 ? 20 : 55}>
         <div className="flex items-center justify-between text-[13px] font-extrabold text-pine">
           <span>{quizStep < 1 ? QT.step(quizStep + 1) : QT.last}</span>
-          <span>{QT.free}</span>
+          <span>{quizStep < 1 ? 20 : 55}%</span>
         </div>
         <div className="h-2 w-full overflow-hidden rounded-full bg-pine/15">
-          <div className="h-full rounded-full bg-gradient-to-r from-pine to-[#2E8B57] transition-[width] duration-500" style={{ width: ((quizStep + 1) / 2) * 100 + "%" }} />
+          <div className="h-full rounded-full bg-gradient-to-r from-pine to-[#2E8B57] transition-[width] duration-500" style={{ width: (quizStep < 1 ? 20 : 55) + "%" }} />
         </div>
+        <p className="text-center text-[13.5px] font-bold leading-snug text-pine" data-testid="quiz-effort">{QT.effort} · {QT.free}</p>
       </div>
       {quizStep < 1 ? (
         <>
@@ -981,6 +990,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
               📷 {QT.skip}
             </button>
           ) : null}
+          <ProofLine text={F.proofLine} />
         </>
       ) : (
         <>
@@ -994,6 +1004,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
               {makingPreview ? t.painting : t.seePreview}
             </button>
           )}
+          <ProofLine text={F.proofLine} />
           {!photoReady && <p className="text-center text-base font-bold text-ink/70">{U.needPhotoHint}</p>}
         </>
       )}
@@ -1084,6 +1095,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
         <div className="space-y-1 text-center">
           <h1 className="font-heading text-[26px] font-semibold leading-tight text-pine sm:text-3xl" data-testid="ownership-title">{ownTitle}</h1>
           <p className="text-[14px] font-bold leading-snug text-ink/80" data-testid="ownership-sub">{F.ownershipSub}</p>
+          <p className="text-[15px] font-extrabold leading-snug text-berry" data-testid="reaction-line">{REACTION[locale]}</p>
         </div>
       ) : (
         (isStart && !bonus) || showQuiz ? null : <h1 className="font-heading text-3xl font-semibold text-berry">{bonus ? t.bonusTitle : t.title}</h1>
@@ -1130,6 +1142,8 @@ export default function CreateForm({ locale, config, variant = "default", startH
             >
               {busy ? t.oneMoment : enBuyText}
             </button>
+            <ProofLine text={F.proofLine} className="!text-[15px]" />
+            <Closers deadline={F.deadlineLine} guarantee={F.guaranteeLine} className="!text-[15px]" />
             <p className="text-center text-base font-bold text-pine" data-testid="express-pay">🔒 {t.trust}</p>
             <p className="text-center text-[13px] font-bold text-ink/70">{locale === "es" ? "Apple Pay · Google Pay · tarjeta en el pago seguro" : "Apple Pay · Google Pay · card at secure checkout"}</p>
             {emailBlock}
@@ -1144,7 +1158,6 @@ export default function CreateForm({ locale, config, variant = "default", startH
       {showForm && isStart && !bonus && !showQuiz && (
         <section className="space-y-2.5 rounded-3xl border-4 border-gold bg-paper p-3 shadow-sm" data-testid="start-configurator">
           {startHeader}
-          <ProofLine text={F.proofLine} className="!justify-start !text-left !text-[13.5px]" />
           {pickerBlock}
           {namesSection}
           {!fallbackNote && !samplePreview && (
@@ -1152,6 +1165,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
               {makingPreview ? t.painting : U.previewCta}
             </button>
           )}
+          <ProofLine text={F.proofLine} className="!text-[15px]" />
           <p className="text-center text-sm font-bold text-pine">{isDe ? F.startFree : "Grátis · sem cadastro · pague só se amar"}</p>
         </section>
       )}
@@ -1206,6 +1220,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
               <button type="submit" data-testid="create-cta" disabled={busy || makingPreview || !!prep || !photoReady} className={`btn btn-red !min-h-[80px] !text-3xl disabled:opacity-50${pulseCls}`}>
                 {makingPreview ? t.painting : t.seePreview}
               </button>
+              <ProofLine text={F.proofLine} />
               {!photoReady && <p className="text-center text-base font-bold text-ink/70">{U.needPhotoHint}</p>}
               <p className="text-center text-lg">{t.reassure}</p>
             </>
