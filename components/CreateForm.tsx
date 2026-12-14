@@ -26,7 +26,7 @@ import { IAB_TIP, isMetaInApp } from "@/lib/inapp";
 const MAX_NAMES = 3;
 const MAX_MESSAGE = 120;
 
-type SavedPreview = { previewId: string; previewUrl: string; names: string; email: string };
+type SavedPreview = { previewId: string; previewUrl: string; names: string; email: string; clipUrl?: string };
 
 
 /** Shrink the photo on the phone before upload (max 1024 px, JPEG). Falls back to the original file. */
@@ -104,6 +104,9 @@ export default function CreateForm({ locale, config, variant = "default", startH
   // Free preview step
   const [cartoon, setCartoon] = useState<SavedPreview | null>(null);
   const [makingPreview, setMakingPreview] = useState(false);
+  // Watermarked moving preview: poster shows immediately, the clip swaps in when ready.
+  const [clipUrl, setClipUrl] = useState<string | null>(null);
+  const [clipPending, setClipPending] = useState(false);
   // Set when the free preview could not be made: shows a warm retry card (never a blind-pay button).
   const [fallbackNote, setFallbackNote] = useState<string | null>(null);
   const [inApp, setInApp] = useState(false);
@@ -258,6 +261,66 @@ export default function CreateForm({ locale, config, variant = "default", startH
 
   const resultShowing = !!cartoon && !bonus;
 
+  // Moving preview: ask the server to start/poll the watermarked clip for this preview.
+  // One clip per preview server-side (locks + daily cap); the poster stays up until it is ready,
+  // and any failure/disabled state simply leaves the poster as the preview.
+  const cartoonId = cartoon?.previewId;
+  const cartoonClip = cartoon?.clipUrl;
+  useEffect(() => {
+    if (!cartoonId || bonus || (admin && sample)) {
+      setClipPending(false);
+      return;
+    }
+    if (cartoonClip) {
+      setClipUrl(cartoonClip);
+      setClipPending(false);
+      return;
+    }
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    setClipUrl(null);
+    setClipPending(true);
+    const poll = async (attempt: number) => {
+      try {
+        const res = await fetch("/api/preview/clip", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ previewId: cartoonId }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (cancelled) return;
+        if (data.status === "ready" && data.clipUrl) {
+          setClipUrl(data.clipUrl);
+          setClipPending(false);
+          try {
+            const saved = JSON.parse(sessionStorage.getItem(STORE_KEY) || "null") as SavedPreview | null;
+            if (saved?.previewId === cartoonId) sessionStorage.setItem(STORE_KEY, JSON.stringify({ ...saved, clipUrl: data.clipUrl }));
+          } catch {
+            // ignore
+          }
+          return;
+        }
+        if (data.status === "failed" || data.status === "disabled" || res.status === 404) {
+          setClipPending(false);
+          return;
+        }
+      } catch {
+        // network hiccup: keep polling briefly, poster is already showing
+      }
+      if (cancelled) return;
+      if (attempt >= 39) {
+        setClipPending(false);
+        return;
+      }
+      timer = setTimeout(() => void poll(attempt + 1), 3000);
+    };
+    void poll(0);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [cartoonId, cartoonClip, bonus, admin, sample, STORE_KEY]);
+
   function focusField(el: HTMLInputElement | null) {
     if (!el) return;
     el.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -270,6 +333,8 @@ export default function CreateForm({ locale, config, variant = "default", startH
 
   function clearCartoon() {
     setCartoon(null);
+    setClipUrl(null);
+    setClipPending(false);
     setFallbackNote(null);
     try {
       sessionStorage.removeItem(STORE_KEY);
@@ -1148,21 +1213,40 @@ export default function CreateForm({ locale, config, variant = "default", startH
       {cartoon && !bonus && (
         <section className="space-y-3">
           <div className="rounded-2xl border-2 border-gold bg-paper p-1.5 text-center">
-            <PreviewStage locale={locale} testId="animated-preview" title={nameDisplay}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={cartoon.previewUrl}
-              alt={t.previewAlt}
-              draggable={false}
-              onContextMenu={(e) => e.preventDefault()}
-              onLoad={onPreviewShown}
-              onError={() => {
-                clearCartoon();
-                setFallbackNote(U.retryNote);
-              }}
-              className="mx-auto max-h-[58vh] w-full select-none object-contain"
-              style={{ WebkitTouchCallout: "none" }}
-            />
+            <PreviewStage locale={locale} testId="animated-preview" title={nameDisplay} moving={!!clipUrl} pending={clipPending}>
+            {clipUrl ? (
+              <video
+                src={clipUrl}
+                poster={cartoon.previewUrl}
+                autoPlay
+                muted
+                loop
+                playsInline
+                preload="auto"
+                aria-label={t.previewAlt}
+                data-testid="moving-preview"
+                onLoadedData={onPreviewShown}
+                onContextMenu={(e) => e.preventDefault()}
+                onError={() => setClipUrl(null)}
+                className="mx-auto max-h-[58vh] w-full select-none object-contain"
+                style={{ WebkitTouchCallout: "none" }}
+              />
+            ) : (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={cartoon.previewUrl}
+                alt={t.previewAlt}
+                draggable={false}
+                onContextMenu={(e) => e.preventDefault()}
+                onLoad={onPreviewShown}
+                onError={() => {
+                  clearCartoon();
+                  setFallbackNote(U.retryNote);
+                }}
+                className="mx-auto max-h-[58vh] w-full select-none object-contain"
+                style={{ WebkitTouchCallout: "none" }}
+              />
+            )}
             </PreviewStage>
           </div>
           {closersEl}

@@ -15,6 +15,15 @@ export interface Preview {
   locale?: "en" | "es" | "pt-br" | "de";
   /** Greeting + cartoon with NO watermark (sold as the $14.99 photo). Never sent to the browser. */
   cleanGreetingUrl?: string;
+  /** Watermarked moving preview: the opening seconds of the exact paid Seedance clip. */
+  clipStatus?: "pending" | "ready" | "failed";
+  clipJobId?: string;
+  clipStartedAt?: number;
+  clipReadyAt?: number;
+  /** Clean 5s Seedance clip, reused on payment so buyers are not generated twice. Never sent to the browser. */
+  cleanClipUrl?: string;
+  /** Burned-in-watermark 3.5s trim shown before payment. */
+  watermarkedClipUrl?: string;
 }
 
 const key = (id: string) => `mcv:preview:${id}`;

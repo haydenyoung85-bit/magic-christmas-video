@@ -26,6 +26,8 @@ Copy `.env.example` to `.env.local`. `npm run build` works with none of them set
 | `NEXT_PUBLIC_SUPPORT_EMAIL` | Same address; shown on the "something went wrong" page |
 | `ADMIN_TEST_SECRET` | Optional. 16+ random characters. Enables free test orders (see "Free admin test orders") |
 | `FFMPEG_PATH` | Optional. Use this ffmpeg binary instead of the bundled `ffmpeg-static` (e.g. for the local CLI) |
+| `MOVING_PREVIEW_ENABLED` | Watermarked moving preview kill switch. Default on; set `0` to stop new clip generation (poster preview remains). Paid orders bypass it |
+| `MOVING_PREVIEW_DAILY_CAP` | Max moving-preview clips generated per day (default 50 ≈ $9/day at ~$0.18/clip). One clip per preview; the clean clip is reused on payment |
 
 Rate limiting (5 requests per 10 minutes per IP on `/api/checkout`) uses Upstash and is skipped in local dev if Redis is not configured. In production, missing Redis makes the checkout route return an error.
 

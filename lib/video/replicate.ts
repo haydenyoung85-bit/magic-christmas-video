@@ -98,6 +98,29 @@ export async function cartoonize(imageUrl: string): Promise<string> {
   return url;
 }
 
+/** Start the exact 5s Seedance clip used for the paid video (also used for the watermarked moving preview). */
+export async function startSeedanceClip(imageUrl: string, prompt: string): Promise<string> {
+  const model = process.env.REPLICATE_MODEL || DEFAULT_MODEL;
+  const json = await createPrediction(model, { input: buildInput(imageUrl, prompt) });
+  return json.id;
+}
+
+export async function checkSeedanceClip(jobId: string): Promise<{ status: "processing" | "succeeded" | "failed"; videoUrl?: string; error?: string }> {
+  const res = await fetch(`https://api.replicate.com/v1/predictions/${encodeURIComponent(jobId)}`, {
+    headers: headers(),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`Replicate check failed (${res.status})`);
+  const p = (await res.json()) as { status: string; output?: string | string[] | null; error?: string | null };
+  if (p.status === "succeeded") {
+    const url = Array.isArray(p.output) ? p.output[0] : p.output;
+    if (!url) return { status: "failed", error: "No video returned" };
+    return { status: "succeeded", videoUrl: url };
+  }
+  if (p.status === "failed" || p.status === "canceled") return { status: "failed", error: p.error || p.status };
+  return { status: "processing" };
+}
+
 export const replicateProvider: VideoProvider = {
   async start({ imageUrl, prompt, orderId, cartoonUrl }) {
     const model = process.env.REPLICATE_MODEL || DEFAULT_MODEL;

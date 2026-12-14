@@ -12,6 +12,8 @@ import { getVideoProvider } from "./video";
 import { requireEnv, siteUrl } from "./env";
 import { emailEnabled, sendPaidMail, sendPhotoReadyMail, sendVideoReadyMail } from "./email";
 import { localePath, qLang, type Currency, type Locale } from "./locale";
+import { getPreview } from "./preview";
+import { ensurePreviewClip } from "./previewClip";
 
 export const ORDER_TTL = 60 * 60 * 24 * 30; // 30 days
 const MAX_PROCESSING_MS = 30 * 60 * 1000;
@@ -167,12 +169,29 @@ export async function markPaidAndStart(orderId: string): Promise<void> {
   if (!(await lockOnce(`started:${orderId}`))) return;
   try {
     await update(orderId, { status: "paid", paidAt: order.paidAt ?? Date.now() });
-    const { jobId } = await getVideoProvider({ sample: order.sample }).start({
-      imageUrl: order.photoUrl,
-      cartoonUrl: order.cartoonUrl,
-      prompt: buildPrompt({ names: order.names, message: order.message }),
-      orderId,
-    });
+    // Reuse the moving-preview clip when there is one: it is the exact paid Seedance clip,
+    // so the buyer never triggers (or waits for) a second generation. advanceOrder polls it
+    // to completion and falls back to the normal provider if it failed.
+    let jobId: string | null = null;
+    if (order.previewId && !order.sample) {
+      try {
+        const state = await ensurePreviewClip(order.previewId, { paid: true });
+        const preview = await getPreview(order.previewId);
+        if (state.status === "pending" || state.status === "ready" || preview?.cleanClipUrl) {
+          jobId = `preview-clip:${order.previewId}`;
+        }
+      } catch (e) {
+        console.error(`[preview-clip] paid reuse check failed for ${orderId}, using normal provider`, e);
+      }
+    }
+    if (!jobId) {
+      ({ jobId } = await getVideoProvider({ sample: order.sample }).start({
+        imageUrl: order.photoUrl,
+        cartoonUrl: order.cartoonUrl,
+        prompt: buildPrompt({ names: order.names, message: order.message }),
+        orderId,
+      }));
+    }
     await update(orderId, { status: "processing", jobId, startedAt: Date.now() });
     await sendPaidEmail(order);
   } catch (e) {
@@ -190,11 +209,37 @@ export async function advanceOrder(orderId: string): Promise<Order | null> {
     return update(orderId, { status: "failed", error: "Timed out" });
   }
 
-  let result;
-  try {
-    result = await getVideoProvider({ sample: order.sample }).check(order.jobId);
-  } catch {
-    return order; // temporary problem, try again on next poll
+  let result: { status: "processing" | "succeeded" | "failed"; videoUrl?: string; error?: string };
+  if (order.jobId.startsWith("preview-clip:")) {
+    // Paid order reusing the moving-preview clip: poll/finalize it; only a terminal failure
+    // (with no clean clip saved) falls back to a fresh provider generation.
+    const previewId = order.jobId.slice("preview-clip:".length);
+    try {
+      const state = await ensurePreviewClip(previewId, { paid: true });
+      const preview = await getPreview(previewId);
+      if (preview?.cleanClipUrl) {
+        result = { status: "succeeded", videoUrl: preview.cleanClipUrl };
+      } else if (state.status === "pending") {
+        return order;
+      } else {
+        const { jobId } = await getVideoProvider({ sample: order.sample }).start({
+          imageUrl: order.photoUrl,
+          cartoonUrl: order.cartoonUrl,
+          prompt: buildPrompt({ names: order.names, message: order.message }),
+          orderId,
+        });
+        return update(orderId, { jobId, startedAt: Date.now() });
+      }
+    } catch (e) {
+      console.error(`[preview-clip] advance failed for ${orderId}`, e);
+      return order; // temporary problem, try again on next poll
+    }
+  } else {
+    try {
+      result = await getVideoProvider({ sample: order.sample }).check(order.jobId);
+    } catch {
+      return order; // temporary problem, try again on next poll
+    }
   }
   if (result.status === "processing") return order;
   if (result.status === "failed") {
