@@ -30,8 +30,15 @@ export function tr<T>(l: Locale | undefined | null, en: T, es: T, pt: T, de?: T)
 /** HTML lang / hrefLang value. */
 export const htmlLang = (l: Locale) => (l === "pt-br" ? "pt-BR" : l === "de" ? "de-DE" : l);
 
-/** USD prices in cents (EN + ES). Video $39.99, photo-only $14.99, +$19.99 second video (bundle $59.98), photo->video upgrade $25.00. */
+/** USD prices in cents, EN/US (cut 2026-12-14). Video $13.50, photo-only $8.00, +$6.75 second video (bundle $20.25), photo->video upgrade $5.50. Live prices come from site config; this is the fallback table. */
 export const PRICE = {
+  video: 1350,
+  bundleAddOn: 675,
+  photo: 800,
+  upgrade: 550,
+} as const;
+/** USD prices in cents, ES (unchanged by the US cut). Video $39.99, photo-only $14.99, +$19.99 second video, upgrade $25.00. */
+export const PRICE_ES = {
   video: 3999,
   bundleAddOn: 1999,
   photo: 1499,
@@ -55,7 +62,7 @@ export const PRICE_EUR = {
 export const ANCHOR_EUR = 6990;
 export type Currency = "usd" | "brl" | "eur";
 export const currencyFor = (l?: Locale | null): Currency => (l === "pt-br" ? "brl" : l === "de" ? "eur" : "usd");
-export const pricesFor = (l?: Locale | null) => (l === "pt-br" ? PRICE_BRL : l === "de" ? PRICE_EUR : PRICE);
+export const pricesFor = (l?: Locale | null) => (l === "pt-br" ? PRICE_BRL : l === "de" ? PRICE_EUR : l === "es" ? PRICE_ES : PRICE);
 /** "$39.99", "R$ 99,90" or "34,90 €". */
 export function money(cents: number, currency: Currency): string {
   if (currency === "eur") return (cents / 100).toFixed(2).replace(".", ",") + "\u00A0€";

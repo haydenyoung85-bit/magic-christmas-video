@@ -30,7 +30,10 @@ export interface LangCopy {
 export interface SiteConfig {
   version: number;
   prices: {
+    /** EN (US) USD cents. */
     usd: { video: number; photo: number; upgrade: number; bundleAddOn: number };
+    /** ES USD cents (split from EN 2026-12-14 so the US price cut doesn't move ES). */
+    usdEs: { video: number; photo: number; upgrade: number; bundleAddOn: number };
     brl: { video: number; photo: number; upgrade: number; bundleAddOn: number };
     /** /de (Germany): EUR cents. */
     eur: { video: number; photo: number; upgrade: number; bundleAddOn: number };
@@ -264,9 +267,11 @@ const FUNNEL_DE: Record<string, string> = {
 const placeholderTestimonials = (): Testimonial[] => [1, 2, 3].map((n) => ({ quote: "[Depoimento " + n + " — aguardando aprovação]", who: "[Nome — Cidade, UF]", approved: false }));
 
 export const DEFAULT_CONFIG: SiteConfig = {
-  version: 1,
+  version: 2,
   prices: {
-    usd: { video: 3999, photo: 1499, upgrade: 2500, bundleAddOn: 1999 },
+    // EN/US cut approved 2026-12-14: video $13.50, photo $8, 2nd video half price +$6.75 (bundle $20.25), upgrade $5.50 (= video - photo).
+    usd: { video: 1350, photo: 800, upgrade: 550, bundleAddOn: 675 },
+    usdEs: { video: 3999, photo: 1499, upgrade: 2500, bundleAddOn: 1999 },
     brl: { video: 4990, photo: 2490, upgrade: 2500, bundleAddOn: 2490 },
     eur: { video: 3490, photo: 1790, upgrade: 1700, bundleAddOn: 1745 },
     anchorEur: 0, // crossed-out anchor removed everywhere (never charged)
@@ -368,13 +373,25 @@ export function deepMerge<T>(base: T, over: unknown): T {
 }
 
 export function mergeConfig(stored: unknown): SiteConfig {
+  // One-time migration (config v1 -> v2, 2026-12-14): a stored EN price table still at the
+  // pre-cut defaults would override the approved US price cut, so drop it and let the new
+  // defaults win. Any other stored EN prices (a deliberate admin edit) are kept, and once
+  // /admin saves the merged v2 config this never runs again.
+  if (isObj(stored) && Number(stored.version ?? 1) < 2 && isObj(stored.prices) && isObj(stored.prices.usd)) {
+    const u = stored.prices.usd;
+    if (u.video === 3999 && u.photo === 1499 && u.upgrade === 2500 && u.bundleAddOn === 1999) {
+      const prices = { ...stored.prices };
+      delete prices.usd;
+      stored = { ...stored, prices };
+    }
+  }
   return deepMerge(DEFAULT_CONFIG, stored);
 }
 
 /** Problems that would break the site; returns [] when the config is OK. */
 export function validateConfig(c: SiteConfig): string[] {
   const errs: string[] = [];
-  for (const cur of ["usd", "brl", "eur"] as const) for (const [k, v] of Object.entries(c.prices[cur])) {
+  for (const cur of ["usd", "usdEs", "brl", "eur"] as const) for (const [k, v] of Object.entries(c.prices[cur])) {
     if (!Number.isInteger(v) || v < 50 || v > 100000) errs.push("prices." + cur + "." + k + " must be whole cents between 50 and 100000 (e.g. 3999 = $39.99)");
   }
   if (!Number.isInteger(c.prices.anchorEur) || (c.prices.anchorEur !== 0 && c.prices.anchorEur < 50) || c.prices.anchorEur > 100000) errs.push("prices.anchorEur must be 0 (hide the crossed-out price) or whole cents between 50 and 100000 (6990 = 69,90 €)");
@@ -397,7 +414,7 @@ export type PriceTable = { video: number; photo: number; upgrade: number; bundle
 export type PayKind = "pix" | "card";
 
 export function priceTable(c: SiteConfig, locale: Locale | null | undefined, pay: PayKind = "card"): PriceTable {
-  const base = locale === "pt-br" ? c.prices.brl : locale === "de" ? c.prices.eur : c.prices.usd;
+  const base = locale === "pt-br" ? c.prices.brl : locale === "de" ? c.prices.eur : locale === "es" ? c.prices.usdEs : c.prices.usd;
   if (locale !== "pt-br" || pay !== "pix") return { ...base };
   const p = c.prices.pixDiscountPct;
   return { video: pixCents(base.video, p), photo: pixCents(base.photo, p), upgrade: pixCents(base.upgrade, p), bundleAddOn: pixCents(base.bundleAddOn, p) };

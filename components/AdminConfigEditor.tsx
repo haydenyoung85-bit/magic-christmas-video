@@ -51,7 +51,7 @@ export default function AdminConfigEditor() {
 
   if (!cfg) return <section className="card !p-4">Loading site settings…{msg && <p className="text-berry">{msg.text}</p>}</section>;
   const money = (cents: number) => (cents / 100).toFixed(2);
-  const priceInput = (cur: "usd" | "brl" | "eur", k: keyof SiteConfig["prices"]["usd"], label: string) => (
+  const priceInput = (cur: "usd" | "usdEs" | "brl" | "eur", k: keyof SiteConfig["prices"]["usd"], label: string) => (
     <label className="block text-sm font-bold">{label}
       <input type="number" step="0.01" min="0.5" className="field !min-h-[40px] !text-base" defaultValue={money(cfg.prices[cur][k])} key={cur + k + cfg.prices[cur][k]}
         onChange={(e) => setCfg(setPath(cfg, "prices." + cur + "." + k, Math.round(parseFloat(e.target.value || "0") * 100)))} />
@@ -68,8 +68,10 @@ export default function AdminConfigEditor() {
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="space-y-2">
-          <h3 className="font-bold text-berry">Prices · EN/ES (USD)</h3>
+          <h3 className="font-bold text-berry">Prices · EN/US (USD)</h3>
           <div className="grid grid-cols-2 gap-2">{priceInput("usd", "video", "Video $")}{priceInput("usd", "photo", "Photo only $")}{priceInput("usd", "bundleAddOn", "2nd video add-on $")}{priceInput("usd", "upgrade", "Photo→video upgrade $")}</div>
+          <h3 className="font-bold text-berry">Prices · ES (USD)</h3>
+          <div className="grid grid-cols-2 gap-2">{priceInput("usdEs", "video", "Video $")}{priceInput("usdEs", "photo", "Photo only $")}{priceInput("usdEs", "bundleAddOn", "2nd video add-on $")}{priceInput("usdEs", "upgrade", "Photo→video upgrade $")}</div>
           <h3 className="font-bold text-berry">Prices · PT-BR (R$)</h3>
           <div className="grid grid-cols-2 gap-2">{priceInput("brl", "video", "Vídeo R$")}{priceInput("brl", "photo", "Foto R$")}{priceInput("brl", "bundleAddOn", "2º vídeo R$")}{priceInput("brl", "upgrade", "Upgrade R$")}</div>
           <h3 className="font-bold text-berry">Prices · DE (EUR)</h3>
