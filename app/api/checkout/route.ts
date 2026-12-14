@@ -135,9 +135,9 @@ export async function POST(req: Request) {
 
     const line_items =
       product === "photo"
-        ? [{ quantity: 1, price_data: { currency, unit_amount: PRICE.photo, product_data: { name: tr(LOC, "Magic Christmas Photo (no watermark)", "Foto mágica de Navidad (sin marca de agua)", "Foto Mágica de Natal (sem marca d'água)", "Magisches Weihnachtsfoto (ohne Wasserzeichen)") } } }]
+        ? [{ quantity: 1, price_data: { currency, unit_amount: PRICE.photo, product_data: { name: tr(LOC, "Magic Christmas Photo (no watermark)", "Foto mágica de Navidad (sin marca de agua)", "Foto Mágica de Natal (sem marca d'água)", "Magisches Weihnachtsfoto (ohne Wasserzeichen)"), description: tr(LOC, "Delivered to your email in a few minutes. One payment, no subscription. 14-day money-back guarantee.", "En tu correo en pocos minutos. Un solo pago, sin suscripción. Garantía de devolución de 14 días.", "No seu e-mail em poucos minutos. Pagamento único, sem assinatura. Garantia de 14 dias ou seu dinheiro de volta.", "In wenigen Minuten per E-Mail. Einmal zahlen, kein Abo. 14 Tage Geld-zurück-Garantie.") } } }]
         : [
-            { quantity: 1, price_data: { currency, unit_amount: PRICE.video, product_data: { name: tr(LOC, "Magic Christmas Video", "Magic Christmas Video", "Vídeo Mágico de Natal", "Magisches Weihnachtsvideo") } } },
+            { quantity: 1, price_data: { currency, unit_amount: PRICE.video, product_data: { name: tr(LOC, "Magic Christmas Video", "Magic Christmas Video", "Vídeo Mágico de Natal", "Magisches Weihnachtsvideo"), description: tr(LOC, "Full movie with music & falling snow, delivered to your email in a few minutes. One payment, no subscription. 14-day money-back guarantee.", "Película completa con música y nieve, en tu correo en pocos minutos. Un solo pago, sin suscripción. Garantía de devolución de 14 días.", "Filme completo com música e neve caindo, no seu e-mail em poucos minutos. Pagamento único, sem assinatura. Garantia de 14 dias ou seu dinheiro de volta.", "Kompletter Film mit Musik und fallendem Schnee, in wenigen Minuten per E-Mail. Einmal zahlen, kein Abo. 14 Tage Geld-zurück-Garantie.") } } },
             ...(bundle
               ? [{ quantity: 1, price_data: { currency, unit_amount: PRICE.bundleAddOn, product_data: { name: tr(LOC, "Second Magic Christmas Video", "Segundo video de Navidad", "Segundo Vídeo Mágico de Natal", "Zweites magisches Weihnachtsvideo") } } }]
               : []),
@@ -149,6 +149,9 @@ export async function POST(req: Request) {
     const session = await createCheckoutSession({
       mode: "payment",
       branding_settings: { display_name: "Magic Christmas Video" },
+      // Trust line right on Stripe's pay button area; no address/phone collection beyond email.
+      billing_address_collection: "auto",
+      custom_text: { submit: { message: tr(LOC, "Delivered to your email in a few minutes · 14-day money-back guarantee", "En tu correo en pocos minutos · Garantía de devolución de 14 días", "No seu e-mail em poucos minutos · Garantia de 14 dias ou seu dinheiro de volta", "In wenigen Minuten per E-Mail · 14 Tage Geld-zurück-Garantie") } },
       ...(email ? { customer_email: email } : {}),
       client_reference_id: id,
       metadata: { orderId: id, product, locale, app: "magic-christmas-video", market: locale, lang: locale, currency, device, variant, ...(offer === "start" ? { offer } : {}), ...ptMeta, ...(bundle ? { bundle: "1" } : {}), ...attrib },

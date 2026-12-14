@@ -10,10 +10,10 @@ const ChristmasLoader = dynamic(() => import("@/components/ChristmasLoader"), { 
 const ExitReminder = dynamic(() => import("@/components/ExitReminder"), { ssr: false });
 import { pixelTrack, pixelTrackCustom } from "@/lib/pixel";
 import { currencyFor, money, qLang, type Locale } from "@/lib/locale";
-import { BumpBox, Closers, HeadStartBar, ProofLine, TierGrid, type Tier, type TierId } from "@/components/Funnel";
+import { Closers, HeadStartBar, ProofLine, TierGrid, type Tier, type TierId } from "@/components/Funnel";
 import type { Pay } from "@/lib/ptbr";
 import { CREATE_T } from "@/lib/copy-create";
-import { DEFAULT_CONFIG, bundleAddOnCents, fill, priceTable, priceVars, publicConfig, quote, type PublicConfig, type SiteConfig } from "@/lib/site-config-shared";
+import { DEFAULT_CONFIG, fill, priceTable, priceVars, publicConfig, quote, type PublicConfig, type SiteConfig } from "@/lib/site-config-shared";
 import { normalizeWhatsapp } from "@/lib/whatsapp";
 import PtTrustLines from "@/components/PtTrustLines";
 import { preparePhoto, PhotoPrepError, type PrepStage } from "@/lib/photo-prep";
@@ -95,7 +95,6 @@ export default function CreateForm({ locale, config, variant = "default", startH
   const [sample, setSample] = useState(false);
   const [bundle, setBundle] = useState(false);
   const [product, setProduct] = useState<"video" | "photo">("video");
-  const [bumpOpen, setBumpOpen] = useState<{ pay?: Pay } | null>(null);
   const isPt = locale === "pt-br";
   const [pay, setPay] = useState<Pay>("pix");
   // ?second=<paidOrderId>: half-price 2nd video offered on the processing screen after the first payment.
@@ -481,15 +480,11 @@ export default function CreateForm({ locale, config, variant = "default", startH
     }
   }
 
-  /** "Yes" click on the unlock button: full video without the 2nd video gets the half-price add-on sheet first (PT-BR Pix shows it inside the Pix sheet). */
+  /** Buy tap goes STRAIGHT to checkout (Stripe/Pix). No upsell sheet in between:
+      10 previews -> 0 checkouts with the bump intercept; the bundle is already a tier option. */
   function buy(payOverride?: Pay) {
     if (busy || makingPreview) return;
-    const pm = payOverride ?? pay;
     fireInitiate(product, payOverride);
-    if (product === "video" && !bundle && !isDeStart && !(isPt && cartoon && pm === "pix")) {
-      setBumpOpen({ pay: payOverride });
-      return;
-    }
     void goToCheckout(product, payOverride);
   }
   function selectTier(id: TierId) {
@@ -654,8 +649,14 @@ export default function CreateForm({ locale, config, variant = "default", startH
     </fieldset>
   ) : null;
   const tier: TierId = product === "photo" ? "photo" : bundle ? "bundle" : "video";
+  const WHAT_YOU_GET: Record<Locale, string> = {
+    en: "Full movie with music & falling snow, delivered to your email in a few minutes. One payment, no subscription — yours to keep and share.",
+    es: "Película completa con música y nieve, en tu correo en pocos minutos. Un solo pago, sin suscripción — tuya para guardar y compartir.",
+    "pt-br": "Filme completo com música e neve caindo, no seu e-mail em poucos minutos. Pagamento único, sem assinatura — seu para guardar e compartilhar.",
+    de: "Kompletter Film mit Musik und fallendem Schnee, in wenigen Minuten per E-Mail. Einmal zahlen, kein Abo — zum Behalten und Teilen.",
+  };
   const closersEl = <Closers deadline={F.deadlineLine} guarantee={F.guaranteeLine} />;
-  const tierPicker = (tiers: Tier[]) => (<div className="space-y-1"><p className="text-center font-heading text-[20px] font-semibold leading-tight text-pine" data-testid="tiers-title">{F.tiersTitle}</p><TierGrid tiers={tiers.filter((x) => x.id !== "photo" || showPhotoEntry)} badge={F.mostChosen} selected={tier} onSelect={selectTier} /></div>);
+  const tierPicker = (tiers: Tier[]) => (<div className="space-y-1"><p className="text-center font-heading text-[20px] font-semibold leading-tight text-pine" data-testid="tiers-title">{F.tiersTitle}</p><TierGrid layout="stack" tiers={tiers.filter((x) => x.id !== "photo" || showPhotoEntry)} badge={F.mostChosen} selected={tier} onSelect={selectTier} /></div>);
   // EN / ES (USD)
   const enTiers: Tier[] = [
     { id: "photo", title: F.tierPhoto, price: m(PRICE.photo), desc: F.tierPhotoDesc },
@@ -682,6 +683,8 @@ export default function CreateForm({ locale, config, variant = "default", startH
   const ptMain = (pm?: Pay) => (product === "photo" ? void goToCheckout("photo", pm) : buy(pm));
   const ptBuyBlock = isPt ? (
     <div className="space-y-3" data-testid="pt-buy">
+      <p className="text-center text-[15px] font-bold leading-snug text-ink/85" data-testid="what-you-get">{WHAT_YOU_GET[locale]}</p>
+      <ProofLine text={F.proofLine} />
       {tierPicker(ptTiers(pay))}
       {product === "photo" ? <p className="text-center text-sm font-bold text-pine">{fill(t.upgradeNote, { upgrade: ptQuote("upgrade", false, "card").label, upgradePix: pay === "pix" ? " (" + qUpg.label + " no Pix)" : "" })}</p> : null}
       {payBlock}
@@ -689,13 +692,14 @@ export default function CreateForm({ locale, config, variant = "default", startH
       <button ref={buyBtnRef} type="button" data-testid="result-buy" onClick={() => ptMain()} disabled={busy} className="btn btn-green !min-h-[58px] !px-3 !text-xl leading-tight disabled:opacity-70">
         {busy ? t.oneMoment : ptMainText}
       </button>
+      <PtTrustLines items={trustItems} />
       {emailBlock}
       {waBlock}
-      <PtTrustLines items={trustItems} />
     </div>
   ) : null;
   const startBuyBlock = isStart ? (
     <div className="space-y-3" data-testid="start-buy">
+      <p className="text-center text-[15px] font-bold leading-snug text-ink/85" data-testid="what-you-get">{WHAT_YOU_GET[locale]}</p>
       <button ref={buyBtnRef} type="button" data-testid="result-buy" onClick={() => ptMain("pix")} disabled={busy} className="btn btn-green !min-h-[64px] !px-3 !text-[21px] leading-tight disabled:opacity-70">
         {busy ? t.oneMoment : stickyPixText}
       </button>
@@ -722,6 +726,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
   // /de/start: one honest offer. Video price only (no crossed-out anchor), card / Apple Pay / Google Pay via Stripe, no Pix, no WhatsApp.
   const deStartBuyBlock = isDeStart ? (
     <div className="space-y-3" data-testid="start-buy">
+      <p className="text-center text-[15px] font-bold leading-snug text-ink/85" data-testid="what-you-get">{WHAT_YOU_GET[locale]}</p>
       <div className="text-center" data-testid="de-price">
         <span className="text-[28px] font-extrabold text-pine" data-testid="de-video-price">{m(PRICE.video)}</span>
       </div>
@@ -999,7 +1004,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
       ) : null}
     </section>
   ) : null;
-  const stepPct = showQuiz ? 15 + quizStep * 12 : pixFor || bumpOpen || busy ? 100 : resultShowing || samplePreview ? 85 : photoReady ? 55 : 20;
+  const stepPct = showQuiz ? 15 + quizStep * 12 : pixFor || busy ? 100 : resultShowing || samplePreview ? 85 : photoReady ? 55 : 20;
   const stepLabel = showQuiz ? QT.progress : stepPct === 100 ? F.progress4 : stepPct === 85 ? F.progress3 : stepPct === 55 ? F.progress2 : F.progress1;
   const nameDisplay = names.map((n) => n.trim()).filter(Boolean).join(" & ") || U.defaultName;
   const ownTitle = fill(F.ownershipTitle, { names: nameDisplay });
@@ -1112,6 +1117,8 @@ export default function CreateForm({ locale, config, variant = "default", startH
           </div>
           {closersEl}
           {isStart ? (isDe ? deStartBuyBlock : startBuyBlock) : isPt ? ptBuyBlock : <div className="space-y-2" data-testid="en-buy">
+            <p className="text-center text-[15px] font-bold leading-snug text-ink/85" data-testid="what-you-get">{WHAT_YOU_GET[locale]}</p>
+            <ProofLine text={F.proofLine} />
             {tierPicker(enTiers)}
             <button
               ref={buyBtnRef}
@@ -1123,9 +1130,9 @@ export default function CreateForm({ locale, config, variant = "default", startH
             >
               {busy ? t.oneMoment : enBuyText}
             </button>
-            {emailBlock}
             <p className="text-center text-base font-bold text-pine" data-testid="express-pay">🔒 {t.trust}</p>
             <p className="text-center text-[13px] font-bold text-ink/70">{locale === "es" ? "Apple Pay · Google Pay · tarjeta en el pago seguro" : "Apple Pay · Google Pay · card at secure checkout"}</p>
+            {emailBlock}
           </div>}
           {personalBlock}
           <button type="button" onClick={clearCartoon} className="mx-auto block min-h-[48px] px-4 py-2 text-lg font-bold text-pine underline underline-offset-4">
@@ -1272,25 +1279,6 @@ export default function CreateForm({ locale, config, variant = "default", startH
         closers={{ deadline: F.deadlineLine, guarantee: F.guaranteeLine }}
       />
     )}
-    {bumpOpen && (() => {
-      const pm: Pay = bumpOpen.pay ?? pay;
-      const add = isPt ? money(bundleAddOnCents(cfgFull, pm, offer), "brl") : m(PRICE.bundleAddOn);
-      const reg = isPt ? ptQuote("video", false, pm).label : m(PRICE.video);
-      const total = isPt ? ptQuote("video", bundle, pm).label : m(PRICE.video + (bundle ? PRICE.bundleAddOn : 0));
-      return (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 sm:items-center" role="dialog" aria-modal="true" aria-label={F.bumpHeading} data-testid="bump-sheet" onClick={() => setBumpOpen(null)}>
-          <div className="w-full max-w-md space-y-2.5 rounded-t-[28px] border-t-4 border-gold bg-cream px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:rounded-[28px] sm:border-4" onClick={(e) => e.stopPropagation()}>
-            <div className="mx-auto h-1.5 w-12 rounded-full bg-ink/20" aria-hidden />
-            <h2 className="font-heading text-2xl font-semibold leading-tight text-pine">{F.bumpHeading}</h2>
-            <BumpBox checked={bundle} onChange={setBundle} title={fill(F.bumpTitle, { addOn: add, reg })} sub={F.bumpSub} reg={reg} add={add} />
-            <button type="button" data-testid="bump-continue" disabled={busy} onClick={() => { const p0 = bumpOpen.pay; setBumpOpen(null); void goToCheckout("video", p0); }} className="btn btn-red !min-h-[58px] !px-3 !text-xl leading-tight disabled:opacity-70">
-              {busy ? t.oneMoment : fill(F.bumpContinue, { total })}
-            </button>
-            <Closers deadline={F.deadlineLine} guarantee={F.guaranteeLine} small />
-          </div>
-        </div>
-      );
-    })()}
     {helpOpen && (
       <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50" role="dialog" aria-modal="true" aria-label="Ajuda" onClick={() => setHelpOpen(false)}>
         <div className="w-full max-w-md space-y-2 rounded-t-[28px] border-t-4 border-gold bg-cream px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()} data-testid="help-sheet">

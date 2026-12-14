@@ -18,9 +18,9 @@ export function Closers({ deadline, guarantee, className = "", small = false }: 
   if (!deadline && !guarantee) return null;
   return (
     <p data-testid="closers" className={"text-center font-bold leading-snug text-pine " + (small ? "text-[12px]" : "text-[14px]") + " " + className}>
-      {deadline ? <span className="whitespace-nowrap">{deadline}</span> : null}
+      {deadline ? <span>{deadline}</span> : null}
       {deadline && guarantee ? <span aria-hidden> · </span> : null}
-      {guarantee ? <span className="whitespace-nowrap">{guarantee}</span> : null}
+      {guarantee ? <span>{guarantee}</span> : null}
     </p>
   );
 }
@@ -44,7 +44,32 @@ export type TierId = "photo" | "video" | "bundle";
 export interface Tier { id: TierId; title: string; price: string; sub?: string; desc: string; strike?: string }
 
 /** 3 side-by-side options; the middle (full video) carries the "Most Chosen" badge. Links on landings, radios on the preview. */
-export function TierGrid({ tiers, badge, selected = "video", hrefs, onSelect, footer }: { tiers: Tier[]; badge: string; selected?: TierId; hrefs?: Partial<Record<TierId, string>>; onSelect?: (id: TierId) => void; footer?: ReactNode }) {
+export function TierGrid({ tiers, badge, selected = "video", hrefs, onSelect, footer, layout = "grid" }: { tiers: Tier[]; badge: string; selected?: TierId; hrefs?: Partial<Record<TierId, string>>; onSelect?: (id: TierId) => void; footer?: ReactNode; layout?: "grid" | "stack" }) {
+  if (layout === "stack") {
+    return (
+      <div className="space-y-2 pt-2" data-testid="tiers" role="radiogroup">
+        {tiers.map((t) => {
+          const best = t.id === "video";
+          const on = selected === t.id;
+          return (
+            <button key={t.id} type="button" role="radio" aria-checked={on} data-tier={t.id} onClick={() => onSelect?.(t.id)}
+              className={"relative flex w-full items-center gap-3 rounded-2xl border-[3px] px-3 py-3 text-left shadow-sm transition active:scale-[0.99] " + (on ? (best ? "border-berry bg-white shadow-md ring-4 ring-berry/25" : "border-pine bg-white") : "border-pine/25 bg-paper")}>
+              <span aria-hidden className={"shrink-0 text-[24px] leading-none " + (on ? "text-berry" : "text-ink/25")}>{on ? "●" : "○"}</span>
+              <span className="min-w-0 flex-1 leading-tight">
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <b className="text-[18px] text-pine">{t.title}</b>
+                  {best ? <span data-testid="most-chosen" className="rounded-full bg-berry px-2 py-0.5 text-[11px] font-extrabold text-white">{badge}</span> : null}
+                </span>
+                <span className="mt-0.5 block text-[14px] leading-snug text-ink/75">{t.desc}{t.sub ? " · " + t.sub : ""}</span>
+              </span>
+              <span className={"shrink-0 whitespace-nowrap font-heading font-semibold leading-tight " + (best ? "text-[24px] text-berry" : "text-[20px] text-ink")}>{t.price}</span>
+            </button>
+          );
+        })}
+        {footer}
+      </div>
+    );
+  }
   return (
     <div className="space-y-1.5" data-testid="tiers">
       <div className="grid items-stretch gap-1.5 pt-3" style={{ gridTemplateColumns: "repeat(" + tiers.length + ", minmax(0, 1fr))" }}>
