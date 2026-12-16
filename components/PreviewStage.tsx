@@ -42,7 +42,7 @@ export default function PreviewStage({ locale, children, testId, title, moving, 
       <div className="mcv-stage relative mx-auto w-fit max-w-full overflow-hidden rounded-xl">
         <div className={moving ? undefined : "mcv-kenburns"}>{children}</div>
         {pending && !moving ? (
-          <p data-testid="clip-pending" className="pointer-events-none absolute left-1/2 top-2.5 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/55 px-3 py-1 text-[13px] font-bold text-white">
+          <p data-testid="clip-pending" className="pointer-events-none absolute left-1/2 top-2.5 -translate-x-1/2 whitespace-nowrap rounded-full border border-gold bg-cream/95 px-3 py-1 text-[13px] font-bold text-pine">
             {PENDING[locale]}
           </p>
         ) : null}
@@ -58,8 +58,8 @@ export default function PreviewStage({ locale, children, testId, title, moving, 
           </div>
         )}
         {title ? (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent px-3 pb-2.5 pt-10 text-center" data-testid="poster-title">
-            <p className="font-heading text-[22px] font-semibold leading-tight text-white drop-shadow">{title}</p>
+          <div className="pointer-events-none absolute inset-x-2 bottom-2 rounded-xl bg-cream/90 px-2 py-1 text-center" data-testid="poster-title">
+            <p className="font-heading text-[18px] font-semibold leading-tight text-berry">{title}</p>
           </div>
         ) : null}
       </div>

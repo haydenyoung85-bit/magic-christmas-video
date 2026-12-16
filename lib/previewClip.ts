@@ -9,7 +9,8 @@ import { getRedis } from "./clients";
 import { buildPrompt } from "./prompt";
 import { getPreview, savePreview, type Preview } from "./preview";
 import { checkSeedanceClip, startSeedanceClip } from "./video/replicate";
-import { renderWatermarkedClip } from "./video/previewClip";
+import { composeStoryFilm } from "./video/story";
+import { logFunnelEvent } from "./funnel";
 
 // Watermarked moving preview orchestration.
 //
@@ -85,7 +86,7 @@ async function finalizeClip(preview: Preview, cleanSourceUrl: string): Promise<P
   const dir = await mkdtemp(path.join(os.tmpdir(), `mcv-clip-${preview.previewId}-`));
   try {
     const fresh = (await getPreview(preview.previewId)) ?? preview;
-    if (fresh.watermarkedClipUrl) return { status: "ready", clipUrl: fresh.watermarkedClipUrl };
+    if (fresh.cleanClipUrl) return { status: "ready", clipUrl: fresh.cleanClipUrl };
 
     const rawPath = path.join(dir, "clean.mp4");
     const src = await fetch(cleanSourceUrl);
@@ -105,24 +106,22 @@ async function finalizeClip(preview: Preview, cleanSourceUrl: string): Promise<P
       await patchPreview(preview.previewId, { cleanClipUrl });
     }
 
-    const wmPath = path.join(dir, "wm.mp4");
-    await renderWatermarkedClip({ inputPath: rawPath, outputPath: wmPath, names: fresh.names, locale: fresh.locale });
-    const wm = await put(`previews/${preview.previewId}-clip-wm.mp4`, await readFile(wmPath), {
-      access: "public",
-      contentType: "video/mp4",
-      addRandomSuffix: false,
-    });
     await patchPreview(preview.previewId, {
       cleanClipUrl,
-      watermarkedClipUrl: wm.url,
       clipStatus: "ready",
       clipReadyAt: Date.now(),
     });
-    return { status: "ready", clipUrl: wm.url };
+    return { status: "ready", clipUrl: cleanClipUrl };
   } catch (e) {
     console.error(`[preview-clip] finalize failed for ${preview.previewId}`, e);
     // Keep any cleanClipUrl already saved: the poster stays as fallback, paid reuse still works.
     await patchPreview(preview.previewId, { clipStatus: "failed" }).catch(() => {});
+    const startedAt = preview.clipStartedAt;
+    await logFunnelEvent("clip_failed", {
+      lang: preview.locale,
+      ...(preview.sessionId ? { sessionId: preview.sessionId } : {}),
+      ...(startedAt ? { durationMs: Date.now() - startedAt } : {}),
+    });
     return { status: "failed" };
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => {});
@@ -134,57 +133,127 @@ async function finalizeClip(preview: Preview, cleanSourceUrl: string): Promise<P
  * Idempotently start / poll / finalize the moving preview for one preview record.
  * Safe to call on every client poll and again at payment time.
  */
-export async function ensurePreviewClip(previewId: string, opts?: { paid?: boolean }): Promise<PreviewClipState> {
-  const preview = await getPreview(previewId);
-  if (!preview) return { status: "failed" };
-  if (preview.watermarkedClipUrl) return { status: "ready", clipUrl: preview.watermarkedClipUrl };
-  if (preview.cleanClipUrl) return finalizeClip(preview, preview.cleanClipUrl);
-  if (preview.clipStatus === "failed") return { status: "failed" };
+/** Free preview video: title card + photo zoom, cut as the cartoon pan starts. No AI call. */
+async function renderStoryPreview(preview: Preview): Promise<string | null | "pending"> {
+  const fresh = (await getPreview(preview.previewId)) ?? preview;
+  if (fresh.watermarkedClipUrl) return fresh.watermarkedClipUrl;
+  if (!fresh.photoUrl || !fresh.cleanCartoonUrl) return null;
+  const redis = getRedis();
+  const lockKey = `mcv:storyprev:${preview.previewId}`;
+  const locked = (await redis.set(lockKey, "1", { nx: true, ex: 90 })) === "OK";
+  if (!locked) return "pending";
+  const dir = await mkdtemp(path.join(os.tmpdir(), `mcv-story-${preview.previewId}-`));
+  const t0 = Date.now();
+  try {
+    const again = await getPreview(preview.previewId);
+    if (again?.watermarkedClipUrl) return again.watermarkedClipUrl;
+    const photoPath = path.join(dir, "photo.jpg");
+    const cartoonPath = path.join(dir, "cartoon.jpg");
+    const photoRes = await fetch(fresh.photoUrl);
+    const cartoonRes = await fetch(fresh.cleanCartoonUrl);
+    if (!photoRes.ok || !photoRes.body || !cartoonRes.ok || !cartoonRes.body) throw new Error("could not download stills");
+    await pipeline(Readable.fromWeb(photoRes.body as import("node:stream/web").ReadableStream), createWriteStream(photoPath));
+    await pipeline(Readable.fromWeb(cartoonRes.body as import("node:stream/web").ReadableStream), createWriteStream(cartoonPath));
+    const out = path.join(dir, "opening.mp4");
+    await composeStoryFilm({
+      inputPath: cartoonPath,
+      photoPath,
+      cartoonPath,
+      outputPath: out,
+      names: fresh.names,
+      message: "",
+      locale: fresh.locale,
+      preview: true,
+    });
+    const blob = await put(`previews/${preview.previewId}-story.mp4`, await readFile(out), {
+      access: "public",
+      contentType: "video/mp4",
+      addRandomSuffix: false,
+    });
+    await patchPreview(preview.previewId, { watermarkedClipUrl: blob.url });
+    await logFunnelEvent("clip_ready", {
+      lang: fresh.locale,
+      ...(fresh.sessionId ? { sessionId: fresh.sessionId } : {}),
+      durationMs: Date.now() - t0,
+    });
+    return blob.url;
+  } catch (e) {
+    console.error(`[preview-clip] story preview failed for ${preview.previewId}`, e);
+    await logFunnelEvent("clip_failed", {
+      lang: fresh.locale,
+      ...(fresh.sessionId ? { sessionId: fresh.sessionId } : {}),
+      durationMs: Date.now() - t0,
+    });
+    return null;
+  } finally {
+    await rm(dir, { recursive: true, force: true }).catch(() => {});
+    await redis.del(lockKey).catch(() => {});
+  }
+}
 
+/** Start or poll the single AI clip used by the paid film. Never returns that clean file to a free visitor. */
+async function progressCleanClip(preview: Preview, opts?: { paid?: boolean }): Promise<PreviewClipState> {
+  if (preview.cleanClipUrl) return { status: "ready", clipUrl: preview.cleanClipUrl };
+  if (preview.clipStatus === "failed") return { status: "failed" };
   if (preview.clipJobId) {
     let result;
     try {
       result = await checkSeedanceClip(preview.clipJobId);
     } catch (e) {
-      console.error(`[preview-clip] check failed for ${previewId}`, e);
-      return { status: "pending" }; // transient: next poll retries
+      console.error(`[preview-clip] check failed for ${preview.previewId}`, e);
+      return { status: "pending" };
     }
     if (result.status === "processing") return { status: "pending" };
     if (result.status === "failed" || !result.videoUrl) {
-      await patchPreview(previewId, { clipStatus: "failed" }).catch(() => {});
+      await patchPreview(preview.previewId, { clipStatus: "failed" }).catch(() => {});
+      await logFunnelEvent("clip_failed", {
+        lang: preview.locale,
+        ...(preview.sessionId ? { sessionId: preview.sessionId } : {}),
+        ...(preview.clipStartedAt ? { durationMs: Date.now() - preview.clipStartedAt } : {}),
+      });
       return { status: "failed" };
     }
     return finalizeClip(preview, result.videoUrl);
   }
-
-  // No clip yet: start one, unless a guardrail says no (paid fulfillment bypasses both).
   if (!opts?.paid && !movingPreviewEnabled()) return { status: "disabled" };
-
   const redis = getRedis();
-  const lockKey = `mcv:previewclip:start:${previewId}`;
+  const lockKey = `mcv:previewclip:start:${preview.previewId}`;
   const locked = (await redis.set(lockKey, "1", { nx: true, ex: 90 })) === "OK";
   if (!locked) return { status: "pending" };
   let reserved = false;
   try {
-    const fresh = await getPreview(previewId);
+    const fresh = await getPreview(preview.previewId);
     if (!fresh) return { status: "failed" };
-    if (fresh.watermarkedClipUrl) return { status: "ready", clipUrl: fresh.watermarkedClipUrl };
-    if (fresh.cleanClipUrl) return finalizeClip(fresh, fresh.cleanClipUrl);
+    if (fresh.cleanClipUrl) return { status: "ready", clipUrl: fresh.cleanClipUrl };
     if (fresh.clipJobId || fresh.clipStatus === "failed") return { status: "pending" };
-
     if (!opts?.paid) {
       reserved = await reserveDailySlot();
       if (!reserved) return { status: "disabled" };
     }
     const jobId = await startSeedanceClip(fresh.cleanCartoonUrl, buildPrompt({ names: fresh.names }));
-    await patchPreview(previewId, { clipStatus: "pending", clipJobId: jobId, clipStartedAt: Date.now() });
+    await patchPreview(preview.previewId, { clipStatus: "pending", clipJobId: jobId, clipStartedAt: Date.now() });
     return { status: "pending" };
   } catch (e) {
-    console.error(`[preview-clip] start failed for ${previewId}`, e);
+    console.error(`[preview-clip] start failed for ${preview.previewId}`, e);
     if (reserved) await releaseDailySlot();
-    // Not persisted as failed: a transient Replicate error can retry on the next visit.
     return { status: "failed" };
   } finally {
     await redis.del(lockKey).catch(() => {});
   }
+}
+
+export async function ensurePreviewClip(previewId: string, opts?: { paid?: boolean }): Promise<PreviewClipState> {
+  const preview = await getPreview(previewId);
+  if (!preview) return { status: "failed" };
+  if (opts?.paid) return progressCleanClip(preview, { paid: true });
+
+  // Keep the existing single AI clip warming for paid reuse, then show only the watermarked opening.
+  if (!preview.cleanClipUrl && preview.clipStatus !== "failed" && !preview.clipJobId) {
+    await progressCleanClip(preview).catch((e) => console.error("[preview-clip] background start", e));
+  }
+  if (preview.watermarkedClipUrl) return { status: "ready", clipUrl: preview.watermarkedClipUrl };
+  const story = await renderStoryPreview(preview);
+  if (story === "pending") return { status: "pending" };
+  if (story) return { status: "ready", clipUrl: story };
+  return { status: "failed" };
 }

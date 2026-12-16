@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getAttrib, trackFunnel } from "@/components/FunnelTracker";
+import { getAttrib, sessionId, trackFunnel } from "@/components/FunnelTracker";
 import { pixelTrack } from "@/lib/pixel";
 import { Closers } from "@/components/Funnel";
 
@@ -164,6 +164,8 @@ export default function PixInline(p: PixInlineProps) {
       if (p.secondOf) fd.append("secondOf", p.secondOf);
       fd.append("variant", p.variant);
       fd.append("attrib", getAttrib());
+      const sid = sessionId();
+      if (sid) fd.append("sid", sid);
       if (p.admin) fd.append("admin", p.admin);
       const r = await fetch("/api/pix/create", { method: "POST", body: fd });
       const d = await r.json().catch(() => ({}));

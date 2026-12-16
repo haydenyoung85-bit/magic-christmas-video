@@ -8,7 +8,7 @@ import { put } from "@vercel/blob";
 import { isAdmin } from "@/lib/admin";
 import { logFunnelEvent } from "@/lib/funnel";
 import { getRedis } from "@/lib/clients";
-import { cacheKeyFor, getPreview, getPreviewLimiters, PREVIEW_TTL, savePreview } from "@/lib/preview";
+import { cacheKeyFor, getPreview, PREVIEW_TTL, releasePreviewCredit, reservePreviewCredit, savePreview, type PreviewCredit } from "@/lib/preview";
 import { cleanText, MAX_NAME_LENGTH, MAX_NAMES } from "@/lib/prompt";
 import { isEmail, MAX_PHOTO_BYTES, sniffImage } from "@/lib/validate";
 import { cartoonize } from "@/lib/video/replicate";
@@ -16,6 +16,7 @@ import { downscalePhoto, renderWatermarkedPreview } from "@/lib/video/previewIma
 import { scheduleAbandoned } from "@/lib/abandon";
 import { toLocale, tr } from "@/lib/locale";
 import { deviceFromReq, toVariant } from "@/lib/device";
+import { cleanSessionId } from "@/lib/funnel";
 
 export const runtime = "nodejs";
 export const maxDuration = 60; // cartoonize (~5-15 s) + watermark render (~1 s)
@@ -35,6 +36,7 @@ const fail = (error: string, status = 400) => NextResponse.json({ error }, { sta
 const retryable = (error: string, status = 200) => NextResponse.json({ error, retry: true }, { status });
 
 export async function POST(req: Request) {
+  const started = Date.now();
   let form: FormData;
   try {
     form = await req.formData();
@@ -62,8 +64,12 @@ export async function POST(req: Request) {
   const normEmail = email.toLowerCase();
   const admin = isAdmin(form.get("admin"));
   const sample = admin && form.get("sample") === "1";
-  if (!admin) await logFunnelEvent("preview_requested", { ...(normEmail ? { email: normEmail } : {}), lang: locale, device: deviceFromReq(req), variant: toVariant(form.get("variant")) });
+  const sessionId = cleanSessionId(form.get("sid"));
+  const device = deviceFromReq(req);
+  const variant = toVariant(form.get("variant"));
+  if (!admin) await logFunnelEvent("preview_requested", { ...(normEmail ? { email: normEmail } : {}), lang: locale, device, variant, ...(sessionId ? { sessionId } : {}) });
   const cfg = await getSiteConfig();
+  let credit: PreviewCredit | "limited" | "skip" | null = null;
 
   try {
     // 1. Cache: same email + names + photo returns the preview we already made (no limit, no cost).
@@ -74,16 +80,12 @@ export async function POST(req: Request) {
     const cached = await getPreview(cachedId);
     if (cached) return NextResponse.json({ previewId: cached.previewId, previewUrl: cached.watermarkedUrl });
 
-    // 2. Cost guardrail: free previews per email and per IP per day (admin previewLimitPer24h, default 3: protects Replicate spend).
+    // 2. Cost guardrail: counted only after a successful generation. A failed try is released below.
     if (!admin) {
-      const limiters = getPreviewLimiters(cfg.settings.previewLimitPer24h);
-      if (limiters) {
-        const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
-        const byEmail = normEmail ? await limiters.email.limit(normEmail) : { success: true };
-        const byIp = byEmail.success ? await limiters.ip.limit(ip) : null;
-        if (!byEmail.success || !byIp?.success) {
-          return retryable(tr(LOC, "You have used today's free previews on this connection. Try again on another network (Wi-Fi or mobile data) or come back tomorrow.", "Ya usaste las vistas previas gratis de hoy en esta conexión. Prueba con otra red (Wi-Fi o datos móviles) o vuelve mañana.", "Você já usou as prévias grátis de hoje nesta conexão. Tente em outra rede (Wi-Fi ou dados móveis) ou volte amanhã.", "Sie haben die kostenlosen Vorschauen für heute über diese Verbindung bereits genutzt. Versuchen Sie es in einem anderen Netz (WLAN oder mobile Daten) oder kommen Sie morgen wieder."), 429);
-        }
+      const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
+      credit = await reservePreviewCredit(ip, normEmail, cfg.settings.previewLimitPer24h);
+      if (credit === "limited") {
+        return retryable(tr(LOC, "You have used today's free previews on this connection. Try again on another network (Wi-Fi or mobile data) or come back tomorrow.", "Ya usaste las vistas previas gratis de hoy en esta conexión. Prueba con otra red (Wi-Fi o datos móviles) o vuelve mañana.", "Você já usou as prévias grátis de hoje nesta conexão. Tente em outra rede (Wi-Fi ou dados móveis) ou volte amanhã.", "Sie haben die kostenlosen Vorschauen für heute über diese Verbindung bereits genutzt. Versuchen Sie es in einem anderen Netz (WLAN oder mobile Daten) oder kommen Sie morgen wieder."), 429);
       }
     }
 
@@ -154,6 +156,7 @@ export async function POST(req: Request) {
         createdAt: Date.now(),
         locale,
         ...(cleanGreetingUrl ? { cleanGreetingUrl } : {}),
+        ...(sessionId ? { sessionId } : {}),
       });
       await redis.set(cacheKeyFor(cacheHash), previewId, { ex: PREVIEW_TTL });
       if (!admin && email) await scheduleAbandoned({ email, previewId, locale });
@@ -163,6 +166,18 @@ export async function POST(req: Request) {
     }
   } catch (e) {
     console.error("preview error", e);
+    // Failed generations do not use up the daily preview cap.
+    await releasePreviewCredit(credit);
+    if (!admin) {
+      await logFunnelEvent("preview_failed", {
+        ...(normEmail ? { email: normEmail } : {}),
+        lang: locale,
+        device,
+        variant,
+        ...(sessionId ? { sessionId } : {}),
+        durationMs: Date.now() - started,
+      });
+    }
     return retryable(tr(LOC, "We could not make your preview this time. Please try again or choose another photo.", "No pudimos hacer tu vista previa esta vez. Inténtalo de nuevo o elige otra foto.", "Não deu certo desta vez. Tente de novo ou escolha outra foto.", "Diesmal hat es leider nicht geklappt. Bitte versuchen Sie es noch einmal oder wählen Sie ein anderes Foto."), 500);
   }
 }

@@ -3,7 +3,7 @@ import { isAdmin } from "@/lib/admin";
 import { getLimiter, getRedis, getStripe } from "@/lib/clients";
 import { getPreview } from "@/lib/preview";
 import { getOrder, saveOrder, update, type Order } from "@/lib/orders";
-import { logFunnelEvent } from "@/lib/funnel";
+import { cleanSessionId, logFunnelEvent } from "@/lib/funnel";
 import { getSiteConfig } from "@/lib/site-config";
 import { ptCents, toOffer, IOF_RATE } from "@/lib/site-config-shared";
 import { normalizeWhatsapp } from "@/lib/whatsapp";
@@ -103,6 +103,7 @@ export async function POST(req: Request) {
       offer,
       ...(secondOf ? { secondOf } : {}),
       ...(Object.keys(attrib).length ? { attrib } : {}),
+      ...(cleanSessionId(form.get("sid")) ? { sessionId: cleanSessionId(form.get("sid")) } : {}),
       createdAt,
     };
     await saveOrder(order);
@@ -139,7 +140,7 @@ export async function POST(req: Request) {
     await update(id, { pixIntentId: pi.id, pixExpiresAt: qr.expiresAt });
     if (!sample) {
       await getRedis().zadd(PIX_PENDING, { score: await pixDeadline(createdAt), member: id });
-      const extra = { email, orderId: id, lang: "pt-br" as const, device, variant };
+      const extra = { email, orderId: id, lang: "pt-br" as const, device, variant, ...(order.sessionId ? { sessionId: order.sessionId } : {}) };
       await logFunnelEvent("checkout_started", extra);
       await logFunnelEvent("pix_qr_shown", extra);
       // If the Facebook browser closes after the bank-app switch, the buyer still has the code + a link to the video.

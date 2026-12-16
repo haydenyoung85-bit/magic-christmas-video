@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { logFunnelEvent } from "@/lib/funnel";
+import { cleanSessionId, logFunnelEvent } from "@/lib/funnel";
 import { getLimiter, getStripe } from "@/lib/clients";
 import { getPreview } from "@/lib/preview";
 import { saveOrder, update, type Order } from "@/lib/orders";
@@ -85,6 +85,7 @@ export async function POST(req: Request) {
       variant,
       ...(offer === "start" ? { offer } : {}),
       ...(Object.keys(attrib).length ? { attrib } : {}),
+      ...(cleanSessionId(form.get("sid")) ? { sessionId: cleanSessionId(form.get("sid")) } : {}),
       createdAt: Date.now(),
     };
     await saveOrder(order);
@@ -99,7 +100,7 @@ export async function POST(req: Request) {
     });
     if (!pi.client_secret) throw new Error("No client secret");
     await update(id, { expressIntentId: pi.id });
-    await logFunnelEvent("checkout_started", { ...(email ? { email } : {}), orderId: id, lang: locale, device, variant });
+    await logFunnelEvent("checkout_started", { ...(email ? { email } : {}), orderId: id, lang: locale, device, variant, ...(order.sessionId ? { sessionId: order.sessionId } : {}) });
     if (email && !preview.email) await scheduleAbandoned({ email, previewId: preview.previewId, locale }).catch(() => {});
     return NextResponse.json({ clientSecret: pi.client_secret, orderId: id, value: amountCents / 100 }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {

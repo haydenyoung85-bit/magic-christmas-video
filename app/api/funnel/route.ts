@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getRedis } from "@/lib/clients";
-import { CLIENT_FUNNEL_EVENTS, chicagoDate, logFunnelEvent, toUploadFailReason, type ClientFunnelEvent } from "@/lib/funnel";
+import { CLIENT_FUNNEL_EVENTS, chicagoDate, cleanSessionId, logFunnelEvent, toUploadFailReason, type ClientFunnelEvent } from "@/lib/funnel";
 import { toLocale } from "@/lib/locale";
 import { deviceFromReq, toVariant } from "@/lib/device";
 import { maybeSweepPix } from "@/lib/pix";
@@ -25,7 +25,7 @@ export async function POST(req: Request) {
   try {
     const text = await req.text();
     if (text.length > 1000) return NextResponse.json({ ok: false }, { status: 400 });
-    const body = JSON.parse(text) as { inapp?: unknown; event?: unknown; lang?: unknown; variant?: unknown; orderId?: unknown; reason?: unknown };
+    const body = JSON.parse(text) as { inapp?: unknown; event?: unknown; lang?: unknown; variant?: unknown; orderId?: unknown; reason?: unknown; sid?: unknown; durationMs?: unknown };
     body0 = body as Record<string, unknown>;
     inapp = body?.inapp === true;
     event = body?.event;
@@ -33,6 +33,8 @@ export async function POST(req: Request) {
     variant = body?.variant;
     orderId = body?.orderId;
     reason = body?.reason;
+    body0.sid = body?.sid;
+    body0.durationMs = body?.durationMs;
   } catch {
     return NextResponse.json({ ok: false }, { status: 400 });
   }
@@ -58,6 +60,8 @@ export async function POST(req: Request) {
     variant: toVariant(variant),
     ...(event === "upload_fail" ? { reason: toUploadFailReason(reason) } : {}),
     ...(typeof orderId === "string" && /^[0-9a-f-]{36}$/.test(orderId) ? { orderId } : {}),
+    ...(cleanSessionId(body0.sid) ? { sessionId: cleanSessionId(body0.sid) } : {}),
+    ...(typeof body0.durationMs === "number" ? { durationMs: body0.durationMs } : {}),
   });
   // Lightweight abandoned-Pix check piggybacks on real traffic (throttled to once per few minutes).
   await maybeSweepPix().catch(() => {});
