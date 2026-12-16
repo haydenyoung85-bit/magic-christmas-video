@@ -29,7 +29,7 @@ export async function fulfillExpressIntent(pi: Stripe.PaymentIntent): Promise<vo
   await handlePaid(orderId);
   if (await lockOnce(`funnel:paid:${orderId}`)) {
     const o = (await getOrder(orderId)) ?? cur;
-    await logFunnelEvent("payment_completed", { email: o.email || undefined, orderId, lang: o.locale, device: o.device ?? null, variant: o.variant ?? null });
+    await logFunnelEvent("payment_completed", { email: o.email || undefined, orderId, lang: o.locale, device: o.device ?? null, variant: o.variant ?? null, ...(o.sessionId ? { sessionId: o.sessionId } : {}) });
   }
   const buyer = (await getOrder(orderId))?.email || stripeEmail;
   if (buyer) await markEmailPaid(buyer);

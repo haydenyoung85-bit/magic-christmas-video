@@ -63,7 +63,7 @@ export async function fulfillPixIntent(pi: Stripe.PaymentIntent): Promise<void> 
   await getRedis().zrem(PIX_ABANDONED, orderId).catch(() => 0);
   if (!cur.sample && (await lockOnce(`funnel:paid:${orderId}`))) {
     const o = (await getOrder(orderId)) ?? cur;
-    const extra = { email: o.email || undefined, orderId, lang: o.locale, device: o.device ?? null, variant: o.variant ?? null };
+    const extra = { email: o.email || undefined, orderId, lang: o.locale, device: o.device ?? null, variant: o.variant ?? null, ...(o.sessionId ? { sessionId: o.sessionId } : {}) };
     await logFunnelEvent("pix_paid", extra);
     await logFunnelEvent("payment_completed", extra);
   }

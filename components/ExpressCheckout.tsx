@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Locale } from "@/lib/locale";
+import { trackFunnel } from "@/components/FunnelTracker";
 
 /**
  * On-site Apple Pay / Google Pay / Link (Stripe Express Checkout Element).
@@ -64,13 +65,18 @@ export default function ExpressCheckout({ locale, amountCents, currency, validat
         elementsRef.current = elements;
         const express = elements.create("expressCheckout", { buttonHeight: 52 });
         express.on("ready", ({ availablePaymentMethods }: any) => {
-          if (!cancelled && availablePaymentMethods && Object.values(availablePaymentMethods).some(Boolean)) setAvailable(true);
+          if (!cancelled && availablePaymentMethods && Object.values(availablePaymentMethods).some(Boolean)) {
+            setAvailable(true);
+            trackFunnel("express_ready", locale);
+          }
         });
         express.on("click", (event: any) => {
+          trackFunnel("express_click", propsRef.current.locale);
           if (!propsRef.current.validate()) return; // no resolve = sheet stays closed, parent shows why
           event.resolve({ emailRequired: true });
         });
         express.on("confirm", async (event: any) => {
+          trackFunnel("express_confirm", propsRef.current.locale);
           try {
             const walletEmail = event.billingDetails?.email ?? "";
             const { clientSecret, orderId } = await propsRef.current.createIntent(walletEmail);
@@ -85,6 +91,7 @@ export default function ExpressCheckout({ locale, amountCents, currency, validat
               redirect: "if_required",
             });
             if (error) {
+              trackFunnel("express_fail", propsRef.current.locale);
               event.paymentFailed({ reason: "fail", message: error.message });
               propsRef.current.onError(ERR[propsRef.current.locale]);
               return;
@@ -93,11 +100,12 @@ export default function ExpressCheckout({ locale, amountCents, currency, validat
               window.location.href = `/processing/${orderId}?paid=1${langQ}`;
             }
           } catch {
+            trackFunnel("express_fail", propsRef.current.locale);
             event.paymentFailed({ reason: "fail" });
             propsRef.current.onError(ERR[propsRef.current.locale]);
           }
         });
-        express.on("cancel", () => {});
+        express.on("cancel", () => trackFunnel("express_cancel", propsRef.current.locale));
         express.mount(mountRef.current);
       } catch {
         /* no express wallets: hosted button below remains */

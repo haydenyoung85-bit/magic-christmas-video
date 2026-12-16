@@ -361,7 +361,7 @@ export default async function AdminPage({ searchParams }: { searchParams?: { key
                 {recent.map((r, i) => (
                   <tr key={`${r.ts}-${i}`} className="border-b border-gold/40">
                     <td className="whitespace-nowrap py-1.5 pr-2">{fmtTime(r.ts)}</td>
-                    <td className="py-1.5 pr-2">{FUNNEL_LABELS[r.event] ?? r.event}</td>
+                    <td className="py-1.5 pr-2">{FUNNEL_LABELS[r.event] ?? r.event}{r.durationMs ? ` (${(r.durationMs / 1000).toFixed(1)}s)` : ""}{r.sessionId ? ` · ${r.sessionId.slice(0, 8)}` : ""}</td>
                     <td className="py-1.5 pr-2 uppercase">{r.lang ?? ""}</td>
                     <td className="break-all py-1.5">{r.email ?? ""}</td>
                   </tr>

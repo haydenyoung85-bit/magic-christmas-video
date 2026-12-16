@@ -4,7 +4,20 @@ import { useEffect } from "react";
 import { localeFromPath, toLocale, type Locale } from "@/lib/locale";
 import { isMetaInApp } from "@/lib/inapp";
 
-type ClientEvent = "homepage_view" | "create_view" | "photo_uploaded" | "preview_shown" | "pix_copied" | "upload_start" | "upload_success" | "upload_fail" | "sample_used" | "pick_tap" | "engaged" | "quiz_start" | "quiz_complete" | "quiz_skip";
+type ClientEvent = "homepage_view" | "create_view" | "photo_uploaded" | "preview_shown" | "pix_copied" | "upload_start" | "upload_success" | "upload_fail" | "sample_used" | "pick_tap" | "engaged" | "quiz_start" | "quiz_complete" | "quiz_skip" | "buy_tap" | "preview_failed" | "express_ready" | "express_click" | "express_confirm" | "express_cancel" | "express_fail";
+
+/** Stable id for this browser tab, attached to every funnel event. */
+export function sessionId(): string {
+  try {
+    const cur = sessionStorage.getItem("mcv:sid");
+    if (cur && /^[0-9a-f-]{16,80}$/i.test(cur)) return cur;
+    const id = crypto.randomUUID();
+    sessionStorage.setItem("mcv:sid", id);
+    return id;
+  } catch {
+    return "";
+  }
+}
 
 const ATTRIB_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "fbclid"];
 /** Keeps UTM + fbclid from the ad landing for this tab session, so checkout / Pix can carry them. */
@@ -52,10 +65,11 @@ function pageLocale(): Locale {
 }
 
 /** Fire-and-forget funnel beacon. Never throws and never affects the page. */
-export function trackFunnel(event: ClientEvent, lang?: Locale, orderId?: string, reason?: string, inapp?: boolean): void {
+export function trackFunnel(event: ClientEvent, lang?: Locale, orderId?: string, reason?: string, inapp?: boolean, durationMs?: number): void {
   try {
     if (typeof window === "undefined" || isAdminVisit()) return;
-    const body = JSON.stringify({ event, lang: lang ?? pageLocale(), variant: pageVariant(), inapp: inapp ?? isMetaInApp(), ...(orderId ? { orderId } : {}), ...(reason ? { reason } : {}) });
+    const sid = sessionId();
+    const body = JSON.stringify({ event, lang: lang ?? pageLocale(), variant: pageVariant(), inapp: inapp ?? isMetaInApp(), ...(sid ? { sid } : {}), ...(orderId ? { orderId } : {}), ...(reason ? { reason } : {}), ...(typeof durationMs === "number" ? { durationMs } : {}) });
     if (navigator.sendBeacon) {
       const ok = navigator.sendBeacon("/api/funnel", new Blob([body], { type: "application/json" }));
       if (ok) return;

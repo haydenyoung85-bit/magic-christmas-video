@@ -71,7 +71,7 @@ export async function POST(req: Request) {
       try {
         if (await lockOnce(`funnel:paid:${orderId}`)) {
           const paidOrder = await getOrder(orderId);
-          const extra = { email: paidOrder?.email ?? session.customer_details?.email ?? undefined, orderId, lang: paidOrder?.locale, device: paidOrder?.device ?? null, variant: paidOrder?.variant ?? null };
+          const extra = { email: paidOrder?.email ?? session.customer_details?.email ?? undefined, orderId, lang: paidOrder?.locale, device: paidOrder?.device ?? null, variant: paidOrder?.variant ?? null, ...(paidOrder?.sessionId ? { sessionId: paidOrder.sessionId } : {}) };
           if (paidOrder?.payMethod === "pix") await logFunnelEvent("pix_paid", extra);
           await logFunnelEvent("payment_completed", extra);
         }

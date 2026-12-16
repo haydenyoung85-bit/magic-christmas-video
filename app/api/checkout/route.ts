@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { put } from "@vercel/blob";
 import { isAdmin } from "@/lib/admin";
-import { logFunnelEvent } from "@/lib/funnel";
+import { cleanSessionId, logFunnelEvent } from "@/lib/funnel";
 import { getLimiter, getStripe } from "@/lib/clients";
 import { getPreview } from "@/lib/preview";
 import { handlePaid, saveOrder, type Order } from "@/lib/orders";
@@ -120,6 +120,7 @@ export async function POST(req: Request) {
       variant,
       ...(offer === "start" ? { offer } : {}),
       ...(Object.keys(attrib).length ? { attrib } : {}),
+      ...(cleanSessionId(form.get("sid")) ? { sessionId: cleanSessionId(form.get("sid")) } : {}),
       createdAt: Date.now(),
     };
     await saveOrder(order);
@@ -162,7 +163,7 @@ export async function POST(req: Request) {
       cancel_url: `${base}${tr(LOC, "/cancel", "/cancel?lang=es", "/cancel?lang=pt-br", "/cancel?lang=de")}`,
     }, locale, pay);
     if (!session.url) throw new Error("No checkout URL");
-    await logFunnelEvent("checkout_started", { ...(email ? { email } : {}), orderId: id, lang: locale, device, variant });
+    await logFunnelEvent("checkout_started", { ...(email ? { email } : {}), orderId: id, lang: locale, device, variant, ...(order.sessionId ? { sessionId: order.sessionId } : {}) });
     // Email typed on the preview card (not at the first step): now the one abandoned reminder can be scheduled.
     if (email && preview && !preview.email) await scheduleAbandoned({ email, previewId: preview.previewId, locale }).catch((e) => console.error("[checkout] abandoned schedule failed", e));
     return NextResponse.json({ url: session.url, value: amountCents / 100 });

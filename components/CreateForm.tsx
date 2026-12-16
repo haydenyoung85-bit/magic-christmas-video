@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { isEmail } from "@/lib/validate";
-import FunnelTracker, { getAttrib, trackFunnel } from "@/components/FunnelTracker";
+import FunnelTracker, { getAttrib, sessionId, trackFunnel } from "@/components/FunnelTracker";
+import RecipientLock from "@/components/RecipientLock";
 import dynamic from "next/dynamic";
 // Speed (Meta in-app browser): heavy conditional UI loads only when needed, not in the initial /create bundle.
 const PixInline = dynamic(() => import("@/components/PixInline"), { ssr: false });
@@ -111,7 +112,6 @@ export default function CreateForm({ locale, config, variant = "default", startH
   const [fallbackNote, setFallbackNote] = useState<string | null>(null);
   const [inApp, setInApp] = useState(false);
   const [iabTip, setIabTip] = useState(false);
-  const [namesOpen, setNamesOpen] = useState(false);
   const previewingRef = useRef(false);
   const tipTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const lastInitiate = useRef(0);
@@ -132,6 +132,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
   const pulsedRef = useRef(false);
   const nameRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
   // Sticky buy bar on the preview result: always visible with price (preview->checkout leak fix).
   const buyBtnRef = useRef<HTMLButtonElement>(null);
   // Inline Pix sheet (PT-BR, after a preview) + WhatsApp help fallback sheet.
@@ -331,6 +332,17 @@ export default function CreateForm({ locale, config, variant = "default", startH
     }
   }
 
+  function revealError(msg: string, anchorId?: string) {
+    setError(msg);
+    setTimeout(() => {
+      const el = (anchorId && document.getElementById(anchorId)) || nameRef.current || errorRef.current;
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      if (el instanceof HTMLInputElement) {
+        try { el.focus({ preventScroll: true }); } catch { el.focus(); }
+      }
+    }, 60);
+  }
+
   function clearCartoon() {
     setCartoon(null);
     setClipUrl(null);
@@ -409,23 +421,30 @@ export default function CreateForm({ locale, config, variant = "default", startH
 
   function checkDetails(needPhoto: boolean, needEmail = false, hasPhoto = !!photo): string[] | null {
     const typed = names.map((n) => n.trim()).filter(Boolean);
-    // Names are optional: blank means "Nossa Família" / "Our Family" / "Nuestra Familia".
-    const cleanNames = typed.length ? typed : [U.defaultName];
-    if (needPhoto && !hasPhoto && !cartoon) {
-      setError(demoPhoto ? U.sampleNeedOwn : t.errPhoto);
+    if (!typed.length) {
+      revealError(t.errName, "recipient-name");
+      return null;
+    }
+    if (needPhoto && !hasPhoto && !cartoon && !demoPhoto) {
+      revealError(demoPhoto ? U.sampleNeedOwn : t.errPhoto);
       return null;
     }
     if ((needEmail || email.trim()) && !isEmail(email.trim())) {
-      setError(t.errEmail);
+      revealError(t.errEmail, "email");
       return null;
     }
     setError(null);
-    return cleanNames;
+    return typed;
   }
 
   async function makePreview(fileOverride?: File) {
     const file = fileOverride ?? photo;
     if (busy || makingPreview || previewingRef.current || (prep && !fileOverride)) return;
+    const started = Date.now();
+    if (!names.some((n) => n.trim())) {
+      revealError(t.errName, "recipient-name");
+      return;
+    }
     // Built-in sample photo: show the pre-made watermarked sample preview (no upload, no Replicate cost).
     if (demoPhoto && !file) {
       setError(null);
@@ -451,6 +470,8 @@ export default function CreateForm({ locale, config, variant = "default", startH
       if (email.trim()) fd.append("email", email.trim());
       fd.append("locale", locale);
       fd.append("variant", variant);
+      const sid = sessionId();
+      if (sid) fd.append("sid", sid);
       if (admin) fd.append("admin", admin);
       if (admin && sample) fd.append("sample", "1");
       const res = await fetch("/api/preview", { method: "POST", body: fd });
@@ -476,6 +497,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
         setError(data.error || t.errGeneric);
       }
     } catch {
+      trackFunnel("preview_failed", locale, undefined, undefined, inApp, Date.now() - started);
       setQuizActive(false);
       setFallbackNote(U.errNet);
     } finally {
@@ -494,13 +516,17 @@ export default function CreateForm({ locale, config, variant = "default", startH
 
   async function goToCheckout(product: "video" | "photo" = "video", payOverride?: Pay) {
     if (busy || makingPreview) return;
+    trackFunnel("buy_tap", locale);
     const cleanNames = checkDetails(false);
     if (!cleanNames) return;
     if (isPt && whatsapp.trim() && !normalizeWhatsapp(whatsapp)) {
-      setError(t.waInvalid);
+      revealError(t.waInvalid, "whatsapp");
       return;
     }
-    if (!photo && !cartoon) return setError(demoPhoto ? U.sampleNeedOwn : t.errPhoto);
+    if (!photo && !cartoon) {
+      revealError(demoPhoto ? U.sampleNeedOwn : t.errPhoto);
+      return;
+    }
     fireInitiate(product, payOverride);
     // PT-BR Pix with a saved preview: inline QR + Copia e Cola, no redirect.
     if (isPt && cartoon && (payOverride ?? pay) === "pix") {
@@ -525,6 +551,8 @@ export default function CreateForm({ locale, config, variant = "default", startH
       fd.append("offer", offer);
       fd.append("variant", variant);
       fd.append("attrib", getAttrib());
+      const sid = sessionId();
+      if (sid) fd.append("sid", sid);
       if (admin) fd.append("admin", admin);
       if (admin && sample) fd.append("sample", "1");
       const res = await fetch("/api/checkout", { method: "POST", body: fd });
@@ -561,10 +589,12 @@ export default function CreateForm({ locale, config, variant = "default", startH
   /** On-site Apple Pay / Google Pay / Link above the hosted-checkout button (fallback always stays). */
   async function createExpressIntent(walletEmail: string) {
     if (!cartoon) throw new Error("no preview");
+    const cleanNames = checkDetails(false);
+    if (!cleanNames) throw new Error("name");
     fireInitiate(product, isPt ? "card" : undefined);
     const fd = new FormData();
     fd.append("previewId", cartoon.previewId);
-    names.map((n) => n.trim()).filter(Boolean).forEach((n) => fd.append("names", n));
+    cleanNames.forEach((n) => fd.append("names", n));
     fd.append("message", message.trim());
     fd.append("email", email.trim());
     fd.append("walletEmail", walletEmail);
@@ -575,6 +605,8 @@ export default function CreateForm({ locale, config, variant = "default", startH
     fd.append("offer", offer);
     fd.append("variant", variant);
     fd.append("attrib", getAttrib());
+    const sid = sessionId();
+    if (sid) fd.append("sid", sid);
     const res = await fetch("/api/express/intent", { method: "POST", body: fd });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.clientSecret) throw new Error(data.error || "express failed");
@@ -749,11 +781,24 @@ export default function CreateForm({ locale, config, variant = "default", startH
     </fieldset>
   ) : null;
   const tier: TierId = product === "photo" ? "photo" : bundle ? "bundle" : "video";
-  const WHAT_YOU_GET: Record<Locale, string> = {
-    en: "Full movie with music & falling snow, delivered to your email in a few minutes. One payment, no subscription — yours to keep and share.",
-    es: "Película completa con música y nieve, en tu correo en pocos minutos. Un solo pago, sin suscripción — tuya para guardar y compartir.",
-    "pt-br": "Filme completo com música e neve caindo, no seu e-mail em poucos minutos. Pagamento único, sem assinatura — seu para guardar e compartilhar.",
-    de: "Kompletter Film mit Musik und fallendem Schnee, in wenigen Minuten per E-Mail. Einmal zahlen, kein Abo — zum Behalten und Teilen.",
+  const SPEC: Record<Locale, string> = {
+    en: "40-second Christmas film with music and your dedication. MP4 by email in about 5 minutes.",
+    es: "Película de Navidad de 40 segundos con música y tu dedicatoria. MP4 por correo en unos 5 minutos.",
+    "pt-br": "Filme de Natal de 40 segundos com música e sua dedicatória. MP4 por e-mail em cerca de 5 minutos.",
+    de: "40-Sekunden-Weihnachtsfilm mit Musik und Ihrer Widmung. MP4 per E-Mail in etwa 5 Minuten.",
+  };
+  const FOR_LINE: Record<Locale, string> = { en: "For {name}", es: "Para {name}", "pt-br": "Para {name}", de: "Für {name}" };
+  const SEND: Record<Locale, string> = {
+    en: "Send to {name} — {price}",
+    es: "Enviar a {name} — {price}",
+    "pt-br": "Enviar para {name} — {price}",
+    de: "An {name} senden — {price}",
+  };
+  const WHO_ERR: Record<Locale, string> = {
+    en: "Please choose who this film is for.",
+    es: "Elige para quién es esta película.",
+    "pt-br": "Escolha para quem é este filme.",
+    de: "Bitte wählen Sie, für wen dieser Film ist.",
   };
   const REACTION: Record<Locale, string> = {
     en: "Picture their face when they see themselves in it. That reaction is the gift.",
@@ -769,7 +814,13 @@ export default function CreateForm({ locale, config, variant = "default", startH
     { id: "video", title: F.tierVideo, price: m(PRICE.video), desc: F.tierVideoDesc },
     { id: "bundle", title: F.tierBundle, price: m(PRICE.video + PRICE.bundleAddOn), desc: F.tierBundleDesc },
   ];
-  const enBuyText = product === "photo" ? fill(F.buyPhoto, { price: m(PRICE.photo) }) : bundle ? t.buyBundle : t.buy;
+  const recipientName = names.map((n) => n.trim()).filter(Boolean).join(" & ");
+  const forLine = recipientName ? FOR_LINE[locale].replace("{name}", recipientName) : "";
+  const sendPrice = isPt
+    ? (product === "photo" ? ptQuote("photo", false, isStart ? "pix" : pay) : ptQuote("video", bundle, isStart ? "pix" : pay)).label
+    : m(product === "photo" ? PRICE.photo : PRICE.video + (bundle ? PRICE.bundleAddOn : 0));
+  const sendLabel = recipientName ? SEND[locale].replace("{name}", recipientName).replace("{price}", sendPrice) : "";
+  const enBuyText = sendLabel || (product === "photo" ? fill(F.buyPhoto, { price: m(PRICE.photo) }) : bundle ? t.buyBundle : t.buy);
   // PT-BR (BRL): prices follow the chosen payment (Pix / card); /pt-br/start is Pix-first with its ad price.
   const ptTiers = (pm: Pay): Tier[] => {
     const ph = ptQuote("photo", false, pm), v1 = ptQuote("video", false, pm), v2 = ptQuote("video", true, pm);
@@ -784,12 +835,11 @@ export default function CreateForm({ locale, config, variant = "default", startH
   const qCard = ptQuote("video", bundle, "card");
   const qPixVideo = ptQuote("video", bundle, "pix");
   const qPixPhoto = ptQuote("photo", false, "pix");
-  const stickyPixText = product === "photo" ? "Quero a foto no Pix — " + qPixPhoto.label : "Liberar Vídeo Completo em HD no Pix — " + qPixVideo.label;
-  const ptMainText = product === "photo" ? (pay === "pix" ? stickyPixText : fill(t.photoBuy, { price: qPhoto.label })) : pay === "pix" ? stickyPixText : fill(bundle ? t.videoBuyBundle : t.videoBuy, { price: qVideo.label });
+  const stickyPixText = sendLabel || (product === "photo" ? "Quero a foto no Pix — " + qPixPhoto.label : "Liberar Vídeo Completo em HD no Pix — " + qPixVideo.label);
+  const ptMainText = sendLabel || (product === "photo" ? (pay === "pix" ? stickyPixText : fill(t.photoBuy, { price: qPhoto.label })) : pay === "pix" ? stickyPixText : fill(bundle ? t.videoBuyBundle : t.videoBuy, { price: qVideo.label }));
   const ptMain = (pm?: Pay) => (product === "photo" ? void goToCheckout("photo", pm) : buy(pm));
   const ptBuyBlock = isPt ? (
     <div className="space-y-3" data-testid="pt-buy">
-      <p className="text-center text-[15px] font-bold leading-snug text-ink/85" data-testid="what-you-get">{WHAT_YOU_GET[locale]}</p>
       <ProofLine text={F.proofLine} />
       {tierPicker(ptTiers(pay))}
       {product === "photo" ? <p className="text-center text-sm font-bold text-pine">{fill(t.upgradeNote, { upgrade: ptQuote("upgrade", false, "card").label, upgradePix: pay === "pix" ? " (" + qUpg.label + " no Pix)" : "" })}</p> : null}
@@ -808,9 +858,8 @@ export default function CreateForm({ locale, config, variant = "default", startH
   ) : null;
   const startBuyBlock = isStart ? (
     <div className="space-y-3" data-testid="start-buy">
-      <p className="text-center text-[15px] font-bold leading-snug text-ink/85" data-testid="what-you-get">{WHAT_YOU_GET[locale]}</p>
       <button ref={buyBtnRef} type="button" data-testid="result-buy" onClick={() => ptMain("pix")} disabled={busy} className="btn btn-green !min-h-[64px] !px-3 !text-[21px] leading-tight disabled:opacity-70">
-        {busy ? t.oneMoment : stickyPixText}
+        {busy ? t.oneMoment : (sendLabel || stickyPixText)}
       </button>
       <div className="space-y-1" data-testid="start-trust">
         <ProofLine text={F.proofLine} className="!text-[15px]" />
@@ -836,13 +885,12 @@ export default function CreateForm({ locale, config, variant = "default", startH
   // /de/start: one honest offer. Video price only (no crossed-out anchor), card / Apple Pay / Google Pay via Stripe, no Pix, no WhatsApp.
   const deStartBuyBlock = isDeStart ? (
     <div className="space-y-3" data-testid="start-buy">
-      <p className="text-center text-[15px] font-bold leading-snug text-ink/85" data-testid="what-you-get">{WHAT_YOU_GET[locale]}</p>
       <div className="text-center" data-testid="de-price">
         <span className="text-[28px] font-extrabold text-pine" data-testid="de-video-price">{m(PRICE.video)}</span>
       </div>
       {expressFor(PRICE.video)}
       <button ref={buyBtnRef} type="button" data-testid="result-buy" onClick={() => buy()} disabled={busy} className="btn btn-green !min-h-[64px] !px-3 !text-[21px] leading-tight disabled:opacity-70">
-        {busy ? t.oneMoment : F.startBuy}
+        {busy ? t.oneMoment : (sendLabel || F.startBuy)}
       </button>
       <div className="space-y-1" data-testid="start-trust">
         <ProofLine text={F.proofLine} className="!text-[15px]" />
@@ -930,37 +978,8 @@ export default function CreateForm({ locale, config, variant = "default", startH
       )}
     </div>
   );
-  const namesBlock = (
-    <div className="space-y-1.5">
-      <label htmlFor="name-0" className="block text-lg font-bold leading-tight">{U.namesLabel}</label>
-      <p className="text-[13px] font-semibold leading-snug text-ink/70" data-testid="names-help">{U.namesHelp}</p>
-      {names.map((n, i) => (
-        <input
-          key={i}
-          id={"name-" + i}
-          ref={i === 0 ? nameRef : undefined}
-          name={"name-" + i}
-          type="text"
-          aria-label={U.namesLabel + (i ? " " + (i + 1) : "")}
-          className="field !min-h-[50px] !py-2 !text-lg"
-          value={n}
-          maxLength={30}
-          autoComplete="off"
-          placeholder={i === 0 ? U.namesPh : U.defaultName}
-          onChange={(e) => setNames(names.map((x, j) => (j === i ? e.target.value : x)))}
-        />
-      ))}
-      {names.length < MAX_NAMES && (
-        <button type="button" onClick={() => setNames([...names, ""])} className="min-h-[32px] text-sm font-bold text-pine underline underline-offset-4">{t.addName}</button>
-      )}
-    </div>
-  );
-  const namesSection = isStart && !namesOpen && !names.some((n) => n.trim()) ? (
-    <button type="button" data-testid="names-toggle" onClick={() => setNamesOpen(true)} className="mx-auto block min-h-[40px] text-[15px] font-bold text-pine underline underline-offset-4">{U.namesToggle}</button>
-  ) : namesBlock;
-
   // ---- Short quiz, localized (original copy; commitment without 20 questions) ----
-  const showQuiz = quizActive && showForm && !bonus && !cartoon && !fallbackNote;
+  const showQuiz = quizActive && showForm && !bonus && !cartoon && !fallbackNote && !samplePreview;
   type QuizOpt = { v: string; label: string };
   const opt = (pairs: [string, string][]): QuizOpt[] => pairs.map(([v, label]) => ({ v, label }));
   const QUIZ_T: Record<Locale, {
@@ -1041,23 +1060,20 @@ export default function CreateForm({ locale, config, variant = "default", startH
     setQuiz(next);
     try { sessionStorage.setItem(locale === "en" ? "mcv:quiz" : "mcv:quiz:" + locale, JSON.stringify({ ...next, memory: quizMemory })); } catch { /* ignore */ }
     if (key !== "who") return;
-    // Screen 1 (who) -> screen 2 (photo). No more questions before the upload:
-    // occasion / relationship / memory / feeling are optional after the preview.
-    if (!quizDoneRef.current) { quizDoneRef.current = true; trackFunnel("quiz_complete", locale); }
-    // Prefill the dedication (existing 120-char message field); editable on the photo screen and after the preview.
-    if (!message.trim()) {
-      const whoOpt = QUIZ[0].options.find((o) => o.v === next.who);
-      const who = whoOpt && next.who !== "family" && next.who !== "pet" ? whoOpt.label : "";
-      setMessage(QT.greet(who).slice(0, MAX_MESSAGE));
+  }
+  function continueToPhoto() {
+    if (!quiz.who) {
+      revealError(WHO_ERR[locale], "who-choice");
+      return;
     }
-    // Ad landings (/pt-br/start, /de/start): screen 2 is the configurator itself (price + Pix/card CTA).
+    if (!names.some((n) => n.trim())) {
+      revealError(t.errName, "recipient-name");
+      return;
+    }
+    setError(null);
+    if (!quizDoneRef.current) { quizDoneRef.current = true; trackFunnel("quiz_complete", locale); }
     if (isStart) setQuizActive(false);
     else setQuizStep(1);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-  function quizSkip() {
-    trackFunnel("quiz_skip", locale);
-    setQuizActive(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
   const quizBlock = showQuiz ? (
@@ -1074,34 +1090,27 @@ export default function CreateForm({ locale, config, variant = "default", startH
       </div>
       {quizStep < 1 ? (
         <>
-          <h1 className="text-center font-heading text-[28px] font-semibold leading-tight text-berry">{QUIZ[quizStep].q}</h1>
-          <div className="grid grid-cols-2 gap-2" data-testid="quiz-options">
-            {QUIZ[quizStep].options.map((o) => (
-              <button
-                key={o.v}
-                type="button"
-                data-quiz-option={o.v}
-                onClick={() => quizAdvance(QUIZ[quizStep].key, o.v)}
-                className={"flex min-h-[64px] items-center justify-center rounded-2xl border-[3px] px-3 text-center text-[18px] font-extrabold leading-tight shadow-sm active:scale-[0.98] " + (quiz[QUIZ[quizStep].key] === o.v ? "border-berry bg-white text-berry" : "border-pine/30 bg-paper text-pine")}
-              >
-                {o.label}
-              </button>
-            ))}
-          </div>
-          {quizStep === 0 ? (
-            <button type="button" data-testid="quiz-skip" onClick={quizSkip} className="flex min-h-[60px] w-full items-center justify-center rounded-2xl border-[3px] border-pine bg-white px-4 text-center text-[18px] font-extrabold leading-tight text-pine shadow-sm active:scale-[0.98]">
-              📷 {QT.skip}
-            </button>
-          ) : null}
+          <RecipientLock
+            locale={locale}
+            who={quiz.who || ""}
+            onWho={(v) => { setError(null); quizAdvance("who", v); }}
+            name={names[0] || ""}
+            onName={(v) => { if (v.trim()) setError(null); setNames((cur) => [v, ...cur.slice(1)]); }}
+            message={message}
+            onMessage={(v) => setMessage(v.slice(0, MAX_MESSAGE))}
+            nameRef={nameRef}
+          />
+          <button type="button" data-testid="lockin-continue" onClick={continueToPhoto} className="btn btn-red !min-h-[64px] !text-2xl">
+            {QT.cont}
+          </button>
           <ProofLine text={F.proofLine} />
         </>
       ) : (
         <>
           <h1 className="text-center font-heading text-[28px] font-semibold leading-tight text-berry">{QT.photoTitle}</h1>
+          {forLine ? <p className="text-center font-heading text-[22px] font-semibold text-pine" data-testid="for-name">{forLine}</p> : null}
           <p className="text-center text-[16px] font-bold leading-snug text-ink/80">{QT.photoSub}</p>
           {pickerBlock}
-          {namesBlock}
-          {messageBlock}
           {!samplePreview && (
             <button type="submit" data-testid="quiz-preview-cta" disabled={busy || makingPreview || !!prep || !photoReady} className="btn btn-red !min-h-[64px] !text-2xl disabled:opacity-50">
               {makingPreview ? t.painting : t.seePreview}
@@ -1155,15 +1164,19 @@ export default function CreateForm({ locale, config, variant = "default", startH
   ) : null;
   const sampleView = samplePreview && !cartoon && !bonus ? (
     <section ref={sampleRef} className="space-y-2" data-testid="sample-preview">
-      <h2 className="text-center font-heading text-[24px] font-semibold leading-tight text-pine" data-testid="ownership-title">{ownTitle}</h2>
+      <h2 className="text-center font-heading text-[24px] font-semibold leading-tight text-pine" data-testid="for-name">{forLine || ownTitle}</h2>
+      <p className="text-center text-[15px] font-bold leading-snug text-ink" data-testid="spec-line">{SPEC[locale]}</p>
       <p className="rounded-2xl bg-gold/30 px-3 py-1.5 text-center text-[14px] font-bold leading-snug text-pine">{U.sampleBanner}</p>
       <div className="rounded-2xl border-2 border-gold bg-paper p-1.5 text-center">
-        <PreviewStage locale={locale} testId="animated-preview" title={nameDisplay}>
+        <PreviewStage locale={locale} testId="animated-preview">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={"/samples/sample-preview-" + locale + ".jpg"} alt={U.sampleChosen} draggable={false} className="mx-auto max-h-[58vh] w-full select-none object-contain" />
         </PreviewStage>
       </div>
       <p className="text-center text-[14px] font-bold leading-snug text-ink/80" data-testid="ownership-sub">{F.ownershipSub}</p>
+      <button type="button" data-testid="result-buy" onClick={() => buy()} className="btn btn-green !min-h-[58px] !px-3 !text-[20px] leading-tight">
+        {sendLabel || enBuyText}
+      </button>
       <label htmlFor={pickId} data-testid="sample-own" className="btn btn-red !min-h-[60px] cursor-pointer !text-xl">{U.sampleOwn}</label>
       {isStart ? (
         <div className="space-y-1 rounded-2xl border-2 border-pine/30 bg-white p-2.5 text-center" data-testid="start-sample-price">
@@ -1181,7 +1194,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
 
   return (
     <>
-    <form onSubmit={submit} className={`${resultShowing ? "space-y-3 pb-40" : "space-y-5"}${showSticky ? " pb-32" : ""}`} noValidate>
+    <form onSubmit={submit} className={`${resultShowing || samplePreview ? "space-y-3 pb-40" : "space-y-5"}${showSticky ? " pb-32" : ""}`} noValidate>
       {!bonus && <FunnelTracker event="create_view" lang={locale} />}
       {!bonus && (
         <ExitReminder
@@ -1196,7 +1209,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
       {!bonus && !showQuiz && <HeadStartBar pct={stepPct} label={stepLabel} />}
       {resultShowing ? (
         <div className="space-y-1 text-center">
-          <h1 className="font-heading text-[26px] font-semibold leading-tight text-pine sm:text-3xl" data-testid="ownership-title">{ownTitle}</h1>
+          <h1 className="font-heading text-[26px] font-semibold leading-tight text-pine sm:text-3xl" data-testid="for-name">{forLine || ownTitle}</h1>
           <p className="text-[14px] font-bold leading-snug text-ink/80" data-testid="ownership-sub">{F.ownershipSub}</p>
           <p className="text-[15px] font-extrabold leading-snug text-berry" data-testid="reaction-line">{REACTION[locale]}</p>
         </div>
@@ -1213,7 +1226,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
       {cartoon && !bonus && (
         <section className="space-y-3">
           <div className="rounded-2xl border-2 border-gold bg-paper p-1.5 text-center">
-            <PreviewStage locale={locale} testId="animated-preview" title={nameDisplay} moving={!!clipUrl} pending={clipPending}>
+            <PreviewStage locale={locale} testId="animated-preview" moving={!!clipUrl} pending={clipPending}>
             {clipUrl ? (
               <video
                 src={clipUrl}
@@ -1249,9 +1262,9 @@ export default function CreateForm({ locale, config, variant = "default", startH
             )}
             </PreviewStage>
           </div>
+          <p className="text-center text-[15px] font-bold leading-snug text-ink" data-testid="spec-line">{SPEC[locale]}</p>
           {closersEl}
           {isStart ? (isDe ? deStartBuyBlock : startBuyBlock) : isPt ? ptBuyBlock : <div className="space-y-2" data-testid="en-buy">
-            <p className="text-center text-[15px] font-bold leading-snug text-ink/85" data-testid="what-you-get">{WHAT_YOU_GET[locale]}</p>
             <ProofLine text={F.proofLine} />
             {tierPicker(enTiers)}
             {expressFor(product === "photo" ? PRICE.photo : PRICE.video + (bundle ? PRICE.bundleAddOn : 0))}
@@ -1278,11 +1291,23 @@ export default function CreateForm({ locale, config, variant = "default", startH
         </section>
       )}
 
-      {showForm && isStart && !bonus && !showQuiz && (
+      {showForm && isStart && !bonus && !showQuiz && !samplePreview && (
         <section className="space-y-2.5 rounded-3xl border-4 border-gold bg-paper p-3 shadow-sm" data-testid="start-configurator">
           {startHeader}
+          {forLine ? <p className="text-center font-heading text-[22px] font-semibold text-pine" data-testid="for-name">{forLine}</p> : null}
+          {!recipientName ? (
+            <RecipientLock
+              locale={locale}
+              who={quiz.who || ""}
+              onWho={(v) => { setError(null); quizAdvance("who", v); }}
+              name={names[0] || ""}
+              onName={(v) => { if (v.trim()) setError(null); setNames((cur) => [v, ...cur.slice(1)]); }}
+              message={message}
+              onMessage={(v) => setMessage(v.slice(0, MAX_MESSAGE))}
+              nameRef={nameRef}
+            />
+          ) : null}
           {pickerBlock}
-          {namesSection}
           {!fallbackNote && !samplePreview && (
             <button type="submit" data-testid="start-cta" disabled={busy || makingPreview || !!prep || !photoReady} aria-disabled={!photoReady} className={`btn btn-red !min-h-[60px] whitespace-nowrap ${isDe ? "!px-2 !text-[18px]" : "!text-[22px]"} disabled:opacity-50${pulseCls}`}>
               {makingPreview ? t.painting : U.previewCta}
@@ -1295,18 +1320,27 @@ export default function CreateForm({ locale, config, variant = "default", startH
 
       {quizBlock}
 
-      {showForm && !isStart && !showQuiz && (
+      {showForm && !isStart && !showQuiz && !samplePreview && (
         <section className="space-y-3" data-testid="create-photo">
+          <RecipientLock
+            locale={locale}
+            who={quiz.who || ""}
+            onWho={(v) => { setError(null); quizAdvance("who", v); }}
+            name={names[0] || ""}
+            onName={(v) => { if (v.trim()) setError(null); setNames((cur) => [v, ...cur.slice(1)]); }}
+            message={message}
+            onMessage={(v) => setMessage(v.slice(0, MAX_MESSAGE))}
+            nameRef={nameRef}
+          />
           <h2 className="font-heading text-2xl font-semibold text-pine">{t.s1}</h2>
           {pickerBlock}
-          {namesBlock}
         </section>
       )}
 
       {sampleView}
 
       {error && (
-        <div role="alert" className="rounded-2xl border-2 border-berry bg-white p-4 text-xl font-bold text-berry-dark">
+        <div ref={errorRef} id="form-error" role="alert" className="scroll-mt-24 rounded-2xl border-2 border-berry bg-white p-4 text-xl font-bold text-berry-dark">
           {error}
         </div>
       )}
@@ -1348,10 +1382,9 @@ export default function CreateForm({ locale, config, variant = "default", startH
               <p className="text-center text-lg">{t.reassure}</p>
             </>
           )}
-          {messageBlock}
         </>
       )}
-      {resultShowing && isPt && (
+      {(resultShowing || samplePreview) && isPt && (
         <div data-testid="pix-sticky" className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-gold bg-paper/95 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-[0_-4px_12px_rgba(0,0,0,0.18)] backdrop-blur">
           <div className="mx-auto flex max-w-md gap-2">
             <button type="button" data-testid="pix-sticky-cta" onClick={() => ptMain("pix")} disabled={busy} className="btn btn-green !min-h-[56px] flex-1 !px-2 !text-[17px] !leading-tight disabled:opacity-70">
@@ -1366,7 +1399,7 @@ export default function CreateForm({ locale, config, variant = "default", startH
           <Closers deadline={F.deadlineLine} guarantee={F.guaranteeLine} small className="mx-auto mt-1 max-w-md" />
         </div>
       )}
-      {resultShowing && !isPt && (
+      {(resultShowing || samplePreview) && !isPt && (
         <div
           data-testid="sticky-buy"
           className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-gold bg-paper/95 px-3 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] shadow-[0_-4px_12px_rgba(0,0,0,0.18)] backdrop-blur"

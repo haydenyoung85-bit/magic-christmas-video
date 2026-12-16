@@ -20,12 +20,6 @@ import {
 const W = 720;
 const H = 1280;
 const DEFAULT_MARK = /^PREVIEW\s+\u2022\s+magicchristmasvideo\.shop$/i;
-const BADGE: Record<"en" | "es" | "pt-br" | "de", string> = {
-  de: "Vorschau \u00B7 magicchristmasvideo.shop",
-  en: "Preview \u00B7 magicchristmasvideo.shop",
-  es: "Vista previa \u00B7 magicchristmasvideo.shop",
-  "pt-br": "Pr\u00E9via \u00B7 magicchristmasvideo.shop",
-};
 
 /** Downscale any photo to fit inside max x max and re-encode as JPEG (smaller, faster, cheaper upload). */
 export async function downscalePhoto(inputPath: string, outputPath: string, max = 1024, ffmpegPath?: string): Promise<void> {
@@ -40,9 +34,17 @@ export async function downscalePhoto(inputPath: string, outputPath: string, max 
   if (code !== 0) throw new Error(`ffmpeg downscale failed (${code}): ${stderr.trim().split("\n").slice(-4).join("\n")}`);
 }
 
+const DIAGONAL: Record<"en" | "es" | "pt-br" | "de", string> = {
+  en: "PREVIEW",
+  es: "VISTA PREVIA",
+  "pt-br": "PREVIA",
+  de: "VORSCHAU",
+};
+
 function buildPreviewAss(names: string[], locale: "en" | "es" | "pt-br" | "de" = "en", watermark = true, markText?: string): string {
-  // The stock admin text ("PREVIEW • …") is swapped for the localized badge; a custom admin text is kept.
-  const badge = markText && !DEFAULT_MARK.test(markText.trim()) ? markText : BADGE[locale];
+  // Free poster: light diagonal watermark only. The Merry Christmas line is the paid ending, so it is not burned in here.
+  // A custom admin watermark string still replaces the default word. The paid photo (watermark: false) keeps the greeting.
+  const badge = markText && !DEFAULT_MARK.test(markText.trim()) ? markText : DIAGONAL[locale];
   const greeting = layoutText(sanitizeOverlayText(greetingText(names, locale)) || (locale === "es" ? "Feliz Navidad!" : locale === "pt-br" ? "Feliz Natal!" : locale === "de" ? "Frohe Weihnachten!" : "Merry Christmas!"), GREETING_TIERS);
   const head = [
     "[Script Info]",
@@ -56,23 +58,28 @@ function buildPreviewAss(names: string[], locale: "en" | "es" | "pt-br" | "de" =
     "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
     // Same look as the video greeting: cream text, gold glow, soft black shadow.
     `Style: Gift,${FONT_FAMILY},80,&H00E7F8FF,&H00E7F8FF,&H7326A5E0,&H66000000,0,0,0,0,100,100,0,0,1,5,3,5,10,10,10,1`,
-    // Badge: small white text on a soft dark pill in the bottom-right corner; faces stay clear.
-    `Style: Mark,${FONT_FAMILY},34,&H00FFFFFF,&H00FFFFFF,&H70000000,&H70000000,0,0,0,0,100,100,0,0,3,9,0,3,0,26,30,1`,
+    // Light diagonal word. Alpha C8 keeps faces readable.
+    `Style: Mark,${FONT_FAMILY},40,&HC8FFFFFF,&HC8FFFFFF,&H88553322,&H00000000,0,0,0,0,100,100,1,0,1,1,0,5,10,10,10,1`,
     "",
     "[Events]",
     "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
   ];
   const events: string[] = [];
-  // Small corner badge (bottom-right) instead of a diagonal mark across the faces.
-  if (watermark) events.push(`Dialogue: 0,0:00:00.00,0:00:10.00,Mark,,0,0,0,,{\\an3\\fs${Math.round(24 * ASS_SIZE_PER_EM)}}${assEscape(badge)}`);
-  // Greeting on top (drawn after the watermark so it stays crisp).
-  const lineH = Math.round(greeting.size * 1.12);
-  const centerY = Math.round(H * 0.12);
-  const top = centerY - (lineH * greeting.lines.length) / 2 + lineH / 2;
-  greeting.lines.forEach((line, i) => {
-    const y = Math.round(top + i * lineH);
-    events.push(`Dialogue: 1,0:00:00.00,0:00:10.00,Gift,,0,0,0,,{\\an5\\pos(${W / 2},${y})\\fs${Math.round(greeting.size * ASS_SIZE_PER_EM)}}${assEscape(line)}`);
-  });
+  if (watermark) {
+    for (const y of [H * 0.3, H * 0.5, H * 0.7]) {
+      events.push(
+        `Dialogue: 0,0:00:00.00,0:00:10.00,Mark,,0,0,0,,{\\an5\\pos(${W / 2},${Math.round(y)})\\frz-24\\fs${Math.round(34 * ASS_SIZE_PER_EM)}}${assEscape(badge)}`,
+      );
+    }
+  } else {
+    const lineH = Math.round(greeting.size * 1.12);
+    const centerY = Math.round(H * 0.12);
+    const top = centerY - (lineH * greeting.lines.length) / 2 + lineH / 2;
+    greeting.lines.forEach((line, i) => {
+      const y = Math.round(top + i * lineH);
+      events.push(`Dialogue: 1,0:00:00.00,0:00:10.00,Gift,,0,0,0,,{\\an5\\pos(${W / 2},${y})\\fs${Math.round(greeting.size * ASS_SIZE_PER_EM)}}${assEscape(line)}`);
+    });
+  }
   return [...head, ...events, ""].join("\n");
 }
 

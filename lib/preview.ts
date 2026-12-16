@@ -22,8 +22,10 @@ export interface Preview {
   clipReadyAt?: number;
   /** Clean 5s Seedance clip, reused on payment so buyers are not generated twice. Never sent to the browser. */
   cleanClipUrl?: string;
-  /** Burned-in-watermark 3.5s trim shown before payment. */
+  /** Watermarked opening of the story film (about 11s) shown before payment. Dedication is not in it. */
   watermarkedClipUrl?: string;
+  /** Browser session id, copied onto funnel events for this preview. */
+  sessionId?: string;
 }
 
 const key = (id: string) => `mcv:preview:${id}`;
@@ -63,4 +65,42 @@ export function getPreviewLimiters(ipLimit: number = PREVIEW_IP_LIMIT_DEFAULT): 
     limiters.set(n, l);
   }
   return l;
+}
+
+export type PreviewCredit = { ipKey: string; emailKey?: string };
+
+/**
+ * Counts a free preview only when generation succeeds. Call releasePreviewCredit if the model fails
+ * so a failed try does not use up the daily cap.
+ */
+export async function reservePreviewCredit(ip: string, email: string, ipLimit: number): Promise<PreviewCredit | "limited" | "skip"> {
+  if (!hasRedisEnv()) return "skip";
+  const redis = getRedis();
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date());
+  const cap = Math.min(100, Math.max(1, Math.floor(ipLimit) || PREVIEW_IP_LIMIT_DEFAULT));
+  const ipKey = `mcv:pvcount:ip:${day}:${ip.slice(0, 80)}`;
+  const n = await redis.incr(ipKey);
+  if (n === 1) await redis.expire(ipKey, 60 * 60 * 48);
+  if (n > cap) {
+    await redis.decr(ipKey).catch(() => {});
+    return "limited";
+  }
+  const norm = email.trim().toLowerCase();
+  if (!norm) return { ipKey };
+  const emailKey = `mcv:pvcount:email:${day}:${norm.slice(0, 200)}`;
+  const e = await redis.incr(emailKey);
+  if (e === 1) await redis.expire(emailKey, 60 * 60 * 48);
+  if (e > PREVIEW_EMAIL_LIMIT) {
+    await redis.decr(emailKey).catch(() => {});
+    await redis.decr(ipKey).catch(() => {});
+    return "limited";
+  }
+  return { ipKey, emailKey };
+}
+
+export async function releasePreviewCredit(credit: PreviewCredit | "limited" | "skip" | null): Promise<void> {
+  if (!credit || credit === "limited" || credit === "skip") return;
+  const redis = getRedis();
+  await redis.decr(credit.ipKey).catch(() => {});
+  if (credit.emailKey) await redis.decr(credit.emailKey).catch(() => {});
 }

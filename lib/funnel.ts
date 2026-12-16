@@ -22,10 +22,19 @@ export const FUNNEL_EVENTS = [
   "quiz_start",
   "quiz_complete",
   "quiz_skip",
+  "buy_tap",
+  "preview_failed",
+  "clip_ready",
+  "clip_failed",
+  "express_ready",
+  "express_click",
+  "express_confirm",
+  "express_cancel",
+  "express_fail",
 ] as const;
 export type FunnelEvent = (typeof FUNNEL_EVENTS)[number];
 
-export const CLIENT_FUNNEL_EVENTS = ["homepage_view", "create_view", "photo_uploaded", "preview_shown", "pix_copied", "upload_start", "upload_success", "upload_fail", "sample_used", "pick_tap", "engaged", "quiz_start", "quiz_complete", "quiz_skip"] as const;
+export const CLIENT_FUNNEL_EVENTS = ["homepage_view", "create_view", "photo_uploaded", "preview_shown", "pix_copied", "upload_start", "upload_success", "upload_fail", "sample_used", "pick_tap", "engaged", "quiz_start", "quiz_complete", "quiz_skip", "buy_tap", "preview_failed", "express_ready", "express_click", "express_confirm", "express_cancel", "express_fail"] as const;
 
 /** Why a phone upload failed (client photo prep). Stored as upload_fail:r:<reason> and upload_fail:d:<device>:r:<reason>. */
 export const UPLOAD_FAIL_REASONS = ["heic_convert_fail", "decode_fail", "bad_type", "too_large", "read_fail", "empty_file", "other"] as const;
@@ -53,6 +62,15 @@ export const FUNNEL_LABELS: Record<FunnelEvent, string> = {
   quiz_start: "Quiz started",
   quiz_complete: "Quiz completed (reached photo)",
   quiz_skip: "Quiz skipped to photo",
+  buy_tap: "Buy button tapped",
+  preview_failed: "Preview generation failed",
+  clip_ready: "Preview clip ready",
+  clip_failed: "Preview clip failed",
+  express_ready: "Express checkout shown",
+  express_click: "Express checkout tapped",
+  express_confirm: "Express checkout confirmed",
+  express_cancel: "Express checkout cancelled",
+  express_fail: "Express checkout failed",
 };
 /** Short names Hayden uses: upload / generate / preview / buy / pix. */
 export const FUNNEL_SHORT: Partial<Record<FunnelEvent, string>> = {
@@ -64,8 +82,14 @@ export const EVENTS_KEY = "funnel:events";
 const KEEP_SECONDS = 90 * 24 * 60 * 60;
 const TZ = "America/Chicago";
 
-export type FunnelEntry = { ts: number; event: FunnelEvent; email?: string; orderId?: string; lang?: Locale; device?: Device; variant?: Variant; reason?: UploadFailReason };
-export type FunnelExtra = { inapp?: boolean; email?: string; orderId?: string; lang?: Locale; device?: Device | null; variant?: Variant | null; reason?: UploadFailReason };
+export type FunnelEntry = { ts: number; event: FunnelEvent; email?: string; orderId?: string; lang?: Locale; device?: Device; variant?: Variant; reason?: UploadFailReason; sessionId?: string; durationMs?: number };
+export type FunnelExtra = { inapp?: boolean; email?: string; orderId?: string; lang?: Locale; device?: Device | null; variant?: Variant | null; reason?: UploadFailReason; sessionId?: string; durationMs?: number };
+
+/** Client session id (uuid). Blank or junk is dropped so it never becomes a Redis key. */
+export function cleanSessionId(v: unknown): string | undefined {
+  const s = typeof v === "string" ? v.trim() : "";
+  return /^[0-9a-f-]{16,80}$/i.test(s) ? s : undefined;
+}
 export type DayCounts = Record<FunnelEvent, number>;
 /** Per-language daily counts, stored in the same day hash as "<event>:en" / "<event>:es". */
 export type LangDayCounts = Record<Locale, DayCounts>;
@@ -99,6 +123,9 @@ export async function logFunnelEvent(event: FunnelEvent, extra: FunnelExtra = {}
     entry.lang = lang;
     if (extra.device) entry.device = extra.device;
     if (extra.variant) entry.variant = extra.variant;
+    const sessionId = cleanSessionId(extra.sessionId);
+    if (sessionId) entry.sessionId = sessionId;
+    if (typeof extra.durationMs === "number" && extra.durationMs >= 0 && extra.durationMs < 30 * 60 * 1000) entry.durationMs = Math.round(extra.durationMs);
     const dk = dayKey(chicagoDate());
     const p = redis.pipeline();
     p.hincrby(dk, event, 1);

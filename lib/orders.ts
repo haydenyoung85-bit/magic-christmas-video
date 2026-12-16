@@ -78,6 +78,8 @@ export interface Order {
   pixIntentId?: string;
   /** On-site express wallet (Apple Pay / Google Pay / Link) PaymentIntent. */
   expressIntentId?: string;
+  /** Browser session id copied onto funnel events for this order. */
+  sessionId?: string;
   pixExpiresAt?: number;
   pixRecoveryAt?: number;
 }
@@ -257,10 +259,34 @@ export async function advanceOrder(orderId: string): Promise<Order | null> {
       if (!src.ok || !src.body) throw new Error("Could not download video");
       await pipeline(Readable.fromWeb(src.body as import("node:stream/web").ReadableStream), createWriteStream(rawPath));
 
+      const pullStill = async (url: string | undefined, name: string) => {
+        if (!url) return undefined;
+        try {
+          const dest = path.join(dir, name);
+          const res = await fetch(url);
+          if (!res.ok || !res.body) return undefined;
+          await pipeline(Readable.fromWeb(res.body as import("node:stream/web").ReadableStream), createWriteStream(dest));
+          return dest;
+        } catch (e) {
+          console.error(`[compose] still download failed for ${orderId}`, e);
+          return undefined;
+        }
+      };
+      const photoPath = await pullStill(order.photoUrl, "photo.jpg");
+      const cartoonPath = await pullStill(order.cartoonUrl, "cartoon.jpg");
+
       let uploadPath = rawPath;
       try {
         const composedPath = path.join(dir, "gift.mp4");
-        await composeGiftVideo({ inputPath: rawPath, outputPath: composedPath, names: order.names, message: order.message, locale: order.locale });
+        await composeGiftVideo({
+          inputPath: rawPath,
+          outputPath: composedPath,
+          names: order.names,
+          message: order.message,
+          locale: order.locale,
+          ...(photoPath ? { photoPath } : {}),
+          ...(cartoonPath ? { cartoonPath } : {}),
+        });
         uploadPath = composedPath;
       } catch (e) {
         // Customers still get their clip, just without the overlay and music.
